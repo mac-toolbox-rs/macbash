@@ -113,7 +113,7 @@ There is no forwarding, no agent and no compression, and the client's variables 
   `vendor/sunset-0.6.0` is the SSH protocol, changed for a server like this one (larger windows, the status of a
   program, the size of a terminal). `vendor/libc` is for the crates, `vendor/libc-std` for std.
 - `tools/prepare.sh`: builds the C library from the branch `brush-build` of `../clang-retro-mac-sdk` (a
-  local merge of mac-sdk's PRs 1, 2, 4, 5 and 6, its branches `pty`, `root-folder` and `unix-root` (PR 11), and fixes for long names and `macfile.h`), and copies Rust's
+  local merge of mac-sdk's `main` with its open PRs 2 (an earlier state), 4 and 5, and fixes for long names and `macfile.h`), and copies Rust's
   standard library from `../rust-lang-rust` with
   `../toolchain-macos9/test-programs/self-host/command/std-command.patch` (`std::process::Command`).
 - `tools/run.py`: also runs without a window and types: `run.py FOLDER SECONDS "ls -l" "@wait 2" "@shot a"`.
