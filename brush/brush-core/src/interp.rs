@@ -856,6 +856,8 @@ impl Execute for ast::ForClauseCommand {
             shell.current_shell_args().to_vec()
         };
 
+        #[cfg(target_os = "macosclassic")]
+        let mut rounds = sys::signal::Loop::new();
         for value in expanded_values {
             if shell.options().print_commands_and_arguments {
                 if let Some(unexpanded_values) = &self.values {
@@ -886,6 +888,8 @@ impl Execute for ast::ForClauseCommand {
             )?;
 
             result = self.body.list.execute(shell, params).await?;
+            #[cfg(target_os = "macosclassic")]
+            rounds.next()?;
             if result.is_return_or_exit() {
                 break;
             }
@@ -1044,6 +1048,8 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
         let mut condition_params = params.clone();
         condition_params.suppress_errexit = true;
 
+        #[cfg(target_os = "macosclassic")]
+        let mut rounds = sys::signal::Loop::new();
         loop {
             let condition_result = test_condition.execute(shell, &condition_params).await?;
 
@@ -1064,6 +1070,8 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
             }
 
             result = body.list.execute(shell, params).await?;
+            #[cfg(target_os = "macosclassic")]
+            rounds.next()?;
             if result.is_return_or_exit() {
                 break;
             }
@@ -1114,6 +1122,8 @@ impl Execute for ast::ArithmeticForClauseCommand {
             initializer.eval(shell, params, true).await?;
         }
 
+        #[cfg(target_os = "macosclassic")]
+        let mut rounds = sys::signal::Loop::new();
         loop {
             if let Some(condition) = &self.condition {
                 // An empty condition (e.g., `for (( ; ; ))`) means "always true".
@@ -1123,6 +1133,8 @@ impl Execute for ast::ArithmeticForClauseCommand {
             }
 
             result = self.body.list.execute(shell, params).await?;
+            #[cfg(target_os = "macosclassic")]
+            rounds.next()?;
             if result.is_return_or_exit() {
                 break;
             }

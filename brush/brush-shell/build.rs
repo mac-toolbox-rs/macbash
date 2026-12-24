@@ -7,14 +7,16 @@ fn main() {
     println!("cargo::rerun-if-changed=build.rs");
 
     let families = std::env::var("CARGO_CFG_TARGET_FAMILY").unwrap_or_default();
-    let unix = families.split(',').any(|family| family == "unix" && std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macosclassic"));
+    let unix = families.split(',').any(|family| family == "unix");
+    // crossterm, which reedline draws through, does not know classic Mac OS.
+    let crossterm = unix && std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macosclassic");
     let windows = families.split(',').any(|family| family == "windows");
     let feature = |name: &str| std::env::var_os(format!("CARGO_FEATURE_{name}")).is_some();
 
     let backends = [
         // reedline draws through crossterm, which builds only for Unix and Windows
         // (as brush-interactive's own build script also decides).
-        ("reedline_backend", feature("REEDLINE") && (unix || windows)),
+        ("reedline_backend", feature("REEDLINE") && (crossterm || windows)),
         // The shell's VT and basic backends edit on the process's own terminal
         // (`StdTerminal`), which can switch it to raw mode only on Unix: the
         // Windows console sends keys as bytes only in a mode brush doesn't set,

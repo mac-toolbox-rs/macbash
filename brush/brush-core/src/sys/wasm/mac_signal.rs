@@ -1,5 +1,8 @@
 //! Signal processing utilities
 
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::time::{Duration, Instant};
+
 use crate::{error, sys, traps};
 
 /// The signals that a program can get on classic Mac OS.
@@ -137,10 +140,84 @@ pub(crate) fn chld_signal_listener() -> Result<FakeSignal, error::Error> {
     Ok(FakeSignal::new())
 }
 
-/// Waits for Ctrl-C; on this platform, it never arrives.
+/// How often Control-C (Command-period in the console window) came.
+static INTERRUPTS: AtomicU32 = AtomicU32::new(0);
+
+/// Whether a utility runs, which is a call in the shell.
+static IN_TOOL: AtomicBool = AtomicBool::new(false);
+
+unsafe extern "C" {
+    fn mac_cancel_io(on: i32);
+}
+
+extern "C" fn on_interrupt(_signal: i32) {
+    INTERRUPTS.fetch_add(1, Ordering::Relaxed);
+    if IN_TOOL.load(Ordering::Relaxed) {
+        // SAFETY: a plain call. The utility's reads, writes and sleeps fail, so it ends.
+        unsafe { mac_cancel_io(1) };
+    }
+}
+
+/// Runs a utility that is a call in the shell. Control-C ends it: that gives `None`.
+///
+/// # Arguments
+///
+/// * `tool` - The call.
+pub fn run_tool<T>(tool: impl FnOnce() -> T) -> Option<T> {
+    let before = INTERRUPTS.load(Ordering::Relaxed);
+    IN_TOOL.store(true, Ordering::Relaxed);
+    let result = tool();
+    IN_TOOL.store(false, Ordering::Relaxed);
+    // SAFETY: a plain call.
+    unsafe { mac_cancel_io(0) };
+    (INTERRUPTS.load(Ordering::Relaxed) == before).then_some(result)
+}
+
+/// Makes Control-C end what the shell runs, and not the shell, which gets it too. The programs
+/// that it starts have the default action again.
+pub fn survive_interrupts() {
+    // SAFETY: the handler only adds to a number.
+    unsafe { libc::signal(libc::SIGINT, on_interrupt as extern "C" fn(i32) as libc::sighandler_t) };
+}
+
+/// Waits for Ctrl-C.
 pub async fn await_ctrl_c() -> std::io::Result<()> {
-    FakeSignal::new().recv().await;
-    Ok(())
+    let before = INTERRUPTS.load(Ordering::Relaxed);
+    std::future::poll_fn(|cx| {
+        if INTERRUPTS.load(Ordering::Relaxed) == before {
+            // What it is waited for with looks again and again too, and gives other programs time.
+            cx.waker().wake_by_ref();
+            std::task::Poll::Pending
+        } else {
+            std::task::Poll::Ready(Ok(()))
+        }
+    })
+    .await
+}
+
+/// A loop of the shell. Between its rounds other programs get their turn, or a loop that starts
+/// none of them would stop the whole Mac, and Control-C ends it.
+pub(crate) struct Loop {
+    interrupts: u32,
+    turn: Instant,
+}
+
+impl Loop {
+    pub fn new() -> Self {
+        Self { interrupts: INTERRUPTS.load(Ordering::Relaxed), turn: Instant::now() }
+    }
+
+    /// Call this after each round.
+    pub fn next(&mut self) -> Result<(), error::Error> {
+        if self.turn.elapsed() > Duration::from_millis(100) {
+            let _ = sys::pipes::idle();
+            self.turn = Instant::now();
+        }
+        if INTERRUPTS.load(Ordering::Relaxed) != self.interrupts {
+            return Err(error::ErrorKind::Interrupted.into());
+        }
+        Ok(())
+    }
 }
 
 pub(crate) fn mask_sigttou() -> Result<(), error::Error> {

@@ -116,7 +116,7 @@ impl Terminal for StdTerminal {
         // Only a Unix terminal can be set to send keys as bytes, unechoed: the
         // Windows console sends them only in a mode brush doesn't set, and WASI
         // has no raw mode. Fail, rather than edit with the terminal echoing keys.
-        if !cfg!(all(unix, not(target_os = "macosclassic"))) {
+        if !cfg!(unix) {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::Unsupported,
                 "the terminal can't be switched to raw mode on this platform",

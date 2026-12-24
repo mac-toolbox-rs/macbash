@@ -9,7 +9,11 @@ pub(crate) mod pipes;
 #[cfg(target_os = "macosclassic")]
 #[path = "mac_pipes.rs"]
 pub(crate) mod pipes;
+#[cfg(not(target_os = "macosclassic"))]
 pub use crate::sys::stubs::poll;
+#[cfg(target_os = "macosclassic")]
+#[path = "mac_poll.rs"]
+pub mod poll;
 #[cfg(not(target_os = "macosclassic"))]
 pub mod process;
 #[cfg(target_os = "macosclassic")]
@@ -22,7 +26,11 @@ pub use crate::sys::stubs::signal;
 #[path = "mac_signal.rs"]
 pub mod signal;
 pub(crate) mod tasks;
+#[cfg(not(target_os = "macosclassic"))]
 pub use crate::sys::stubs::terminal;
+#[cfg(target_os = "macosclassic")]
+#[path = "mac_terminal.rs"]
+pub mod terminal;
 pub(crate) use crate::sys::stubs::users;
 
 /// Platform-specific errors.

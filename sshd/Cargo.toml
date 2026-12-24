@@ -1,0 +1,26 @@
+[package]
+name = "sshd"
+version = "0.1.0"
+edition = "2024"
+description = "A small SSH server for Mac OS 9, for the shell brush"
+license = "MIT"
+
+[workspace]
+
+[dependencies]
+libc = "0.2"
+sunset = { version = "0.6.0", default-features = false, features = ["mlkem", "openssh-key", "alloc"] }
+# sunset uses the part of ssh-key that this turns on.
+ssh-key = { version = "0.7.1", default-features = false, features = ["alloc", "sha2"] }
+
+[patch.crates-io]
+libc = { path = "../vendor/libc" }
+sunset = { path = "../vendor/sunset-0.6.0" }
+getrandom = { path = "../vendor/getrandom-0.4.4" }
+byteorder = { path = "../vendor/byteorder-1.5.1" }
+
+[profile.release]
+opt-level = 3
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("macosclassic"))'] }

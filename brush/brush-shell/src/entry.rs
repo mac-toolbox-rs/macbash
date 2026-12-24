@@ -247,6 +247,12 @@ pub fn run() {
 
 /// Installs panic handlers to report our panic and cleanly exit on panic.
 fn install_panic_handlers() {
+    // On classic Mac OS the shell catches the panic of a utility, which is a call in it, so it is no
+    // crash to report. And Control-C makes writes fail: this handler's would be a second panic.
+    if cfg!(target_os = "macosclassic") {
+        return;
+    }
+
     //
     // Set up panic handler. On release builds, it will capture panic details to a
     // temporary .toml file and report a human-readable message to the screen.
@@ -309,6 +315,12 @@ async fn run_async(
     // we've set up everything else (in `run_in_shell`).
     let shell: BrushShell = instantiate_shell(&args, cli_args).await?;
     let shell = Arc::new(Mutex::new(shell));
+
+    // Control-C is for what the shell runs. A script ends with it, as elsewhere.
+    #[cfg(target_os = "macosclassic")]
+    if shell.lock().await.options().interactive {
+        brush_core::sys::signal::survive_interrupts();
+    }
 
     // Run with the selected input backend. Each branch instantiates the concrete
     // backend type and calls `run_in_shell`, preserving static dispatch.
@@ -693,9 +705,12 @@ const fn is_input_backend_available(backend: InputBackendType) -> bool {
 
 fn get_default_input_backend_type(args: &CommandLineArgs) -> InputBackendType {
     // With --noediting, prefer the same simple backends as for redirected input.
-    default_input_backend_type(
-        !args.no_editing && std::io::stdin().is_terminal() && args.will_read_commands_from_stdin(),
-    )
+    let at_terminal =
+        !args.no_editing && std::io::stdin().is_terminal() && args.will_read_commands_from_stdin();
+    // The console window edits its line itself, and can't give single keys.
+    #[cfg(target_os = "macosclassic")]
+    let at_terminal = at_terminal && brush_core::sys::terminal::is_controllable();
+    default_input_backend_type(at_terminal)
 }
 
 /// Returns the input backend to use if none is requested: the first this build

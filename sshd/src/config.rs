@@ -1,0 +1,174 @@
+//! What the command line and the files in the server's folder say.
+
+use std::path::{Path, PathBuf};
+
+use sunset::{PubKey, SignKey};
+
+const USAGE: &str = "usage: sshd [FOLDER]
+  FOLDER has host_key (an ed25519 key made by ssh-keygen), authorized_keys (the ssh-ed25519
+  keys that may log in) and settings, with lines like these:
+    home /Work             where a session begins; needed
+    shell /Work/brush      default: brush in home
+    sftp /Work/sftp        the program for SFTP; default: sftp-server in FOLDER
+    log /Work/log.txt      default: log.txt in FOLDER; - is standard output
+    port 22
+    address 0.0.0.0
+  Without FOLDER, on a Mac: the folder \"SSH Server\" in Preferences.
+       sshd install [FOLDER]
+  Makes the server start with this Mac. FOLDER (default: ssh) has sshd, sftp-server,
+  host_key and authorized_keys. The folder that holds FOLDER becomes home.";
+
+pub struct Config {
+    pub address: String,
+    pub port: u16,
+    pub home: PathBuf,
+    pub shell: PathBuf,
+    pub sftp: PathBuf,
+    pub host_key: SignKey,
+    /// The file with the keys that may log in, and the keys in it when the server started.
+    list: PathBuf,
+    pub keys: Vec<[u8; 32]>,
+}
+
+impl Config {
+    /// Reads the settings and the keys, and opens the log.
+    pub fn read(folder: Option<String>) -> Result<Self, String> {
+        let folder = match folder {
+            Some(f) if f.starts_with('-') => return Err(USAGE.into()),
+            Some(f) => PathBuf::from(f),
+            None => crate::install::settings_folder().ok_or(USAGE)?,
+        };
+        // Relative paths would change their meaning in a session.
+        let folder = std::path::absolute(&folder).map_err(|e| e.to_string())?;
+        let file = folder.join("settings");
+        let text = String::from_utf8_lossy(&read(&file)?).replace('\r', "\n");
+        let settings = settings(&text).map_err(|line| format!("{}: \"{line}\" is no setting", file.display()))?;
+        let get = |name: &str| settings.iter().rev().find(|(n, _)| n == name).map(|(_, v)| v.as_str());
+        let path = |name: &str| get(name).map(PathBuf::from);
+
+        match get("log") {
+            Some("-") => {}
+            Some(log) => crate::system::log_to(Path::new(log)),
+            None => crate::system::log_to(&folder.join("log.txt")),
+        }
+        crate::install::remove_replaced(&folder);
+
+        let home = path("home").ok_or_else(|| format!("{} does not say home", file.display()))?;
+        let port = match get("port") {
+            Some(p) => p.parse().map_err(|_| format!("{}: port {p}", file.display()))?,
+            None => 22,
+        };
+        let key = folder.join("host_key");
+        let host_key = SignKey::from_openssh(read(&key)?).map_err(|e| format!("{}: {e}", key.display()))?;
+        let list = folder.join("authorized_keys");
+        let keys = authorized(&String::from_utf8_lossy(&read(&list)?));
+        if keys.is_empty() {
+            return Err(format!("{} has no ssh-ed25519 key, so nobody could log in", list.display()));
+        }
+        Ok(Self {
+            address: get("address").unwrap_or("0.0.0.0").into(),
+            port,
+            shell: path("shell").unwrap_or_else(|| home.join("brush")),
+            sftp: path("sftp").unwrap_or_else(|| folder.join("sftp-server")),
+            home,
+            host_key,
+            list,
+            keys,
+        })
+    }
+
+    pub fn may_log_in(&self, key: &PubKey) -> bool {
+        // The file is read again for each login, so that a change in it counts at once. Nobody may log in
+        // while it can't be read.
+        let keys = std::fs::read(&self.list).map(|text| authorized(&String::from_utf8_lossy(&text)));
+        matches!((key, keys), (PubKey::Ed25519(k), Ok(keys)) if keys.contains(&k.key.0))
+    }
+}
+
+fn read(path: &Path) -> Result<Vec<u8>, String> {
+    std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The names and values in a settings file, or the line that is none.
+fn settings(text: &str) -> Result<Vec<(String, String)>, String> {
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|line| match line.split_once(char::is_whitespace) {
+            Some((name @ ("home" | "shell" | "sftp" | "log" | "port" | "address"), value)) => {
+                Ok((name.into(), value.trim().into()))
+            }
+            _ => Err(line.into()),
+        })
+        .collect()
+}
+
+/// The ed25519 keys in an `authorized_keys` file. A line with options before the key is skipped:
+/// they limit what a key may do, and this server would not know how.
+fn authorized(text: &str) -> Vec<[u8; 32]> {
+    let mut keys = vec![];
+    // A Mac's text file has a return at the end of a line.
+    for line in text.split(['\n', '\r']).map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+        let mut words = line.split_ascii_whitespace();
+        let key = match words.next() {
+            Some("ssh-ed25519") => words.next().and_then(key_bytes),
+            _ => None,
+        };
+        match key {
+            Some(k) => keys.push(k),
+            None => crate::log!("authorized_keys: skipped a line that is not \"ssh-ed25519 KEY\""),
+        }
+    }
+    keys
+}
+
+/// The 32 bytes of a key in base64: the text "ssh-ed25519" and the key, each after its length.
+fn key_bytes(text: &str) -> Option<[u8; 32]> {
+    let blob = base64(text)?;
+    let key = blob.strip_prefix(b"\0\0\0\x0bssh-ed25519\0\0\0\x20")?;
+    key.try_into().ok()
+}
+
+fn base64(text: &str) -> Option<Vec<u8>> {
+    let (mut out, mut bits, mut have) = (vec![], 0u32, 0);
+    for c in text.trim_end_matches('=').bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        };
+        bits = bits << 6 | u32::from(v);
+        have += 6;
+        if have >= 8 {
+            have -= 8;
+            out.push((bits >> have) as u8);
+        }
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const KEY: &str = "AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f";
+
+    #[test]
+    fn reads_settings() {
+        let got = settings("# a\n\nhome /Mac HD/My files \nport\t2200\n").unwrap();
+        assert_eq!(got, [("home".into(), "/Mac HD/My files".into()), ("port".into(), "2200".into())]);
+        assert_eq!(settings("home /a\nprot 1\n"), Err("prot 1".into()));
+    }
+
+    #[test]
+    fn reads_keys() {
+        let want: Vec<u8> = (0..32).collect();
+        let text = format!("# mine\n\nssh-ed25519 {KEY} me@here\r\nssh-rsa AAAA x\ncommand=\"ls\" ssh-ed25519 {KEY}\nssh-ed25519 AAAA\n");
+        let keys = authorized(&text);
+        assert_eq!(keys.len(), 1);
+        assert_eq!(keys[0].to_vec(), want);
+    }
+}

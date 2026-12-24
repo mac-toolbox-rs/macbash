@@ -27,6 +27,7 @@ unsafe extern "C" {
     fn mac_is_tool(path: *const c_char) -> i32;
     fn mac_spawn_kind(pid: i32, ms: i32) -> i32;
     fn mac_spawn_forget(pid: i32, front: i32) -> i32;
+    fn mac_spawn_copies(on: i32);
     fn mac_open(app: *const c_char, docs: *const *const c_char) -> i32;
 }
 
@@ -129,6 +130,9 @@ pub(crate) fn spawn(command: LaunchRequest) -> io::Result<ChildProcess> {
             }
         }
         posix_spawn_file_actions_addchdir_np(&raw mut actions, folder.as_ptr());
+        // The shell itself is a tool, though the Finder opens it in a window.
+        let own = std::env::current_exe().is_ok_and(|exe| program.canonicalize().is_ok_and(|p| p == exe));
+        mac_spawn_copies(own.into());
         let e = posix_spawn(&raw mut pid, path.as_ptr(), &raw const actions, std::ptr::null(), argv.as_ptr(), envp.as_ptr());
         posix_spawn_file_actions_destroy(&raw mut actions);
         e

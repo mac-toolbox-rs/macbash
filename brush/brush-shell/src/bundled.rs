@@ -83,6 +83,8 @@ pub fn install_default_providers() {
     commands.insert("memstat".into(), memstat);
     #[cfg(target_os = "macosclassic")]
     commands.insert("open".into(), open);
+    #[cfg(target_os = "macosclassic")]
+    commands.insert("shutdown".into(), shutdown);
 
     install(commands);
 }
@@ -97,6 +99,29 @@ fn memstat(args: Vec<OsString>) -> i32 {
     println!("mem {label}: pool {}K free {}K largest {}K live {}K peak {}K overflow {}K (peak {}K) chunks {}",
         i[1] >> 10, i[2] >> 10, i[3] >> 10, i[4] >> 10, i[5] >> 10, i[6] >> 10, i[7] >> 10, i[8]);
     let _ = std::io::stdout().flush();
+    0
+}
+
+/// `shutdown` turns the Mac off, and `shutdown -r` starts it again. The Shutdown Manager saves the
+/// disks, but asks no program: what is not saved in one is lost.
+#[cfg(target_os = "macosclassic")]
+fn shutdown(args: Vec<OsString>) -> i32 {
+    unsafe extern "C" {
+        fn ShutDwnPower();
+        fn ShutDwnStart();
+    }
+    let again = match args.get(1).map(|a| a.to_string_lossy()).as_deref() {
+        None => false,
+        Some("-r") => true,
+        Some(_) => {
+            eprintln!("usage: shutdown [-r]");
+            return 2;
+        }
+    };
+    // SAFETY: plain calls, on the main thread.
+    unsafe {
+        if again { ShutDwnStart() } else { ShutDwnPower() }
+    }
     0
 }
 
@@ -338,7 +363,7 @@ fn run_in_process<SE: ShellExtensions>(
     static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let temp = || -> std::io::Result<(PathBuf, std::fs::File)> {
         let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("brush-tmp-{n}"));
+        let path = std::env::temp_dir().join(format!("brush-tmp-{}-{n}", std::process::id()));
         let file = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&path)?;
         Ok((path, file))
     };
@@ -382,7 +407,8 @@ fn run_in_process<SE: ShellExtensions>(
             assert!(saved > 2 && dup2(*f, *i) == *i);
             saved
         })).collect();
-        let code = std::panic::catch_unwind(|| func(argv)).unwrap_or(101);
+        let tool = || std::panic::catch_unwind(|| func(argv)).unwrap_or(101);
+        let code = brush_core::sys::signal::run_tool(tool).unwrap_or(130);
         let _ = std::io::stdout().flush();
         for (i, fd) in old { unsafe { dup2(fd, i); close(fd) }; }
         for (i, path, mut file) in files {

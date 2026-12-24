@@ -1,0 +1,110 @@
+//! sshd: a small SSH server, for a shell on Mac OS 9.
+//!
+//! One thread serves every connection. It logs in with a public key only (ssh-ed25519), and gives
+//! each session a program of its own: the shell on a terminal (`openpty`), or a command with pipes
+//! for its input, output and errors. SFTP is a program too (`sftp-server`). There is no forwarding and
+//! no agent.
+//!
+//! It also runs on Unix, where the tests start it.
+
+mod config;
+mod connection;
+mod install;
+mod session;
+mod system;
+
+use std::io::ErrorKind;
+use std::net::TcpListener;
+use std::os::fd::AsRawFd;
+use std::process::ExitCode;
+use std::time::Duration;
+
+use connection::Connection;
+
+/// Connections at a time.
+const MOST: usize = 8;
+
+/// Waits for the network when there is none: the Mac may have just started, or its cable is out.
+fn listen(config: &config::Config) -> TcpListener {
+    let mut said = String::new();
+    loop {
+        match TcpListener::bind((config.address.as_str(), config.port)) {
+            Ok(l) => return l,
+            Err(e) => {
+                let why = e.to_string();
+                if why != said {
+                    crate::log!("can't listen on port {}, and tries again: {why}", config.port);
+                    said = why;
+                }
+                std::thread::sleep(Duration::from_secs(5));
+            }
+        }
+    }
+}
+
+fn run() -> Result<(), String> {
+    let mut args = std::env::args().skip(1);
+    let first = args.next();
+    if first.as_deref() == Some("install") {
+        return install::install(args.next().as_deref().unwrap_or("ssh"));
+    }
+    let config = config::Config::read(first)?;
+    let listener = listen(&config);
+    listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+    crate::log!("port {}, {} key(s) may log in", config.port, config.keys.len());
+
+    let mut connections: Vec<Connection> = vec![];
+    let mut ended = session::Ended::default();
+    loop {
+        while connections.len() < MOST {
+            match listener.accept() {
+                Ok((stream, from)) => {
+                    crate::log!("{from} connects");
+                    match Connection::new(stream) {
+                        Ok(c) => connections.push(c),
+                        Err(e) => crate::log!("{e}"),
+                    }
+                }
+                Err(e) if e.kind() == ErrorKind::WouldBlock => break,
+                Err(e) => {
+                    crate::log!("accept: {e}");
+                    break;
+                }
+            }
+        }
+
+        let mut busy = false;
+        connections.retain_mut(|c| match c.step(&config, &mut ended) {
+            Ok(moved) => {
+                busy |= moved;
+                true
+            }
+            Err(why) => {
+                crate::log!("connection over: {why}");
+                c.hang_up(&mut ended);
+                false
+            }
+        });
+        ended.collect();
+
+        let mut fds = vec![system::interest(listener.as_raw_fd(), connections.len() < MOST, false)];
+        for c in &connections {
+            c.interests(&mut fds);
+        }
+        // Nothing tells that a program has ended, so look now and then.
+        let sessions = connections.iter().any(Connection::has_sessions) || !ended.is_empty();
+        system::wait(&mut fds, if busy { 0 } else if sessions { 50 } else { 1000 });
+    }
+}
+
+fn main() -> ExitCode {
+    system::set_up();
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            // In the log, when that is a file. Nobody sees an error of a server that starts with the Mac.
+            eprintln!("sshd: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}

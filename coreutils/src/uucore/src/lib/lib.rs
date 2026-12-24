@@ -163,10 +163,10 @@ pub use crate::features::smack;
 use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
 use std::io::{BufRead, BufReader};
-#[cfg(all(unix, not(target_os = "macosclassic")))]
+#[cfg(unix)]
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
-#[cfg(all(any(target_os = "wasi", target_os = "macosclassic"), target_env = "p1"))]
-use std::os::unix::ffi::{OsStrExt, OsStringExt};
+#[cfg(all(target_os = "wasi", target_env = "p1"))]
+use std::os::wasi::ffi::{OsStrExt, OsStringExt};
 use std::str::Utf8Chunk;
 use std::sync::{LazyLock, OnceLock, atomic::Ordering};
 use std::{iter, str};
@@ -487,14 +487,14 @@ pub fn os_str_as_bytes_lossy(os_string: &OsStr) -> Cow<'_, [u8]> {
 /// This always succeeds on unix platforms,
 /// and fails on other platforms if the bytes can't be parsed as UTF-8.
 #[cfg_attr(
-    any(all(unix, not(target_os = "macosclassic")), all(any(target_os = "wasi", target_os = "macosclassic"), target_env = "p1")),
+    any(unix, all(target_os = "wasi", target_env = "p1")),
     expect(clippy::unnecessary_wraps)
 )]
 pub fn os_str_from_bytes(bytes: &[u8]) -> error::UResult<&OsStr> {
-    #[cfg(any(all(unix, not(target_os = "macosclassic")), all(any(target_os = "wasi", target_os = "macosclassic"), target_env = "p1")))]
+    #[cfg(any(unix, all(target_os = "wasi", target_env = "p1")))]
     return Ok(OsStr::from_bytes(bytes));
 
-    #[cfg(not(any(all(unix, not(target_os = "macosclassic")), all(any(target_os = "wasi", target_os = "macosclassic"), target_env = "p1"))))]
+    #[cfg(not(any(unix, all(target_os = "wasi", target_env = "p1"))))]
     Ok(OsStr::new(str::from_utf8(bytes).map_err(|_| {
         error::UUsageError::new(1, "Unable to transform bytes into OsStr")
     })?))
@@ -505,14 +505,14 @@ pub fn os_str_from_bytes(bytes: &[u8]) -> error::UResult<&OsStr> {
 /// This always succeeds on unix platforms,
 /// and fails on other platforms if the bytes can't be parsed as UTF-8.
 #[cfg_attr(
-    any(all(unix, not(target_os = "macosclassic")), all(any(target_os = "wasi", target_os = "macosclassic"), target_env = "p1")),
+    any(unix, all(target_os = "wasi", target_env = "p1")),
     expect(clippy::unnecessary_wraps)
 )]
 pub fn os_string_from_vec(vec: Vec<u8>) -> error::UResult<OsString> {
-    #[cfg(any(all(unix, not(target_os = "macosclassic")), all(any(target_os = "wasi", target_os = "macosclassic"), target_env = "p1")))]
+    #[cfg(any(unix, all(target_os = "wasi", target_env = "p1")))]
     return Ok(OsString::from_vec(vec));
 
-    #[cfg(not(any(all(unix, not(target_os = "macosclassic")), all(any(target_os = "wasi", target_os = "macosclassic"), target_env = "p1"))))]
+    #[cfg(not(any(unix, all(target_os = "wasi", target_env = "p1"))))]
     Ok(OsString::from(String::from_utf8(vec).map_err(|_| {
         error::UUsageError::new(1, "invalid UTF-8 was detected in one or more arguments")
     })?))
@@ -523,13 +523,13 @@ pub fn os_string_from_vec(vec: Vec<u8>) -> error::UResult<OsString> {
 /// This always succeeds on unix platforms,
 /// and fails on other platforms if the bytes can't be parsed as UTF-8.
 #[cfg_attr(
-    any(all(unix, not(target_os = "macosclassic")), all(any(target_os = "wasi", target_os = "macosclassic"), target_env = "p1")),
+    any(unix, all(target_os = "wasi", target_env = "p1")),
     expect(clippy::unnecessary_wraps)
 )]
 pub fn os_string_to_vec(s: OsString) -> error::UResult<Vec<u8>> {
-    #[cfg(any(all(unix, not(target_os = "macosclassic")), all(any(target_os = "wasi", target_os = "macosclassic"), target_env = "p1")))]
+    #[cfg(any(unix, all(target_os = "wasi", target_env = "p1")))]
     let v = s.into_vec();
-    #[cfg(not(any(all(unix, not(target_os = "macosclassic")), all(any(target_os = "wasi", target_os = "macosclassic"), target_env = "p1"))))]
+    #[cfg(not(any(unix, all(target_os = "wasi", target_env = "p1"))))]
     let v = s
         .into_string()
         .map_err(|_| {
