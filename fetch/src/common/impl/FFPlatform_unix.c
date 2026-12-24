@@ -1,3 +1,6 @@
+#ifdef macintosh
+    #include "macosclassic/mac.h"
+#endif
 #include "FFPlatform_private.h"
 #include "common/FFstrbuf.h"
 #include "common/arrutil.h"
@@ -187,6 +190,8 @@ static void getExePath(FFPlatform* platform) {
             break;
         }
     }
+#elif defined(macintosh)
+    size_t exePathLen = 0; // __progname has no folder, and nothing here needs it
 #endif
     if (exePathLen > 0) {
         ffStrbufEnsureFree(&platform->exePath, PATH_MAX);
@@ -293,7 +298,9 @@ static void getDataDirs(FFPlatform* platform) {
 static void getUserName(FFPlatform* platform, const struct passwd* pwd) {
     if (pwd) {
         ffStrbufSetS(&platform->userName, pwd->pw_name);
+#ifndef macintosh
         ffStrbufSetS(&platform->fullUserName, pwd->pw_gecos);
+#endif
         ffStrbufTrimSpace(&platform->fullUserName);
     } else {
         ffStrbufSetS(&platform->userName, getenv("USER"));
@@ -301,6 +308,16 @@ static void getUserName(FFPlatform* platform, const struct passwd* pwd) {
 }
 
 static void getHostName(FFPlatform* platform, const struct utsname* uts) {
+#ifdef macintosh
+    // The names in the File Sharing control panel
+    ffStrbufClear(&platform->userName);
+    if (!ffMacAppendSystemString(&platform->userName, -16096)) {
+        ffStrbufSetS(&platform->userName, getenv("USER"));
+    }
+    if (ffMacAppendSystemString(&platform->hostName, -16413)) {
+        return;
+    }
+#endif
     ffStrbufAppendS(&platform->hostName, uts->nodename);
 }
 

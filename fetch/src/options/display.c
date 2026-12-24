@@ -975,7 +975,11 @@ void ffOptionsInitDisplay(FFOptionsDisplay* options) {
 
     options->showErrors = false;
     options->pipe = !ffIsTerminal(STDOUT_FILENO) || !!getenv("NO_COLOR");
+#ifdef macintosh
+    options->disableLinewrap = true; // Terminal's windows have 80 columns
+#else
     options->disableLinewrap = false;
+#endif
 
 #ifndef NDEBUG
     options->debugMode = !!getenv("FF_DEBUG");

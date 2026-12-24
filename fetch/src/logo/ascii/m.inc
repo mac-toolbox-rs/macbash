@@ -116,6 +116,26 @@ static const FFlogo M[] = {
         },
     },
     #endif
+    #ifdef FASTFETCH_DATATEXT_LOGO_MACOSCLASSIC
+    // Mac OS until 9.2.2: a Mac that has started
+    {
+        .names = { "macosclassic", "Mac OS" },
+        .lines = FASTFETCH_DATATEXT_LOGO_MACOSCLASSIC,
+        .colors = {
+            FF_COLOR_FG_DEFAULT,
+            FF_COLOR_FG_LIGHT_BLACK,
+            FF_COLOR_FG_BLUE,
+            FF_COLOR_FG_GREEN,
+            FF_COLOR_FG_YELLOW,
+            FF_COLOR_FG_RED,
+            FF_COLOR_FG_MAGENTA,
+            FF_COLOR_FG_BLUE,
+            FF_COLOR_FG_LIGHT_BLACK,
+        },
+        .colorKeys = FF_COLOR_FG_BLUE,
+        .colorTitle = FF_COLOR_FG_BLUE,
+    },
+    #endif
     #ifdef FASTFETCH_DATATEXT_LOGO_MAINSAILOS
     // MainsailOS
     {
