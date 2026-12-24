@@ -69,7 +69,14 @@ pub fn install(from: &str, copy_first: bool) -> Result<(), String> {
         let disk: PathBuf = preferences.components().take(2).collect();
         let to = disk.join("brush");
         println!("Copying to {}", to.display());
+        // The shell's name was brush, and its settings brushrc, until 2026-12-24.
+        if to.join("brushrc").exists() && !to.join("bashrc").exists() {
+            fs::rename(to.join("brushrc"), to.join("bashrc")).map_err(|e| format!("{}/brushrc: {e}", to.display()))?;
+        }
         copy_all(home, &to)?;
+        if to.join("bin/bash").exists() {
+            let _ = fs::remove_file(to.join("brush"));
+        }
         from = to.join(name);
     }
     let home = from.parent().ok_or("a disk can't be the folder")?;
@@ -144,7 +151,7 @@ fn copy_all(from: &Path, to: &Path) -> Result<(), String> {
         let target = to.join(item.file_name());
         if item.path().is_dir() {
             copy_all(&item.path(), &target)?;
-        } else if !(item.file_name() == "brushrc" && target.exists()) {
+        } else if !(item.file_name() == "bashrc" && target.exists()) {
             copy(&item.path(), &target)?;
         }
     }

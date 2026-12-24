@@ -190,17 +190,23 @@ pub fn run() {
     // The Finder gives no arguments: start as a login shell in the console window.
     #[cfg(target_os = "macosclassic")]
     if args.len() < 2 {
-        // The settings that a login gives on Unix. Home is the program's own folder, which is
-        // the current one when the Finder starts it.
+        // The settings that a login gives on Unix. Home is the folder above bin, where this
+        // program is: the current one when the Finder starts it.
         let home = std::env::current_dir().map_or_else(|_| "/Work".into(), |d| d.to_string_lossy().into_owned());
+        // The windows are Terminal's, which starts this program again in each of them.
+        let home = home.strip_suffix("/bin").map_or(home.clone(), str::to_owned);
+        let terminal = std::path::Path::new(&home).join("Terminal");
+        if terminal.exists() && brush_core::sys::process::open(Some(&terminal), &[]).is_ok() {
+            std::process::exit(0);
+        }
         let tmp = format!("{home}/tmp");
         let _ = std::fs::create_dir_all(&tmp);
         let bin = format!("{home}/bin");
-        let rc = format!("{home}/brushrc");
+        let rc = format!("{home}/bashrc");
         for (k, v) in [("HOME", home.as_str()), ("TMPDIR", &tmp), ("TERM", "dumb"), ("NO_COLOR", "1"), ("PATH", &bin), ("USER", "mac")] {
             unsafe { std::env::set_var(k, v) };
         }
-        args = ["brush", "--noprofile", "--no-config", "--rcfile", &rc, "-i"].map(String::from).to_vec();
+        args = ["bash", "--noprofile", "--no-config", "--rcfile", &rc, "-i"].map(String::from).to_vec();
     }
 
     let parsed_args = match CommandLineArgs::parse_shell_args(args.iter().cloned()) {

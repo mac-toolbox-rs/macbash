@@ -57,8 +57,8 @@ def volume(out, image, size, name):
     finally: run('hdiutil', 'detach', whole)
 
 def put_brush(put, rc, top=''):
-    put(root / 'out/brush.bin', top + 'brush'); put(rc, top + 'brushrc')
-    for name in ('story.txt', 'words.txt'): put(root / 'tests' / name, top + name)
+    put(root / 'out/terminal.bin', top + 'Terminal'); put(root / 'out/bash.bin', top + 'bin/bash'); put(rc, top + 'bashrc')
+    put(root / 'out/fetch.bin', top + 'bin/fetch')
     for folder in ('bin', 'tmp'): put(None, top + folder)
 
 def put_ssh(put, keys, top=''):

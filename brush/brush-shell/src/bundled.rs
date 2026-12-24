@@ -85,6 +85,15 @@ pub fn install_default_providers() {
     commands.insert("open".into(), open);
     #[cfg(target_os = "macosclassic")]
     commands.insert("shutdown".into(), shutdown);
+    #[cfg(target_os = "macosclassic")]
+    commands.insert("clear".into(), clear);
+    // Run by `which` below, in the shell: only it knows its own commands.
+    #[cfg(target_os = "macosclassic")]
+    commands.insert("which".into(), |_| 1);
+    #[cfg(target_os = "macosclassic")]
+    commands.insert("unix2mac".into(), unix2mac);
+    #[cfg(target_os = "macosclassic")]
+    commands.insert("mac2unix".into(), mac2unix);
 
     install(commands);
 }
@@ -100,6 +109,74 @@ fn memstat(args: Vec<OsString>) -> i32 {
         i[1] >> 10, i[2] >> 10, i[3] >> 10, i[4] >> 10, i[5] >> 10, i[6] >> 10, i[7] >> 10, i[8]);
     let _ = std::io::stdout().flush();
     0
+}
+
+/// Clears the terminal, and what it keeps of earlier lines.
+#[cfg(target_os = "macosclassic")]
+fn clear(_args: Vec<OsString>) -> i32 {
+    let mut out = std::io::stdout();
+    i32::from(out.write_all(b"\x1b[H\x1b[2J\x1b[3J").and_then(|()| out.flush()).is_err())
+}
+
+/// `unix2mac [FILE...]`: ends the lines of text files as the Mac's own programs do (CR).
+/// SimpleText shows the other line end (LF) as a box.
+#[cfg(target_os = "macosclassic")]
+fn unix2mac(args: Vec<OsString>) -> i32 {
+    line_ends(args, b'\r')
+}
+
+/// `mac2unix [FILE...]`: ends the lines of text files as the tools here expect (LF).
+#[cfg(target_os = "macosclassic")]
+fn mac2unix(args: Vec<OsString>) -> i32 {
+    line_ends(args, b'\n')
+}
+
+/// Text with each CR LF, CR or LF as `end`; `None` when there is nothing to change.
+#[cfg(any(target_os = "macosclassic", test))]
+fn with_line_ends(text: &[u8], end: u8) -> Option<Vec<u8>> {
+    let other = if end == b'\r' { b'\n' } else { b'\r' };
+    text.contains(&other).then(|| {
+        let mut out = Vec::with_capacity(text.len());
+        let mut before = 0;
+        for &c in text {
+            match c {
+                b'\n' if before == b'\r' => {}
+                b'\r' | b'\n' => out.push(end),
+                _ => out.push(c),
+            }
+            before = c;
+        }
+        out
+    })
+}
+
+#[cfg(target_os = "macosclassic")]
+fn line_ends(args: Vec<OsString>, end: u8) -> i32 {
+    use std::io::Read;
+    let name = args[0].to_string_lossy().into_owned();
+    let files = &args[1..];
+    if files.is_empty() {
+        let mut text = vec![];
+        let done = std::io::stdin().read_to_end(&mut text).and_then(|_| {
+            std::io::stdout().write_all(with_line_ends(&text, end).as_deref().unwrap_or(&text))
+        });
+        return i32::from(done.is_err());
+    }
+    let mut bad = 0;
+    for file in files {
+        // The file is written in place: it keeps its type, its creator and its resource fork.
+        let result = std::fs::read(file).and_then(|text| {
+            if text.contains(&0) {
+                return Err(std::io::Error::other("not a text file"));
+            }
+            with_line_ends(&text, end).map_or(Ok(()), |new| std::fs::write(file, new))
+        });
+        if let Err(e) = result {
+            eprintln!("{name}: {}: {e}", file.to_string_lossy());
+            bad = 1;
+        }
+    }
+    bad
 }
 
 /// `shutdown` turns the Mac off, and `shutdown -r` starts it again. The Shutdown Manager saves the
@@ -144,6 +221,19 @@ fn open(args: Vec<OsString>) -> i32 {
     if app.is_none() && rest.is_empty() {
         eprintln!("usage: open [-a application] file...");
         return 2;
+    }
+    // SimpleText is the program of the text files that the tools here write.
+    let simple = app.as_ref().is_none_or(|a| a.file_name().is_some_and(|n| n.eq_ignore_ascii_case("SimpleText")));
+    let boxes = rest.iter().find(|f| {
+        use std::io::Read;
+        let mut start = [0; 4096];
+        simple && std::fs::File::open(f).and_then(|mut f| f.read(&mut start)).is_ok_and(|n| {
+            let text = &start[..n];
+            text.contains(&b'\n') && !text.contains(&b'\r') && !text.contains(&0)
+        })
+    });
+    if let Some(file) = boxes {
+        eprintln!("open: the lines of {0} end as on Unix, which SimpleText shows as boxes. To change them: unix2mac '{0}'", file.display());
     }
     match brush_core::sys::process::open(app.as_deref(), &rest) {
         Ok(()) => 0,
@@ -303,7 +393,11 @@ impl<SE: ShellExtensions> Builtin<SE> for BundledCommand {
         context: ExecutionContext<'_, SE>,
     ) -> Result<brush_core::ExecutionResult, Self::Error> {
         #[cfg(target_os = "macosclassic")]
-        return Ok(run_in_process(self.args, &context));
+        return Ok(if context.command_name == "which" {
+            which(&self.args, &context)
+        } else {
+            run_in_process(self.args, &context)
+        });
         #[cfg(not(target_os = "macosclassic"))]
         {
         let exe_path = if let Some(p) = self_exe() {
@@ -347,6 +441,45 @@ impl<SE: ShellExtensions> Builtin<SE> for BundledCommand {
         Ok(wait_result.into())
         }
     }
+}
+
+/// `which [-a] NAME...`: what each name runs, as the shell looks for it: a function, a command of
+/// the shell itself (the utilities are inside it), or the path of a program in PATH.
+#[cfg(target_os = "macosclassic")]
+fn which<SE: ShellExtensions>(args: &[CommandArg], context: &ExecutionContext<'_, SE>) -> brush_core::ExecutionResult {
+    let mut names: Vec<String> = args.iter().map(ToString::to_string).collect();
+    let all = names.first().is_some_and(|a| a == "-a");
+    if all {
+        names.remove(0);
+    }
+    if names.is_empty() {
+        let _ = writeln!(context.stderr(), "usage: which [-a] name...");
+        return brush_core::ExecutionResult::new(2);
+    }
+    let shell = &context.shell;
+    let mut missing = 0;
+    for name in names {
+        let mut found = vec![];
+        if !name.contains('/') {
+            if shell.funcs().get(&name).is_some() {
+                found.push(format!("{name}: shell function"));
+            }
+            if shell.builtins().get(&name).is_some_and(|b| b.is_enabled()) {
+                found.push(format!("{name}: built into bash"));
+            }
+            found.extend(shell.find_executables_in_path(&name).map(|p| p.display().to_string()));
+        } else if shell.resolve_command_in_path(&name).is_some() || shell.absolute_path(&name).is_file() {
+            found.push(name.clone());
+        }
+        if found.is_empty() {
+            let _ = writeln!(context.stderr(), "which: no {name} in {}", shell.env_str("PATH").unwrap_or_default());
+            missing = 1;
+        }
+        for line in found.iter().take(if all { usize::MAX } else { 1 }) {
+            let _ = writeln!(context.stdout(), "{line}");
+        }
+    }
+    brush_core::ExecutionResult::new(missing)
 }
 
 /// Runs a bundled utility as a call. Its standard input comes from, and its standard
@@ -399,7 +532,8 @@ fn run_in_process<SE: ShellExtensions>(
         let mut argv: Vec<OsString> = vec![name.clone().into()];
         argv.extend(args.into_iter().map(|a| OsString::from(a.to_string())));
         let Some(func) = REGISTRY.get().and_then(|r| r.get(&name)) else { return Ok(127) };
-        let _ = std::env::set_current_dir(context.shell.working_dir());
+        // Never in another folder than the shell's: a tool could change the wrong files.
+        std::env::set_current_dir(context.shell.working_dir())?;
         let _ = std::io::stdout().flush();
         let all: Vec<_> = files.iter().map(|(i, _, f)| (*i as i32, f.as_raw_fd())).chain(direct.iter().copied()).collect();
         let old: Vec<_> = all.iter().map(|(i, f)| (*i, unsafe {
@@ -445,5 +579,17 @@ pub fn register_shims<SE: ShellExtensions>(shell: &mut brush_core::Shell<SE>) {
         shell
             .builtins_mut()
             .register_if_absent(name.clone(), Registration::of::<BundledCommand>());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::with_line_ends;
+
+    #[test]
+    fn line_ends() {
+        assert_eq!(with_line_ends(b"a\nb\r\nc\rd\n\n", b'\r').unwrap(), b"a\rb\rc\rd\r\r");
+        assert_eq!(with_line_ends(b"a\nb\r\nc\rd\r\r", b'\n').unwrap(), b"a\nb\nc\nd\n\n");
+        assert_eq!(with_line_ends(b"a\rb", b'\r'), None);
     }
 }

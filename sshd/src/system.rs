@@ -156,7 +156,7 @@ fn for_home(c: &mut Command, home: &Path) {
     c.current_dir(home).env("HOME", home);
     if cfg!(target_os = "macosclassic") {
         let _ = std::fs::create_dir_all(home.join("tmp"));
-        c.env("TMPDIR", home.join("tmp")).env("PATH", home.join("bin")).env("USER", "mac");
+        c.env("TMPDIR", home.join("tmp")).env("PATH", home.join("bin")).env("USER", "mac").env("TERM_PROGRAM", "ssh");
     }
 }
 
@@ -173,10 +173,11 @@ pub fn shell(shell: &Path, home: &Path, run: Option<&str>) -> Command {
     for_home(&mut c, home);
     if cfg!(target_os = "macosclassic") {
         // The settings are the same for both: a command finds the programs that a prompt finds.
-        let settings = home.join("brushrc");
+        let settings = ["bashrc", "brushrc"].map(|name| home.join(name));
+        let settings = settings.iter().find(|file| file.exists()).unwrap_or(&settings[0]);
         c.args(["--noprofile", "--no-config"]);
         match run {
-            None => c.arg("--rcfile").arg(&settings).arg("-i"),
+            None => c.arg("--rcfile").arg(settings).arg("-i"),
             Some(text) if settings.exists() => {
                 c.arg("-c").arg(format!(". '{}'\n{text}", settings.display()))
             }

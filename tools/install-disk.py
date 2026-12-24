@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """install-disk.py FOLDER [--address ADDRESS ...] [--port 2299]
 
-Makes "FOLDER/Install brush.img", a disk for a Mac OS 9 that has a hard disk of its own, such as a machine of Ptolemy:
+Makes "FOLDER/Install bash.img", a disk for a Mac OS 9 that has a hard disk of its own, such as a machine of Ptolemy:
 insert it, open Install on it, and restart the Mac. That puts the folder brush on the startup disk, and the SSH server
 starts with the Mac from then on.
 
@@ -28,9 +28,9 @@ if not addresses: p.error('this computer has no network address now: name one wi
 # ssh reads % as its own
 answer = ' '.join(shlex.quote(str(x)).replace('%', '%%') for x in (root / 'tools/answer.py', a.port, *addresses))
 keys = make_keys(out, f'ProxyCommand {answer}')
-image = out / 'Install brush.img'
-with volume(out, image, 64, 'Install brush') as put, tempfile.TemporaryDirectory() as box:
+image = out / 'Install bash.img'
+with volume(out, image, 64, 'Install bash') as put, tempfile.TemporaryDirectory() as box:
     settings = pathlib.Path(box) / 'settings'; settings.write_text(''.join(f'connect {x}:{a.port}\n' for x in addresses))
     put(root / 'out/installer.bin', 'Install')
-    put_brush(put, root / 'tests/brushrc', 'brush/'); put_ssh(put, keys, 'brush/'); put(settings, 'brush/ssh/settings')
+    put_brush(put, root / 'tests/bashrc', 'brush/'); put_ssh(put, keys, 'brush/'); put(settings, 'brush/ssh/settings')
 print(f'{image}\nThe Mac will call {", ".join(addresses)}, port {a.port}')

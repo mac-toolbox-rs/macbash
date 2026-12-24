@@ -14,7 +14,7 @@ from disklib import library, make_keys, put_brush, put_ssh, root, run, volume
 
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 p.add_argument('folder', type=pathlib.Path); p.add_argument('--size', type=int, default=192)
-p.add_argument('--rc', type=pathlib.Path, default=root / 'tests/brushrc'); p.add_argument('--put', action='append', default=[])
+p.add_argument('--rc', type=pathlib.Path, default=root / 'tests/bashrc'); p.add_argument('--put', action='append', default=[])
 p.add_argument('--no-ssh', action='store_true')
 a = p.parse_args(); out = a.folder.resolve(); out.mkdir(parents=True, exist_ok=True)
 
@@ -37,6 +37,7 @@ run('humount', env=env)
 
 with volume(out, out / 'work.img', a.size, 'Work') as put:
     put_brush(put, a.rc)
+    for name in ('story.txt', 'words.txt'): put(root / 'tests' / name, name)
     if keys: put_ssh(put, keys)
     for x in a.put:
         source, _, path = x.partition('='); put(pathlib.Path(source), path)

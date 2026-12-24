@@ -11,7 +11,7 @@ int main(void) {
   char *args[] = {"brush/ssh/sshd", "install", "--copy", "brush/ssh", NULL};
   pid_t child;
   int err, status = 1;
-  puts("Installing brush and the SSH server. This takes a minute.\n");
+  puts("Installing Terminal, bash and the SSH server. This takes a minute.\n");
   err = posix_spawn(&child, args[0], NULL, NULL, args, environ);
   if (err)
     printf("Can't start %s: %s\n", args[0], strerror(err));

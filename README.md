@@ -1,6 +1,7 @@
 # brush for Mac OS 9
 
-A shell for Mac OS 9 (PowerPC): [brush](https://github.com/reubeno/brush) 0.5.0 with 74 utilities of
+A Unix-like terminal for Mac OS 9 (PowerPC): the application `Terminal`, and in its windows the shell `bash`. That is
+[brush](https://github.com/reubeno/brush) 0.5.0, a shell compatible with GNU Bash but not GNU Bash itself, with 74 utilities of
 [uutils coreutils](https://github.com/uutils/coreutils) built in. It starts Mac applications, and
 command-line programs with standard input and output, pipes, signals and exit statuses. `cargo`,
 `rustc` and `pef-ld` run from its prompt. An SSH server that starts with the Mac gives the same shell, and the
@@ -9,7 +10,7 @@ Mac's files (SFTP), to other computers.
 ## Use
 
 ```bash
-tools/build.sh                                       # out/brush.bin and out/starter.bin
+tools/build.sh                                       # out/*.bin
 tools/cargo-disk.sh target/try                       # the disks: Mac OS 9.2.1's CD, and Work
 tools/run.py target/try --window --ram 1024          # QEMU, in a window (--no-window: for SSH alone)
 tools/ssh.sh target/try                              # in another terminal: a prompt
@@ -22,8 +23,15 @@ tools/ssh.sh target/try shutdown                     # turns the Mac off, and sa
 `tools/make-disk.py` makes a disk without cargo (512 MB of memory is enough for that one). Shut the Mac
 down with Special > Shut Down, so that files on Work are saved. `tools/cargo-disk.sh` makes Work anew.
 
-At the prompt: `cargo new app`, `cargo run`, `open -a SimpleText file`, `open folder`,
-`memstat` (malloc's pool). Command-period stops a program, and Command-D ends its input.
+At the prompt: `cargo new app`, `cargo run`, `open -a SimpleText file`, `open folder`, `fetch` (what this Mac is),
+`which NAME`, `clear`, `memstat` (malloc's pool). Command-period or Control-C stops a program, and Control-D ends its input.
+
+**Terminal**: File > New (Command-N) opens another session, up to 12. Closing a window ends its session and what runs in it at
+once. Drag over text and choose Edit > Copy; Paste types the clipboard, also several lines. The windows have 80 by 24
+characters, 16 colors, and no scrolling back.
+
+**Text files**: the tools end lines as Unix does (LF), and the Mac's programs with CR, so SimpleText shows a box at each line end.
+`unix2mac FILE...` changes a file for SimpleText, `mac2unix` back.
 
 ## The SSH server
 
@@ -33,19 +41,22 @@ terminals with their size and Control-C, commands, several sessions at a time, S
 **In Ptolemy**, whose network lets the Mac connect to others but nobody to the Mac:
 
 ```bash
-tools/install-disk.py target/ptolemy        # makes "target/ptolemy/Install brush.img"
+tools/install-disk.py target/ptolemy        # makes "target/ptolemy/Install bash.img"
 ```
 
-In Ptolemy, while the Mac runs, choose Insert Disk Image and that file. On the Mac open the disk `Install brush`, open
-`Install` in it, and restart when it says so. brush is then in the folder `brush` of the startup disk, and `tools/ssh.sh
+In Ptolemy, while the Mac runs, choose Insert Disk Image and that file. On the Mac open the disk `Install bash`, open
+`Install` in it, and restart when it says so. Terminal and `bin/bash` are then in the folder `brush` of the startup disk, and `tools/ssh.sh
 target/ptolemy`, `sftp -F target/ptolemy/ssh/config mac` and `tools/copy_mac.py target/ptolemy` reach the Mac. The server
 calls this computer about once a second (the setting `connect ADDRESS:PORT`), and `tools/answer.py`, which ssh starts by itself, takes the
 call. The addresses are this computer's own, Tailscale's first because it stays the same; when only the other one is there and
 changes, change `connect` in the settings on the Mac. For a new version, run `install-disk.py` again and repeat, or send the
 new `out/sshd.bin` with `copy_mac.py ... mac:ssh` and run `ssh/sshd install; shutdown -r`.
 
-**On another Mac OS 9** (a real one, or an emulator with a hard disk): copy the folder Work (brush, brushrc, bin, ssh)
-to it, open brush there, and type `ssh/sshd install`. That puts `SSH Server` in the Extensions folder, from where Mac
+`tools/cargo-install-disk.py target/ptolemy` makes `Install Rust.img`, which adds cargo, rustc, pef-ld, the Toolbox crates of
+`mac-toolbox-rs` and an example with a window (`rust/window`) to that folder, in the same way. It needs no restart.
+
+**On another Mac OS 9** (a real one, or an emulator with a hard disk): copy the folder Work (Terminal, bashrc, bin, ssh)
+to it, open Terminal there, and type `ssh/sshd install`. That puts `SSH Server` in the Extensions folder, from where Mac
 OS starts it at each start, before the Finder. Its keys and settings are in the folder `SSH Server` in Preferences:
 
 - `authorized_keys`: who may log in. One `ssh-ed25519 ...` line for each key, as in `~/.ssh/id_ed25519.pub`. It is read at
@@ -75,16 +86,21 @@ There is no forwarding, no agent and no compression, and the client's variables 
   `vendor/sunset-0.6.0` is the SSH protocol, changed for a server like this one (larger windows, the status of a
   program, the size of a terminal). `vendor/libc` is for the crates, `vendor/libc-std` for std.
 - `tools/prepare.sh`: builds the C library from the branch `brush-build` of `../clang-retro-mac-sdk` (a
-  local merge of mac-sdk's PRs 1, 2, 4, 5 and 6, its branch `pty`, and fixes for long names and `macfile.h`), and copies Rust's
+  local merge of mac-sdk's PRs 1, 2, 4, 5 and 6, its branches `pty` and `root-folder`, and fixes for long names and `macfile.h`), and copies Rust's
   standard library from `../rust-lang-rust` with
   `../toolchain-macos9/test-programs/self-host/command/std-command.patch` (`std::process::Command`).
 - `tools/run.py`: also runs without a window and types: `run.py FOLDER SECONDS "ls -l" "@wait 2" "@shot a"`.
-- `tests/`: `s1/brushrc` is a script that tries everything a shell does with programs, `kid.c` and
+- `terminal/`: Terminal, one file of C. Its memory is static, so sessions that come and go leave no holes.
+- `fetch/`: [fastfetch](https://github.com/fastfetch-cli/fastfetch) 2.73.1 (MIT), as the command `fetch`. The Mac's part is
+  `src/macosclassic/`; `tools/build-fetch.py` builds it. `git log -- fetch` has the published source and our changes.
+- `docs/layout.md`: a proposal for folders as on Unix (`/usr/bin`, `/home`), not built.
+- `tests/`: `s1/brushrc` (the disk has it as `bashrc`) is a script that tries everything a shell does with programs, `kid.c` and
   `kidrs/` are the programs that it starts, and `cargorc` the settings for cargo.
-- `host/` (not in git): `pef-ld`, a linker for this Mac with a large TOC (mac-toolbox-rs/llvm PR 3), and
-  `mac/`, the toolchain that runs in Mac OS 9: cargo 0.101 (built as in `self-host/cargo`, without its
-  `mac_test.rs`), rustc 1.102-dev, pef-ld, a sysroot and the C library. They come from the
-  self-hosting work of 2026-12-23; there is no script here that rebuilds them.
+- `host/` (not in git): `pef-ld`, a linker for this Mac with a large TOC (mac-toolbox-rs/llvm PR 3), and `mac/`, the toolchain
+  that runs in Mac OS 9: cargo (with TLS), rustc 1.102-dev (with proc macros), pef-ld, a sysroot, the C library and the Toolbox
+  crates. `tools/take-toolchain.py DISC FOLDER` takes them from the disc of the self-hosting work
+  (`../toolchain-macos9/test-programs/self-host/disc`). Since 2026-12-24 cargo, rustc and pef-ld are our own builds, for speed:
+  `tools/build-cargo.sh` builds cargo from `host/cargo-src/`, and `tools/rustc/README.md` says how rustc was built.
 - `sshd/`: the SSH server and `sftp-server`. `vendor/sunset-0.6.0` is 0BSD, `vendor/byteorder-1.5.1` Unlicense or MIT.
 - `target/`, `out/` (not in git): build outputs.
 
@@ -100,18 +116,53 @@ its cfgs leave `macosclassic` out of `unix`.
 - A pipe between two utilities is in memory; one with a program at an end is a real pipe
   (`mac_pipes.rs`).
 
+## How fast cargo is
+
+Measured on 2026-12-24 in Ptolemy 1.0 on this computer (an M-series Mac), Mac OS 9.2.1, 1472 MB. In QEMU it is about four times slower.
+
+| | |
+|---|---|
+| `cargo new`'s hello, first build | 3.4 s |
+| `rust/window` (12 crates, with `syn` and the Toolbox crates), first build | 107 s |
+| the same crates in another project | 5 s |
+| nothing changed | 0.8 s |
+| a line of `main.rs` changed | 4 to 5 s |
+
+What makes it so (`host/mac/config.toml`):
+
+- `build-dir` in cargo's home: what one project compiled, the next one uses.
+- The project's own crates are compiled incrementally, in up to 16 parts and without ThinLTO between them; other crates in one part each.
+- Macros are not optimized: that made `syn` alone take a minute instead of about 20 seconds, and saved half a second per build later.
+
+Where the time of a small change goes: about 1 s is cargo, 1 s rustc's start (a program of 158 MB), 1 s loading and running the
+macros, 0.5 s linking. A std and Toolbox crates as shared libraries (Code Fragment Manager) would save a part of that
+half second; rustc reads their metadata either way.
+
+**Memory**: rustc needs 50 to 120 MB for most crates, and 300 MB for `syn` and 280 MB for `mac-toolbox-sys`, the largest here. Its
+partition is 400 MB, and what does not fit in its pool it takes from the memory that is free outside it. `MAC_MEMORY_REPORT=1` in
+the environment makes each program print its use when it ends.
+
 ## Limits
 
 - Utilities run one after another: `yes | head` with the built-in `yes` never ends (Command-period or Control-C
   stops it).
 - `&` jobs have no process number, so `kill %1` does not work.
-- No history, arrow keys or scrolling in the window (over SSH there are). No `find`, `grep`, `sed`, `awk` or `vi`.
-- rustc takes a 400 MB partition, so cargo needs a Mac with 1 GB.
-- cargo: no crates.io (no TLS). Build scripts and proc macros were not tried.
+- Terminal has no scrolling back. No `find`, `grep`, `sed`, `awk` or `vi`.
+- rustc takes a 400 MB partition, so cargo needs a Mac with 1 GB. That is not enough to link a proc macro crate with `syn`
+  (`rust/window`): pef-ld then ends with "out of memory".
+- If a build is cut off (an SSH connection that ends), its rustc may still run. Wait for it before the next `cargo build`: two that
+  write the same file leave a damaged one, and rustc then panics. `cargo clean` helps.
 - Names with Mac characters (`QuickDraw™ 3D`) reach programs in MacRoman, not UTF-8: `ls` shows them as
   `'QuickDraw'$'\252'' 3D'`, and `*` in the shell does not find such files to open. `cp -r` of their folder works.
 - SFTP writes about 200 KB/s in QEMU, and reads about 700 KB/s.
 - QEMU cannot restart a Mac: its firmware hangs. `run.py --window` and `--no-window` start QEMU anew instead.
+
+## Checked on 2026-12-24 (Ptolemy 1.0, a copy of a Mac OS 9.2.1 machine, 1472 MB)
+
+`Install bash` over the first version (`brush`, `brushrc`) and a restart; `Install Rust`, with the Toolbox crates compiled at its end; `tests/ssh.py`;
+the builds of the table above; 12 compiles of proc-macro2 with equal files; `cargo run 2>&1 |` with its lines in order; pipelines of three.
+Seen once and not again: the Mac froze during a 48 MB upload while the program that was being replaced was started. The same
+steps did not repeat it, in Ptolemy or QEMU.
 
 ## Checked on 2026-12-23 (Mac OS 9.2.1 in QEMU, 1 GB)
 

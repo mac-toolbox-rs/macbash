@@ -1,4 +1,4 @@
-/* In Startup Items: starts the shell. */
+/* In Startup Items: starts Terminal, with the shell in it. */
 #include <macspawn.h>
 
-int main(void) { return mac_open("/Work/brush", 0); }
+int main(void) { return mac_open("/Work/Terminal", 0); }

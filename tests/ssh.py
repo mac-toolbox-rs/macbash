@@ -20,7 +20,7 @@ if host:
         if 'may log in' in (work / 'log').read_text(): break
     key, known, other = work / 'id', work / 'known', work / 'other'
 else:
-    work = pathlib.Path(sys.argv[1]).resolve(); port = 2222; key, known, other = work / 'ssh/id', work / 'ssh/known_hosts', work / 'ssh/other'
+    work = pathlib.Path(sys.argv[1]).resolve(); port = int(os.environ.get('MAC_PORT', 2222)); key, known, other = work / 'ssh/id', work / 'ssh/known_hosts', work / 'ssh/other'
     # a Mac that calls (tools/install-disk.py) is reached as its configuration says
     proxy = [f'-oProxyCommand={l.split(None, 1)[1]}' for l in (work / 'ssh/config').read_text().splitlines() if l.split()[:1] == ['ProxyCommand']]
     if not other.exists(): subprocess.run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-C', 'test', '-f', other], check=True)
@@ -98,7 +98,7 @@ def sftp():
     t = time.time(); code, out = batch(f'put {box}/big big.bin'); a = time.time() - t; check(f'sftp: a file up ({n / a / 1024:.0f} KB/s)', code, 0)
     t = time.time(); code, out = batch(f'get big.bin {box}/back'); a = time.time() - t
     check(f'and down ({n / a / 1024:.0f} KB/s)', code == 0 and (box / 'back').read_bytes() == big, True)
-    code, out = batch('pwd\nls -l big.bin\nrename big.bin big2\n-rename big2 brushrc-none/x\nls big*\nrm big2\n-ls big2\nmkdir f\n-rmdir nothing\nrmdir f')
+    code, out = batch('pwd\nls -l big.bin\nrename big.bin big2\n-rename big2 bashrc-none/x\nls big*\nrm big2\n-ls big2\nmkdir f\n-rmdir nothing\nrmdir f')
     check('its commands', (code, str(n) in out, 'big2' in out, "Can't ls" in out), (0, True, True, True))
     code, out = batch(f'put -rp {box}/tree tree\nget -rp tree {box}/tree2\nls -la tree/in'); got = {str(p.relative_to(box / 'tree2')): p.read_bytes() for p in (box / 'tree2').rglob('*') if p.is_file()}
     check('a folder there and back', (code, got), (0, {'empty': b'', **{x: f'{i}\n'.encode() for i, x in enumerate(names)}}))

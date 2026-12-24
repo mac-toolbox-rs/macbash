@@ -8,7 +8,7 @@ const USAGE: &str = "usage: sshd [FOLDER]
   FOLDER has host_key (an ed25519 key made by ssh-keygen), authorized_keys (the ssh-ed25519
   keys that may log in) and settings, with lines like these:
     home /Work             where a session begins; needed
-    shell /Work/brush      default: brush in home
+    shell /Work/bin/bash   default: bin/bash in home
     sftp /Work/sftp        the program for SFTP; default: sftp-server in FOLDER
     log /Work/log.txt      default: log.txt in FOLDER; - is standard output
     port 22
@@ -74,7 +74,11 @@ impl Config {
             address: get("address").unwrap_or("0.0.0.0").into(),
             port,
             connect: settings.iter().filter(|(n, _)| n == "connect").map(|(_, v)| v.clone()).collect(),
-            shell: path("shell").unwrap_or_else(|| home.join("brush")),
+            shell: path("shell").unwrap_or_else(|| {
+                // Its name was brush, beside bin, until 2026-12-24.
+                let old = home.join("brush");
+                Some(home.join("bin/bash")).filter(|new| new.exists() || !old.exists()).unwrap_or(old)
+            }),
             sftp: path("sftp").unwrap_or_else(|| folder.join("sftp-server")),
             home,
             host_key,
