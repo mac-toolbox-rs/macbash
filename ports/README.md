@@ -1,0 +1,18 @@
+# Tools from other projects
+
+Copies of published sources, each committed unchanged first (2026-12-24), then changed for Mac OS 9.
+The GNU ones were checked with their signatures and the GNU keyring; the others have none, so the SHA-256 of GitHub's archive is here.
+
+| Folder | Version | From | Licence | SHA-256 of the archive |
+|---|---|---|---|---|
+| `awk` | 20261106 | https://github.com/onetrueawk/awk | its own, permissive | `1b354fe6fa0089a959ef912085e7a064236d15a7d3c9e6ce86456c3b87d3f464` |
+| `diffutils` | 0.6.0 | https://github.com/uutils/diffutils | MIT or Apache 2.0 | `74f9c60ae86a63433bc82190e473b943057153d63f6ad39e646cc84350a3d9fa` |
+| `findutils` | 0.11.0 | https://github.com/uutils/findutils | MIT | `43d1fbb69a0e67e708435bd104966d1dd61357755452b733db9dabfd66cbf974` |
+| `grep` | 0.2.0 | https://github.com/uutils/grep | MIT | `aabb48c5f14aa46befa4b0b2848889d3ca2ff819d5855acfab590f7f47d223b9` |
+| `gzip` | 1.14 | https://ftp.gnu.org/gnu/gzip/ | GPL 3 or later | `613d6ea44f1248d7370c7ccdeee0dd0017a09e6c39de894b3c6f03f981191c6b` |
+| `make` | 4.4.1 | https://ftp.gnu.org/gnu/make/ | GPL 3 or later | `dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3` |
+| `nano` | 8.6 | https://ftp.gnu.org/gnu/nano/ | GPL 3 or later | `86608f72b77787bf15dde922077c62a679aa4536192942991f58a92062838187` |
+| `ncurses` | 6.5 | https://ftp.gnu.org/gnu/ncurses/ | MIT-X11 | `136d91bc269a9a5785e5f9e980bc76ab57428f604ce3e5a5a90cebc767971cc6` |
+| `patch` | 2.8 | https://ftp.gnu.org/gnu/patch/ | GPL 3 or later | `308a4983ff324521b9b21310bfc2398ca861798f02307c79eb99bb0e0d2bf980` |
+| `sed` | 0.3.0 | https://github.com/uutils/sed | MIT | `d879d292ff93f4f769f299fb183be69d3ea6bcedeb2a698d944595ebc3a8dd6c` |
+| `tar` | c7d45d2 | https://github.com/uutils/tar | MIT | `0b4611ab2c040afd6c9234c929b02317c3631ae3fc5c2b0774a1f9d198837c84` |

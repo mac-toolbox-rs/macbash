@@ -1,0 +1,109 @@
+# tar (uutils)
+# * see the repository LICENSE, README, and CONTRIBUTING files for more information
+
+# spell-checker:ignore (libs) bigdecimal datetime fundu gethostid kqueue libselinux mangen memmap tar uuhelp
+
+[package]
+name = "tarapp"
+version = "0.0.1"
+license = "MIT"
+description = "tar ~ implemented as universal (cross-platform) utils, written in Rust"
+default-run = "tarapp"
+
+repository = "https://github.com/uutils/tar"
+readme = "README.md"
+keywords = ["tar", "uutils", "cross-platform", "cli", "utility"]
+categories = ["command-line-utilities"]
+rust-version = "1.94.0"
+edition = "2024"
+
+build = "build.rs"
+
+[features]
+default = ["feat_common_core"]
+uudoc = []
+
+feat_common_core = [
+  "tar",
+]
+
+[workspace.dependencies]
+chrono = { version = "0.4.37", default-features = false, features = [
+  "clock",
+] }
+clap = { version = "4.4", features = ["wrap_help", "cargo"] }
+ctor = "1.0.0"
+flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] }
+phf_codegen = "0.14.0"
+rand = { version = "0.10.0" }
+regex = "1.10.4"
+rustix = "1.1.4"
+tar = "0.4"
+tempfile = "3.10.1"
+thiserror = "2.0.3"
+uucore = { git = "https://github.com/uutils/coreutils" }
+uutests = { git = "https://github.com/uutils/coreutils" }
+xattr = "1.3.1"
+zstd = "0.14.0"
+
+[dependencies]
+clap = { workspace = true }
+ctor = { workspace = true }
+uucore = { workspace = true }
+
+tar = { optional = true, version = "0.0.1", package = "uu_tar", path = "src/uu/tar" }
+
+[dev-dependencies]
+chrono = { workspace = true }
+divan = { version = "6.0.0", package = "codspeed-divan-compat" }
+flate2 = { workspace = true }
+pretty_assertions = "1"
+rand = { workspace = true }
+regex = { workspace = true }
+rustix = { workspace = true, features = ["process"] }
+tar-rs-crate = { version = "0.4", package = "tar" }
+tempfile = { workspace = true }
+uucore = { workspace = true, features = ["entries", "process", "signals"] }
+uutests = { workspace = true }
+zstd = { workspace = true }
+
+[target.'cfg(unix)'.dev-dependencies]
+xattr = { workspace = true }
+
+[build-dependencies]
+phf_codegen = { workspace = true }
+
+
+[[bench]]
+name = "bench_tar"
+harness = false
+
+[[bin]]
+name = "tarapp"
+path = "src/bin/tarapp.rs"
+
+[[bin]]
+name = "uudoc"
+path = "src/bin/uudoc.rs"
+required-features = ["uudoc"]
+
+# The default release profile. It contains all optimizations, without
+# sacrificing debug info. With this profile (like in the standard
+# release profile), the debug info and the stack traces will still be available.
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+
+# A release-like profile that is as small as possible.
+[profile.release-small]
+inherits = "release"
+opt-level = "z"
+strip = true
+
+[lints.clippy]
+# Rules adopted from the Google Rust style guide:
+# https://google.github.io/styleguide/rustguide.html
+undocumented_unsafe_blocks = "warn" # every unsafe block needs a `// SAFETY:` comment
+string_add = "warn"                 # build strings with format!/write!, not `+`
+redundant_clone = "warn"            # borrow instead of cloning
