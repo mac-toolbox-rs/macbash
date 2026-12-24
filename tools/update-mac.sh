@@ -24,4 +24,6 @@ for name in 'sshd', 'sftp-server': put(root / f'out/{name}.bin', f'ssh/{name}')
 END
 m '[ -d /usr/bin ] || { echo "This Mac has no Unix folder yet: use Install bash."; exit 1; }; rm -rf /tmp/new'
 tools/copy_mac.py "$folder" "$new/new" mac:/tmp
-m 'cd /tmp/new && cp "/Macintosh HD/System Folder/Preferences/SSH Server/"{host_key,authorized_keys} ssh && ssh/sshd install --unix Unix ssh; echo "[$?]"; cd /; rm -r /tmp/new'
+m 'cd /tmp/new && cp "/Macintosh HD/System Folder/Preferences/SSH Server/"{host_key,authorized_keys} ssh && ssh/sshd install --unix Unix ssh' && echo "Restart the Mac now."
+# What cannot go yet goes when the Mac starts, which empties /tmp.
+m 'rm -rf /tmp/new 2>/dev/null; true'
