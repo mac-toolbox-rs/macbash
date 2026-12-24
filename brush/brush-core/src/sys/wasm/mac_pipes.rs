@@ -165,6 +165,13 @@ impl Pipe {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Whether bytes of another pipe move only when the shell moves them, so
+    /// that it must not wait in a read of this one.
+    fn others_need_pump(self: &Arc<Self>) -> bool {
+        let live = LIVE.lock().unwrap_or_else(PoisonError::into_inner);
+        live.iter().any(|p| !Arc::ptr_eq(p, self) && p.lock().is_live())
+    }
+
     fn make_live(self: &Arc<Self>) {
         let mut live = LIVE.lock().unwrap_or_else(PoisonError::into_inner);
         if !live.iter().any(|p| Arc::ptr_eq(p, self)) {
@@ -208,8 +215,10 @@ impl Read for PipeReader {
             return Ok(0);
         }
         loop {
+            let busy = self.0.others_need_pump();
             let mut state = self.0.lock();
             if let Some(fd) = &state.to_read {
+                set_nonblocking(fd, busy);
                 let fd = fd.as_raw_fd();
                 let direct = state.to.is_none();
                 drop(state);
@@ -277,6 +286,9 @@ impl Stream for PipeReader {
     }
 
     fn direct_fd(&self) -> Option<RawFd> {
+        if self.0.others_need_pump() {
+            return None;
+        }
         let mut state = self.0.lock();
         if !state.take_direct() {
             return None;
@@ -345,10 +357,15 @@ impl Stream for PipeWriter {
     }
 
     fn child_fd(&self) -> io::Result<RawFd> {
+        let mut state = self.0.lock();
+        if let Some(w) = state.ends.last() {
+            // The program has this pipe already: `2>&1`. With a pipe for each,
+            // the order of what it writes would be lost.
+            return Ok(w.as_raw_fd());
+        }
         let (r, w) = real_pipe()?;
         set_nonblocking(&r, true);
         let fd = w.as_raw_fd();
-        let mut state = self.0.lock();
         state.from.push(r);
         state.ends.push(w);
         drop(state);
