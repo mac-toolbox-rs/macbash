@@ -2,7 +2,8 @@
 
 MacBash is this project's name as a product since 2026-12-24; `docs/macbash.md` is the plan for it. A Unix-like terminal for Mac OS 9 (PowerPC): the application `Terminal`, and in its windows the shell `bash`. That is
 [brush](https://github.com/reubeno/brush) 0.5.0, a shell compatible with GNU Bash but not GNU Bash itself, with 74 utilities of
-[uutils coreutils](https://github.com/uutils/coreutils) built in. It starts Mac applications, and
+[uutils coreutils](https://github.com/uutils/coreutils) built in, and `grep`, `sed`, `find`, `xargs`, `diff` and `cmp`. `awk`, `make`, `tar`, `gzip`, `patch` and
+the editor `nano` are programs beside it (`ports/README.md`). It starts Mac applications, and
 command-line programs with standard input and output, pipes, signals and exit statuses. `git`, `ssh`, `cargo`,
 `rustc` and `pef-ld` run from its prompt. An SSH server that starts with the Mac gives the same shell, and the
 Mac's files (SFTP), to other computers.
@@ -11,6 +12,8 @@ Mac's files (SFTP), to other computers.
 
 ```bash
 tools/build.sh                                       # out/*.bin
+tools/build-ports.sh                                 # awk, gzip, make, nano and patch
+tools/build-llvm.sh                                  # clang and pef-ld that run on the Mac (long)
 tools/cargo-disk.sh target/try                       # the disks: Mac OS 9.2.1's CD, and Work
 tools/run.py target/try --window --ram 1472          # QEMU, in a window (--no-window: for SSH alone)
 tools/ssh.sh target/try                              # in another terminal: a prompt
@@ -33,8 +36,15 @@ At the prompt: `cargo new app`, `cargo run`, `open -a SimpleText file`, `open fo
 `#!/bin/sh` or `#!/usr/bin/env bash`. `sh` is bash. Other programs, such as `make` or git's hooks, start scripts, `sh` and the utilities too: the
 Mac has no symbolic links, so `/usr/bin/cp` is a script of one line for `/usr/lib/macbash/utils`, the utilities without the shell.
 
+**C programs** (disks made with `--clang`): `cc -o hello hello.c` compiles with clang and links with `pef-ld`, and `make` works. `~/hello-c` is an
+example. The headers are in `/usr/include`, those of the Toolbox too. `make -j3` runs three commands at a time, but one processor does all of them.
+
+**Differences from GNU's tools**: `tar` has one `-C` for all files, and no `-j`, `-J` or `--strip-components`. A change to a file within a second of
+a build can escape `make`, because the Mac's file dates are in whole seconds.
+
 **Terminal**: File > New (Command-N) opens another session, up to 12. Closing a window ends its session and what runs in it at
-once. Drag over text and choose Edit > Copy; Paste types the clipboard, also several lines. The windows have 80 by 24
+once; Terminal stays open without windows. The menu Window lists the sessions (Command-1 to 9). The menu SSH turns the SSH server on and off
+and manages keys, see below. Drag over text and choose Edit > Copy; Paste types the clipboard, also several lines. The windows have 80 by 24
 characters, 16 colors, and no scrolling back.
 
 **Text files**: the tools end lines as Unix does (LF), and the Mac's programs with CR, so SimpleText shows a box at each line end.
@@ -57,7 +67,7 @@ The last one also pushes to the Mac. Push to another branch than the one that is
 - **https with a login**: git asks for the name and a token, and `git config --global credential.helper store` keeps them, readable for anyone at the Mac.
 - **Mac files**: git keeps a file's data, not its resource fork or type. An application in a repository does not start after a clone.
   Text comes with Unix line ends (see "Text files").
-- **No editor and no pager**: commit with `git commit -m TEXT`, and look at the log with `git log -10`.
+- **Editor and pager**: `git commit` opens `nano` for the message. There is no pager: look at the log with `git log -10`.
 - **What is left out**: `gitk` and the Perl parts, `git daemon`, big-file extensions.
 
 git is `git/` (2.55.0), changed for the Mac in `config.mak.uname`, `run-command.c`, `transport-helper.c` and `compat/macosclassic/`.
@@ -97,7 +107,19 @@ folder, from where Mac OS starts it at each start, before the Finder. Its keys a
 
 `/var/log/sshd.log` has what the server did since the Mac started.
 
-To take it away, move `SSH Server` out of Extensions and restart.
+**From Terminal's menu SSH**, without another computer's help:
+
+- **Enable SSH Server** has a check mark while the server is on. It starts or ends at once, and starts with the Mac from then on or no more. The
+  menu moves the file `SSH Server` between Extensions and Extensions (Disabled), as Extensions Manager does. Turning it off ends the open sessions. The
+  server is a program of its own, so it works without Terminal's windows and without Terminal.
+- **Install SSH Server...** puts it on the startup disk, or a newer version, and starts it. Keys and settings that are there stay; the first time it makes a `host_key`.
+- **Allow Public Key...** is a window to paste the public key of a computer that may log in, or to take it from a file. It goes to `~/.ssh/authorized_keys`,
+  which counts beside the server's own `authorized_keys`, from the next login on.
+- **Generate Key Pair...** makes your own pair, `~/.ssh/id_ed25519` and `.pub`, for `ssh` and git; **Copy Public Key** puts the public one on the clipboard.
+- **Install Key Pair...** is a window to paste a pair that another computer has made, or to take it from files. The keys are checked first, and an earlier
+  pair stays as `id_ed25519.old`. Only ed25519 keys without a passphrase work.
+
+In the shell the same is `/usr/lib/macbash/sshd on`, `off`, `status` and `install --start /usr/lib/macbash`, and `ssh-keygen`, with `--allow FILE` and `--install FILE`.
 
 **Whole Mac files.** SFTP knows no resource forks and types. The server shows them as a file `._NAME` beside `NAME`, in
 the format (AppleDouble) that macOS uses. `tools/copy_mac.py` packs and unpacks them, so programs arrive ready to
@@ -108,7 +130,7 @@ source of random numbers either: the keys of each connection come from the clock
 keep it in a network that you trust, not on the internet. `run.py` opens the port to this computer only.
 There is no forwarding, no agent and no compression, and the client's variables are refused.
 
-`tests/ssh.py host` checks the server on this computer, `tests/ssh.py FOLDER` the one in Mac OS 9.
+`tests/keygen.sh` checks how keys are installed, on this computer. `tests/ssh.py host` checks the server on this computer, `tests/ssh.py FOLDER` the one in Mac OS 9.
 
 ## What is here
 
@@ -121,7 +143,7 @@ There is no forwarding, no agent and no compression, and the client's variables 
   matter what those folders have checked out. `SDK_REF` and `RUST_REF` name another commit. The compiler, clang and
   picolibc are what is built or checked out in the folders beside this one.
 - `tools/run.py`: also runs without a window and types: `run.py FOLDER SECONDS "ls -l" "@wait 2" "@shot a"`.
-- `terminal/`: Terminal, one file of C. Its memory is static, so sessions that come and go leave no holes.
+- `terminal/`: Terminal, one file of C (`tools/build-terminal.sh`). `tools/icon.py` draws MacBash's icon and puts it into programs. Its memory is static, so sessions that come and go leave no holes.
 - `fetch/`: [fastfetch](https://github.com/fastfetch-cli/fastfetch) 2.73.1 (MIT), as the command `fetch`. The Mac's part is
   `src/macosclassic/`; `tools/build-fetch.py` builds it. `git log -- fetch` has the published source and our changes.
 - `unix/`: the text files of the folder `Unix`; `docs/layout.md` explains the folders.
@@ -179,7 +201,7 @@ the environment makes each program print its use when it ends.
 - Utilities run one after another: `yes | head` with the built-in `yes` never ends (Command-period or Control-C
   stops it).
 - `&` jobs have no process number, so `kill %1` does not work.
-- Terminal has no scrolling back. No `find`, `grep`, `sed`, `awk` or `vi`.
+- Terminal has no scrolling back. No `vi` or `less`.
 - rustc takes a 400 MB partition, and pef-ld runs beside it. With 1 GB even a new project does not link: pef-ld
   ends with `std::bad_alloc` (QEMU, 2026-12-24). With 1472 MB it does. A proc macro crate with `syn` (`~/window`) needs that too.
 - If a build is cut off (an SSH connection that ends), its rustc may still run. Wait for it before the next `cargo build`: two that
@@ -189,6 +211,12 @@ the environment makes each program print its use when it ends.
 - A program that runs cannot be overwritten ("Text file busy"). Rename it first.
 - SFTP writes about 200 KB/s in QEMU, and reads about 700 KB/s.
 - QEMU cannot restart a Mac: its firmware hangs. `run.py --window` and `--no-window` start QEMU anew instead.
+
+## Checked on 2026-12-24 (Mac OS 9.2.1 in QEMU, a copy of a hard disk)
+
+Terminal's menus: switching windows; installing the server on a Mac without one, off, on, and a restart, after which it was there; SSH with no
+window open and with Terminal quit; a key pair made, one installed from a file and by pasting, wrong ones refused, and a login with a pasted public
+key. `tar -xzf` of `hello-c` and `make` with clang (8 s). `tests/keygen.sh`, and all suites of `tests/ssh.py`.
 
 ## Checked on 2026-12-24 (Ptolemy 1.0, a copy of a Mac OS 9.2.1 machine, 1472 MB)
 

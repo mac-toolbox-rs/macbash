@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""make-disk.py FOLDER [--size MB] [--rust] [--put SOURCE=PATH ...] [--no-ssh]
+"""make-disk.py FOLDER [--size MB] [--rust] [--clang] [--put SOURCE=PATH ...] [--no-ssh]
 
 Makes FOLDER/cd.img (the Mac OS 9.2.1 CD, which starts Terminal) and FOLDER/work.img (the disk Work, whose folder Unix is "/"
-for the programs: docs/layout.md; with cargo and rustc if --rust, and with what --put names). A SOURCE that ends in .bin is a MacBinary file and becomes
+for the programs: docs/layout.md; with cargo and rustc if --rust, with clang, cc and the C headers if --clang, and with what --put names). A SOURCE that ends in .bin is a MacBinary file and becomes
 the Mac file in it; a folder is copied whole. Work is HFS Plus, for names over 31 characters.
 The CD's Extensions folder gets the SSH server, which so starts with the Mac, and its Preferences folder the
 server's settings and keys. The keys are made here, in FOLDER/ssh/, once for the folder: tools/ssh.sh and tools/copy_mac.py
@@ -14,7 +14,7 @@ from disklib import library, make_keys, put_ssh, put_unix, root, run, volume
 
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 p.add_argument('folder', type=pathlib.Path); p.add_argument('--size', type=int, default=192)
-p.add_argument('--rust', action='store_true'); p.add_argument('--put', action='append', default=[])
+p.add_argument('--rust', action='store_true'); p.add_argument('--clang', action='store_true'); p.add_argument('--put', action='append', default=[])
 p.add_argument('--no-ssh', action='store_true')
 a = p.parse_args(); out = a.folder.resolve(); out.mkdir(parents=True, exist_ok=True)
 
@@ -36,7 +36,7 @@ if not a.no_ssh:
 run('humount', env=env)
 
 with volume(out, out / 'work.img', a.size, 'Work') as put:
-    put_unix(put, 'Unix/', rust=a.rust)   # a whole disk can't be "/"
+    put_unix(put, 'Unix/', rust=a.rust, clang=a.clang)   # a whole disk can't be "/"
     for name in ('story.txt', 'words.txt'): put(root / 'tests' / name, 'Unix/home/mac/' + name)
     if keys: put_ssh(put, keys)
     for x in a.put:

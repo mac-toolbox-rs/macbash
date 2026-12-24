@@ -19,6 +19,21 @@ pub fn settings_folder() -> Option<PathBuf> {
 pub fn remove_replaced(_: &Path) {}
 
 #[cfg(not(target_os = "macosclassic"))]
+pub fn turn_on() -> Result<(), String> {
+    Err("on is for Mac OS 9".into())
+}
+
+#[cfg(not(target_os = "macosclassic"))]
+pub fn turn_off() -> Result<(), String> {
+    Err("off is for Mac OS 9".into())
+}
+
+#[cfg(not(target_os = "macosclassic"))]
+pub fn status() -> Result<(), String> {
+    Err("status is for Mac OS 9".into())
+}
+
+#[cfg(not(target_os = "macosclassic"))]
 pub fn install(_: &str, _: Option<&str>) -> Result<(), String> {
     Err("install is for Mac OS 9".into())
 }
@@ -59,9 +74,127 @@ pub fn remove_replaced(folder: &Path) {
     }
 }
 
+/// Where the server is when it starts with the Mac, and where it is when not. The second is the folder of the
+/// Extensions Manager for this, so that may turn it on and off too.
+#[cfg(target_os = "macosclassic")]
+fn places() -> Result<(PathBuf, PathBuf), String> {
+    Ok((system_folder(b"extn")?.join(NAME), system_folder(b"extD")?.join(NAME)))
+}
+
+/// The process IDs of the server that started with the Mac, or that `turn_on` started.
+#[cfg(target_os = "macosclassic")]
+fn running() -> Vec<i32> {
+    #[repr(C)]
+    struct Info {
+        length: u32, name: *mut u8, number: [u32; 2], kind: u32, signature: u32, mode: u32, location: *mut u8, size: u32, free: u32,
+        launcher: [u32; 2], launched: u32, active: u32, file: *mut u8,
+    }
+    unsafe extern "C" {
+        fn GetNextProcess(number: *mut [u32; 2]) -> i16;
+        fn GetProcessInformation(number: *const [u32; 2], info: *mut Info) -> i16;
+    }
+    let mut number = [0u32; 2];
+    let mut found = vec![];
+    // SAFETY: the calls get valid addresses, and the name is a buffer for a Str31.
+    unsafe {
+        while GetNextProcess(&raw mut number) == 0 {
+            let mut name = [0u8; 256];
+            let mut info: Info = std::mem::zeroed();
+            info.length = size_of::<Info>() as u32;
+            info.name = name.as_mut_ptr();
+            if GetProcessInformation(&raw const number, &raw mut info) == 0
+                && info.kind == u32::from_be_bytes(*b"appe")
+                && name[1..=usize::from(name[0])] == *NAME.as_bytes()
+            {
+                found.push(number[1] as i32);
+            }
+        }
+    }
+    found
+}
+
+/// Turns the server on: it starts with the Mac, and now.
+#[cfg(target_os = "macosclassic")]
+pub fn turn_on() -> Result<(), String> {
+    use std::os::unix::ffi::OsStrExt;
+    unsafe extern "C" {
+        fn mac_open(app: *const libc::c_char, documents: *const *mut libc::c_char) -> libc::c_int;
+    }
+    let (on, off) = places()?;
+    if !on.exists() {
+        if !off.exists() {
+            return Err("the SSH server is not installed".into());
+        }
+        std::fs::rename(&off, &on).map_err(|e| format!("{}: {e}", off.display()))?;
+    }
+    let folder = settings_folder().ok_or("no Preferences folder")?;
+    if running().is_empty() {
+        let path = std::ffi::CString::new(on.as_os_str().as_bytes()).map_err(|e| e.to_string())?;
+        // SAFETY: a path, and no documents.
+        let err = unsafe { mac_open(path.as_ptr(), std::ptr::null()) };
+        if err != 0 {
+            return Err(format!("the SSH server does not start: {}", std::io::Error::from_raw_os_error(err)));
+        }
+        // It ends soon when something is wrong with its settings, and has written why.
+        let tenths = |n: u32| (0..n).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            running().is_empty()
+        });
+        for _ in 0..50 {
+            if !running().is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        if tenths(25) {
+            let logs = [PathBuf::from("/var/log/sshd.log"), folder.join("log.txt")];
+            let newest = logs.iter().filter(|l| l.exists()).max_by_key(|l| std::fs::metadata(l).and_then(|m| m.modified()).ok());
+            let why = newest.map(|l| text_of(l)).unwrap_or_default();
+            return Err(format!("the SSH server ended at once. {}", why.lines().last().unwrap_or("It wrote no reason.")));
+        }
+    }
+    if crate::config::key_count(&folder) == 0 {
+        println!("The SSH server is on, but nobody may log in yet. Give this Mac the public key of the other computer: Allow Public Key in Terminal's menu SSH.");
+    } else {
+        println!("The SSH server is on. It starts with this Mac.");
+    }
+    Ok(())
+}
+
+/// Turns the server off: it ends now, with the sessions on it, and does not start with the Mac.
+#[cfg(target_os = "macosclassic")]
+pub fn turn_off() -> Result<(), String> {
+    let (on, off) = places()?;
+    if on.exists() {
+        let _ = std::fs::remove_file(&off);
+        std::fs::rename(&on, &off).map_err(|e| format!("{}: {e}", on.display()))?;
+    }
+    for process in running() {
+        // SAFETY: a plain call.
+        unsafe { libc::kill(process, libc::SIGTERM) };
+    }
+    for _ in 0..50 {
+        if running().is_empty() {
+            println!("The SSH server is off.");
+            return Ok(());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    Err("the SSH server does not start with this Mac any more, but it still runs. Restart the Mac to end it".into())
+}
+
+#[cfg(target_os = "macosclassic")]
+pub fn status() -> Result<(), String> {
+    let (on, off) = places()?;
+    let is = if on.exists() { "on" } else if off.exists() { "off" } else { "not installed" };
+    let keys = settings_folder().map_or(0, |f| crate::config::key_count(&f));
+    println!("{is}\n{}\n{keys} key(s) may log in", if running().is_empty() { "does not run now" } else { "runs now" });
+    Ok(())
+}
+
 /// The programs of the folder that is "/", from its top: an update may have put them aside.
 #[cfg(target_os = "macosclassic")]
-const PROGRAMS: [&str; 14] = ["usr/lib/macbash/utils", "usr/bin/ssh", "usr/bin/ssh-keygen", "Terminal", "usr/bin/bash", "usr/bin/fetch", "usr/bin/git", "usr/bin/git-upload-pack", "usr/bin/git-receive-pack",
+const PROGRAMS: [&str; 21] = ["usr/lib/macbash/sshd", "usr/lib/macbash/sftp-server", "usr/bin/nano", "usr/bin/awk", "usr/bin/gzip", "usr/bin/make", "usr/bin/patch", "usr/lib/macbash/utils", "usr/bin/ssh", "usr/bin/ssh-keygen", "Terminal", "usr/bin/bash", "usr/bin/fetch", "usr/bin/git", "usr/bin/git-upload-pack", "usr/bin/git-receive-pack",
     "usr/bin/git-upload-archive", "usr/bin/cargo", "usr/bin/rustc", "usr/bin/pef-ld", "usr/lib/git-core/git-remote-http"];
 
 /// When the Mac starts: removes the programs that were put aside, and what is in /tmp.
@@ -223,7 +356,7 @@ fn make_alias(folder: &Path, file: &Path) -> Result<(), String> {
 pub fn install(from: &str, unix: Option<&str>) -> Result<(), String> {
     use std::fs;
     let from = std::path::absolute(from).map_err(|e| e.to_string())?;
-    let names = ["sshd", "sftp-server", "host_key", "authorized_keys"];
+    let names = ["sshd", "sftp-server"];
     for name in names {
         if !from.join(name).is_file() {
             return Err(format!("{} has no {name}", from.display()));
@@ -247,7 +380,17 @@ pub fn install(from: &str, unix: Option<&str>) -> Result<(), String> {
         }
         copy(&from.join(name), &target)?;
     }
-    copy(&from.join("host_key"), &to.join("host_key"))?;
+    // A version that was turned off: this one is on.
+    let _ = fs::remove_file(places()?.1);
+    let key = to.join("host_key");
+    if from.join("host_key").is_file() {
+        copy(&from.join("host_key"), &key)?;
+    } else if !key.exists() {
+        let made = std::process::Command::new("/usr/bin/ssh-keygen").arg("-f").arg(&key).stdout(std::process::Stdio::null()).status();
+        if !made.is_ok_and(|s| s.success()) || !key.exists() {
+            return Err("ssh-keygen made no key for this Mac".into());
+        }
+    }
 
     // Keys that are there already may log in as before, and settings stay, for the changes in them. The home that the
     // installer wrote until 2026-12-24 goes: /home/mac is the default.
@@ -260,6 +403,17 @@ pub fn install(from: &str, unix: Option<&str>) -> Result<(), String> {
             if !text.lines().any(|l| l == line) {
                 text.push_str(line);
                 text.push('\n');
+            }
+        }
+        if name == "settings" {
+            // A Unix folder that is not where programs look for one has to be named. An earlier place counts no more.
+            let old = text_of(&to.join(name));
+            let ours = text_of(&from.join(name));
+            text = text.lines().filter(|l| !l.starts_with("root ") || !old.contains(*l) || ours.contains(*l)).map(|l| format!("{l}\n")).collect();
+            if let Some(root) = std::env::var("UNIX_ROOT").ok().filter(|r| !r.is_empty()) {
+                if !text.lines().any(|l| l == format!("root {root}")) {
+                    text.push_str(&format!("root {root}\n"));
+                }
             }
         }
         write(&file, &text)?;

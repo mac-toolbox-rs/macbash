@@ -85,13 +85,21 @@ impl Caller {
 fn run() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
     let first = args.next();
+    match first.as_deref() {
+        Some("on") => return install::turn_on(),
+        Some("off") => return install::turn_off(),
+        Some("status") => return install::status(),
+        _ => {}
+    }
     if first.as_deref() == Some("install") {
         let mut rest: Vec<String> = args.collect();
+        let start = rest.iter().position(|a| a == "--start").map(|at| rest.remove(at)).is_some();
         let unix = rest.iter().position(|a| a == "--unix").map(|at| {
             rest.remove(at);
             if at < rest.len() { rest.remove(at) } else { "Unix".into() }
         });
-        return install::install(rest.first().map_or("ssh", String::as_str), unix.as_deref());
+        install::install(rest.first().map_or("ssh", String::as_str), unix.as_deref())?;
+        return if start { install::turn_on() } else { Ok(()) };
     }
     let config = config::Config::read(first)?;
     let listener = listen(&config);

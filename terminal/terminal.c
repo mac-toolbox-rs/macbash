@@ -7,9 +7,11 @@
 #include <AppleEvents.h>
 #include <Dialogs.h>
 #include <Events.h>
+#include <Folders.h>
 #include <Fonts.h>
 #include <Memory.h>
 #include <Menus.h>
+#include <Navigation.h>
 #include <OSUtils.h>
 #include <Quickdraw.h>
 #include <Scrap.h>
@@ -32,9 +34,10 @@
 #include <unistd.h>
 
 enum { COLS = 80, ROWS = 24, MARGIN = 4, SESSIONS = 12, NOTES = 16 };
-enum { M_APPLE = 128, M_FILE, M_EDIT };
+enum { M_APPLE = 128, M_FILE, M_EDIT, M_WINDOW, M_SSH };
 enum { F_NEW = 1, F_CLOSE, F_QUIT = 4 };
 enum { E_UNDO = 1, E_CUT = 3, E_COPY, E_PASTE, E_CLEAR, E_ALL = 8 };
+enum { S_ENABLE = 1, S_INSTALL, S_ALLOW = 4, S_KEYS = 6, S_TAKE, S_COPY };
 
 /* A cell's look: a color (0 to 15) when COLOR is set, bold, inverse, and in the high byte the color behind it when
    BACK is set. */
@@ -66,7 +69,7 @@ static size_t paste_at, paste_size;
 static struct session *paste_to;
 
 static QDGlobals screen;
-static MenuHandle file_menu, edit_menu;
+static MenuHandle file_menu, edit_menu, window_menu, ssh_menu;
 static int width, height, ascent, quitting, blink = 1;
 static unsigned long blinked;
 
@@ -714,6 +717,562 @@ static void paste_into(struct session *s) {
   DisposeHandle(h);
 }
 
+/* ---- the SSH menu: the server that starts with the Mac (sshd/src/install.rs), and the user's keys ---- */
+
+#define SERVER "/usr/lib/macbash/sshd"
+#define KEYGEN "/usr/bin/ssh-keygen"
+static struct session *listed[SESSIONS];       /* the Window menu's items */
+
+static const char *home(void) {
+  struct passwd *user = getpwuid(getuid());
+  return user ? user->pw_dir : "/";
+}
+
+static const char *public_key(void) {
+  static char path[1200];
+  snprintf(path, sizeof path, "%s/.ssh/id_ed25519.pub", home());
+  return path;
+}
+
+static int in_folder(OSType folder, ConstStr255Param name) {
+  FSSpec file;
+  short volume;
+  long id;
+  return FindFolder(kOnSystemDisk, folder, kDontCreateFolder, &volume, &id) == noErr &&
+         FSMakeFSSpec(volume, id, name, &file) == noErr;
+}
+
+/* 1: on, 0: off, -1: not installed */
+static int server_state(void) {
+  return in_folder('extn', "\pSSH Server") ? 1 : in_folder('extD', "\pSSH Server") ? 0 : -1;
+}
+
+static unsigned char copy_it[] = "\pCopy Public";       /* a button of alerts about something done: the other is Done */
+
+/* An alert. Text is cut to 255 characters, with returns at the ends of its lines. action is the default button; with
+   it there is Cancel too. Tells if it was action. */
+static int alert(AlertType kind, StringPtr title, const char *text, StringPtr action) {
+  AlertStdAlertParamRec how;
+  Str255 more;
+  short hit = 0;
+  size_t n = strlen(text), i;
+  while (n && text[n - 1] == '\n')
+    n--;
+  if (n > 255)
+    n = 255;
+  more[0] = (unsigned char)n;
+  for (i = 0; i < n; i++)
+    more[i + 1] = text[i] == '\n' ? '\r' : (unsigned char)text[i];
+  memset(&how, 0, sizeof how);
+  how.movable = false;
+  how.defaultText = action ? action : (StringPtr)kAlertDefaultOKText;
+  how.cancelText = action ? (action == copy_it ? (StringPtr)"\pDone" : (StringPtr)kAlertDefaultCancelText) : NULL;
+  how.defaultButton = kAlertStdAlertOKButton;
+  how.cancelButton = action ? kAlertStdAlertCancelButton : 0;
+  how.position = kWindowDefaultPosition;
+  InitCursor();
+  StandardAlert(kind, title, more, &how, &hit);
+  return hit == kAlertStdAlertOKButton;
+}
+
+/* Runs a program with the words args and the text input. Gives the last line that it wrote; NULL: it did not work, and an alert said so. */
+static const char *run(const char *program, char *args[], const char *input, size_t size) {
+  static char said[2048];
+  posix_spawn_file_actions_t a;
+  int ends[2], in[2] = {-1, -1}, err, status = 0;
+  size_t have = 0;
+  long n;
+  pid_t pid;
+  char root[1200], where[1200], *last;
+  char *env[] = {"PATH=/usr/bin", "TMPDIR=/tmp", where, getenv("UNIX_ROOT") ? root : NULL, NULL};
+  CursHandle watch = GetCursor(watchCursor);
+  if (getenv("UNIX_ROOT"))
+    snprintf(root, sizeof root, "UNIX_ROOT=%s", getenv("UNIX_ROOT"));
+  snprintf(where, sizeof where, "HOME=%s", home());
+  if (watch)
+    SetCursor(*watch);
+  if (pipe(ends) < 0 || (input && pipe(in) < 0)) {
+    InitCursor();
+    alert(kAlertStopAlert, "\pThere is not enough memory.", "", NULL);
+    return NULL;
+  }
+  fcntl(ends[0], F_SETFD, FD_CLOEXEC);
+  posix_spawn_file_actions_init(&a);
+  if (input) {
+    fcntl(in[1], F_SETFD, FD_CLOEXEC);
+    posix_spawn_file_actions_adddup2(&a, in[0], 0);
+    posix_spawn_file_actions_addclose(&a, in[0]);
+  }
+  posix_spawn_file_actions_adddup2(&a, ends[1], 1);
+  posix_spawn_file_actions_adddup2(&a, ends[1], 2);
+  posix_spawn_file_actions_addclose(&a, ends[1]);
+  err = posix_spawn(&pid, program, &a, NULL, args, env);
+  posix_spawn_file_actions_destroy(&a);
+  close(ends[1]);
+  if (input) {
+    close(in[0]);
+    while (!err && size && (n = write(in[1], input, size)) > 0) {
+      input += n;
+      size -= (size_t)n;
+    }
+    close(in[1]);
+  }
+  if (!err) {
+    while ((n = read(ends[0], said + have, sizeof said - 1 - have)) > 0 || (n < 0 && errno == EINTR))
+      if (n > 0 && (have += (size_t)n) > sizeof said / 2) {     /* the end is what counts */
+        memmove(said, said + have - 512, 512);
+        have = 512;
+      }
+    waitpid(pid, &status, 0);
+  }
+  close(ends[0]);
+  InitCursor();
+  while (have && said[have - 1] == '\n')
+    have--;
+  said[have] = 0;
+  last = strrchr(said, '\n');
+  last = last ? last + 1 : said;
+  if (err)
+    alert(kAlertStopAlert, "\pThe program does not start.", strerror(err), NULL);
+  else if (status)
+    alert(kAlertStopAlert, "\pThat did not work.", !strncmp(last, "sshd: ", 6) ? last + 6 : !strncmp(last, "ssh-keygen: ", 12) ? last + 12 : last, NULL);
+  return err || status ? NULL : last;
+}
+
+static void copy_public_key(void) {
+  char line[512];
+  int f = open(public_key(), O_RDONLY);
+  long n = f < 0 ? -1 : read(f, line, sizeof line);
+  if (f >= 0)
+    close(f);
+  while (n > 0 && (line[n - 1] == '\n' || line[n - 1] == '\r'))
+    n--;
+  if (n <= 0) {
+    alert(kAlertStopAlert, "\pThe public key can't be read.", public_key(), NULL);
+    return;
+  }
+  ZeroScrap();
+  PutScrap(n, 'TEXT', line);
+}
+
+static void event(EventRecord *ev);
+static void adjust_menus(void);
+static void enable(MenuHandle m, short item, int on);
+
+/* ---- the window to paste keys into ---- */
+
+enum { PUBLIC, PRIVATE, FIELDS };
+enum { B_FILE, B_CANCEL, B_SAVE, BUTTONS };
+static struct {
+  WindowRecord record;
+  int fields, at;                       /* 1: the public key only; and the field with the insertion point */
+  Rect box[FIELDS];
+  TEHandle text[FIELDS];
+  ControlHandle button[BUTTONS];
+  const char *about;
+} form;
+#define FORM ((WindowPtr)&form.record)
+
+/* TextEdit draws on white, the rest of the window is gray. */
+static void on_white(void) {
+  SetPort(FORM);
+  NormalizeThemeDrawingState();
+  TextFont(kFontIDMonaco);
+  TextSize(9);
+}
+
+static void on_gray(void) {
+  SetPort(FORM);
+  SetThemeWindowBackground(FORM, kThemeBrushDialogBackgroundActive, false);
+}
+
+static void draw_form(void) {
+  static const char *const names[] = {"Public Key", "Private Key"};
+  Rect r;
+  int i;
+  on_gray();
+  EraseRect(&FORM->portRect);
+  TextFont(kFontIDGeneva);
+  TextSize(9);
+  SetRect(&r, 12, 8, 458, 46);
+  TETextBox((Ptr)form.about, (long)strlen(form.about), &r, 0);
+  TextFont(0);
+  TextSize(12);
+  for (i = 0; i < form.fields; i++) {
+    MoveTo(12, (short)(form.box[i].top - 7));
+    DrawText((Ptr)names[i], 0, (short)strlen(names[i]));
+    DrawThemeEditTextFrame(&form.box[i], kThemeStateActive);
+    DrawThemeFocusRect(&form.box[i], i == form.at);
+  }
+  DrawControls(FORM);
+  on_white();
+  for (i = 0; i < form.fields; i++) {
+    EraseRect(&form.box[i]);
+    TEUpdate(&form.box[i], form.text[i]);
+  }
+  on_gray();
+}
+
+static void go_to(int field) {
+  if (field == form.at)
+    return;
+  on_white();
+  TEDeactivate(form.text[form.at]);
+  form.at = field;
+  TEActivate(form.text[field]);
+  draw_form();
+}
+
+/* Pasted text may have the line ends of Unix. */
+static void mend(int field) {
+  TEHandle te = form.text[field];
+  long i, n = (*te)->teLength, had = 0;
+  char *c = *(*te)->hText;
+  for (i = 0; i < n; i++)
+    if (c[i] == '\n')
+      c[i] = '\r', had = 1;
+  if (had) {
+    TECalText(te);
+    EraseRect(&form.box[field]);
+    TEUpdate(&form.box[field], te);
+  }
+}
+
+static void form_edit(short item) {
+  TEHandle te = form.text[form.at];
+  on_white();
+  if ((item == E_CUT || item == E_COPY) && (*te)->selStart != (*te)->selEnd) {
+    ZeroScrap();
+    if (item == E_CUT)
+      TECut(te);
+    else
+      TECopy(te);
+    TEToScrap();
+  } else if (item == E_PASTE && TEFromScrap() == noErr) {
+    TEPaste(te);
+    mend(form.at);
+  } else if (item == E_ALL) {
+    TESetSelect(0, 32767, te);
+  }
+  on_gray();
+}
+
+/* The windows behind a file dialog are drawn as it moves. */
+static pascal void behind(NavEventCallbackMessage what, NavCBRecPtr cb, void *data) {
+  EventRecord *ev = cb->eventData.eventDataParms.event;
+  (void)data;
+  if (what != kNavCBEvent || ev->what != updateEvt)
+    return;
+  if ((WindowPtr)ev->message == FORM) {
+    BeginUpdate(FORM);
+    draw_form();
+    EndUpdate(FORM);
+  } else {
+    event(ev);
+  }
+}
+
+/* Reads a key from a file into its field. Files of every kind are shown: one from another computer has no type. */
+static void from_file(void) {
+  static char text[8192];
+  NavDialogOptions how;
+  NavReplyRecord reply;
+  NavEventUPP events = NewNavEventUPP(behind);
+  FSSpec file;
+  AEKeyword word;
+  DescType type;
+  Size got;
+  long n = sizeof text - 1, i, k;
+  short f;
+  int field;
+  OSErr err = NavGetDefaultDialogOptions(&how);
+  memcpy(how.windowTitle, "\pChoose a Key", 13);
+  memcpy(how.actionButtonLabel, "\pOpen", 5);
+  how.dialogOptionFlags = 7;   /* kNavNoTypePopup, kNavDontAutoTranslate, kNavDontAddTranslateItems: not in the SDK's header */
+  memset(&reply, 0, sizeof reply);
+  if (err == noErr)
+    err = NavGetFile(NULL, &reply, &how, events, NULL, NULL, NULL, NULL);
+  DisposeNavEventUPP(events);
+  if (err == noErr && !reply.validRecord)
+    err = userCanceledErr;
+  if (err == noErr)
+    err = AEGetNthPtr(&reply.selection, 1, typeFSS, &word, &type, &file, sizeof file, &got);
+  if (reply.validRecord)
+    NavDisposeReply(&reply);
+  if (err == noErr && (err = FSpOpenDF(&file, fsRdPerm, &f)) == noErr) {
+    err = FSRead(f, &n, text);
+    FSClose(f);
+    if (err == eofErr)
+      err = noErr;
+  }
+  if (err == userCanceledErr)
+    return;
+  if (err != noErr) {
+    alert(kAlertStopAlert, "\pThe file can't be opened.", "", NULL);
+    return;
+  }
+  for (i = k = 0; i < n; i++)
+    if (text[i] && !(text[i] == '\n' && i && text[i - 1] == '\r'))
+      text[k++] = text[i] == '\n' ? '\r' : text[i];
+  text[k] = 0;
+  field = strstr(text, "PRIVATE KEY") && form.fields > PRIVATE ? PRIVATE : PUBLIC;
+  go_to(field);
+  on_white();
+  TESetText(text, k, form.text[field]);
+  TESetSelect(0, 0, form.text[field]);
+  EraseRect(&form.box[field]);
+  TEUpdate(&form.box[field], form.text[field]);
+  on_gray();
+  memset(text, 0, sizeof text);
+}
+
+/* Gives what is in the fields to ssh-keygen. Tells if the window is done. */
+static int save(void) {
+  static char keys[20000];
+  static const char *said;
+  char *check[] = {"ssh-keygen", "--check", "-", NULL}, *install[] = {"ssh-keygen", "--install", "--replace", "-", NULL}, *allow[] = {"ssh-keygen", "--allow", "-", NULL};
+  size_t n = 0;
+  int i, pair = form.fields > PRIVATE;
+  if (!(*form.text[form.fields - 1])->teLength) {
+    alert(kAlertStopAlert, pair ? "\pThe private key is missing." : "\pThe public key is missing.",
+          pair ? "It is the text from BEGIN OPENSSH PRIVATE KEY to END OPENSSH PRIVATE KEY. The public key may be left out: it is also in the private one."
+               : "It is a line that begins with ssh-ed25519.", NULL);
+    return 0;
+  }
+  for (i = form.fields - 1; i >= 0; i--) {
+    size_t k = (size_t)(*form.text[i])->teLength;
+    if (n + k + 1 > sizeof keys)
+      k = sizeof keys - n - 1;
+    memcpy(keys + n, *(*form.text[i])->hText, k);
+    n += k;
+    keys[n++] = '\n';
+  }
+  said = pair ? run(KEYGEN, check, keys, n) : "";
+  if (said && pair && access(public_key(), F_OK) == 0 &&
+      !alert(kAlertCautionAlert, "\pReplace your key pair?",
+             "This Mac has one already. It stays in the folder .ssh of your home folder as id_ed25519.old, but is not used any more.",
+             "\pReplace"))
+    said = NULL;
+  if (said)
+    said = run(KEYGEN, pair ? install : allow, keys, n);
+  memset(keys, 0, sizeof keys);
+  if (!said)
+    return 0;
+  if (!pair)
+    alert(kAlertNoteAlert, "\pThe key is accepted.", said, NULL);
+  else if (alert(kAlertNoteAlert, "\pThe key pair is saved.",
+                 "ssh and git use it from now on. You can give the public key to other computers.", copy_it))
+    copy_public_key();
+  return 1;
+}
+
+static void form_menus(int on) {
+  MenuHandle others[] = {GetMenuHandle(M_APPLE), file_menu, window_menu, ssh_menu};
+  int i;
+  for (i = 0; i < 4; i++)
+    if (on)
+      EnableItem(others[i], 0);
+    else
+      DisableItem(others[i], 0);
+  enable(edit_menu, E_CUT, !on);
+  enable(edit_menu, E_COPY, !on);
+  enable(edit_menu, E_PASTE, !on);
+  enable(edit_menu, E_ALL, !on);
+  DrawMenuBar();
+}
+
+static void ask_keys(int fields, ConstStr255Param title, const char *about) {
+  static const struct { short left, right; const unsigned char *name; } places[BUTTONS] = {
+      {12, 112, "\pFrom File\311"}, {298, 368, "\pCancel"}, {388, 458, "\pSave"}};
+  Rect r;
+  Boolean yes = true;
+  int i, done = 0;
+  short bottom = fields > PRIVATE ? 276 : 150;
+  form.fields = fields;
+  form.about = about;
+  form.at = 0;
+  SetRect(&r, 85, 60, 85 + 470, (short)(60 + bottom));
+  NewCWindow(&form.record, &r, title, false, movableDBoxProc, (WindowPtr)-1, false, 0);
+  SetRect(&form.box[PUBLIC], 12, 68, 458, 106);
+  SetRect(&form.box[PRIVATE], 12, 134, 458, 232);
+  on_white();
+  for (i = 0; i < fields; i++) {
+    r = form.box[i];
+    InsetRect(&r, 3, 3);
+    form.text[i] = TENew(&r, &r);
+    TEAutoView(true, form.text[i]);
+  }
+  for (i = 0; i < BUTTONS; i++) {
+    SetRect(&r, places[i].left, (short)(bottom - 32), places[i].right, (short)(bottom - 12));
+    form.button[i] = NewControl(FORM, &r, places[i].name, true, 0, 0, 1, kControlPushButtonProc, 0);
+  }
+  SetControlData(form.button[B_SAVE], 0, kControlPushButtonDefaultTag, sizeof yes, (Ptr)&yes);
+  TEActivate(form.text[0]);
+  ShowWindow(FORM);
+  on_gray();
+  HiliteMenu(0);
+  form_menus(0);
+  InitCursor();
+  while (!done && !quitting) {
+    EventRecord ev;
+    WindowPtr w;
+    ControlHandle c;
+    Point at;
+    int press = -1;
+    serve();
+    on_white();
+    TEIdle(form.text[form.at]);
+    on_gray();
+    if (!WaitNextEvent(everyEvent, &ev, 5, NULL))
+      continue;
+    if (ev.what == updateEvt && (WindowPtr)ev.message == FORM) {
+      BeginUpdate(FORM);
+      draw_form();
+      EndUpdate(FORM);
+    } else if (ev.what == updateEvt || ev.what == kHighLevelEvent || (ev.what == activateEvt && (WindowPtr)ev.message != FORM)) {
+      event(&ev);
+    } else if (ev.what == mouseDown) {
+      short part = FindWindow(ev.where, &w);
+      if (part == inMenuBar) {
+        long choice = MenuSelect(ev.where);
+        if (choice >> 16 == M_EDIT)
+          form_edit((short)choice);
+        HiliteMenu(0);
+      } else if (w != FORM) {
+        SysBeep(1);
+      } else if (part == inDrag) {
+        DragWindow(FORM, ev.where, &screen.screenBits.bounds);
+      } else if (part == inContent) {
+        on_gray();
+        at = ev.where;
+        GlobalToLocal(&at);
+        if (FindControl(at, FORM, &c) && TrackControl(c, at, NULL)) {
+          for (i = 0; i < BUTTONS; i++)
+            if (form.button[i] == c)
+              press = i;
+        } else {
+          for (i = 0; i < fields; i++)
+            if (PtInRect(at, &form.box[i])) {
+              go_to(i);
+              on_white();
+              TEClick(at, (ev.modifiers & shiftKey) != 0, form.text[i]);
+            }
+        }
+      }
+    } else if (ev.what == keyDown || ev.what == autoKey) {
+      char ch = (char)(ev.message & charCodeMask);
+      if (ev.modifiers & cmdKey) {
+        if (ch == '.') {
+          press = B_CANCEL;
+        } else {
+          long choice = MenuKey(ch);
+          if (choice >> 16 == M_EDIT)
+            form_edit((short)choice);
+          HiliteMenu(0);
+        }
+      } else if (ch == 27) {
+        press = B_CANCEL;
+      } else if (ch == 3 || (ch == '\r' && form.at == PUBLIC)) {
+        press = B_SAVE;
+      } else if (ch == '\t') {
+        go_to((form.at + 1) % fields);
+      } else {
+        TEHandle te = form.text[form.at];
+        on_white();
+        if (ch == 127) {                /* the key that deletes to the right */
+          if ((*te)->selStart == (*te)->selEnd && (*te)->selEnd < (*te)->teLength)
+            TESetSelect((*te)->selStart, (*te)->selEnd + 1, te);
+          if ((*te)->selStart != (*te)->selEnd)
+            TEDelete(te);
+        } else if (ch == 8 || ch == '\r' || (ch >= 28 && ch <= 31) || (unsigned char)ch >= 32) {
+          TEKey(ch, te);
+        }
+      }
+    }
+    if (press == B_CANCEL)
+      done = 1;
+    else if (press == B_FILE)
+      from_file();
+    else if (press == B_SAVE)
+      done = save();
+  }
+  for (i = 0; i < fields; i++) {
+    Handle h = (*form.text[i])->hText;
+    memset(*h, 0, (size_t)GetHandleSize(h));      /* no private key stays in memory */
+    TEDispose(form.text[i]);
+  }
+  CloseWindow(FORM);
+  form_menus(1);
+  adjust_menus();
+}
+
+static void ssh(short item) {
+  int state = server_state();
+  const char *said;
+  if (item == S_ENABLE && state >= 0) {
+    char *args[] = {"sshd", state ? "off" : "on", NULL};
+    /* The check mark tells that it worked. */
+    if ((said = run(SERVER, args, NULL, 0)) != NULL && strstr(said, "nobody"))
+      alert(kAlertNoteAlert, "\pSSH Server", said, NULL);
+  } else if (item == S_INSTALL) {
+    char *args[] = {"sshd", "install", "--start", "/usr/lib/macbash", NULL};
+    if (alert(kAlertCautionAlert, state < 0 ? "\pInstall the SSH server?" : "\pInstall the SSH server again?",
+              "It starts with this Mac. Other computers whose key you have accepted can then use the shell and read and "
+              "change all files here, over the network. Keys and settings that are here stay.",
+              "\pInstall") && (said = run(SERVER, args, NULL, 0)) != NULL)
+      alert(kAlertNoteAlert, "\pSSH Server", said, NULL);
+  } else if (item == S_KEYS) {
+    char *args[] = {"ssh-keygen", NULL};
+    if (access(public_key(), F_OK) == 0) {       /* ssh-keygen would not replace it either */
+      if (alert(kAlertNoteAlert, "\pYou have a key pair already.",
+                "It is in the folder .ssh of your home folder: id_ed25519 (private) and id_ed25519.pub (public).", copy_it))
+        copy_public_key();
+    } else if (alert(kAlertNoteAlert, "\pGenerate a key pair?",
+                     "The public key lets you log in to the computers that you give it to. The private key stays on this Mac. "
+                     "Mac OS 9 has no strong source of random numbers: where that matters, make the keys on another computer.",
+                     "\pGenerate") && run(KEYGEN, args, NULL, 0)) {
+      if (alert(kAlertNoteAlert, "\pThe key pair is ready.",
+                "It is in the folder .ssh of your home folder. Keep id_ed25519 private. Give the public key, id_ed25519.pub, to "
+                "the computers that are to let you in.", copy_it))
+        copy_public_key();
+    }
+  } else if (item == S_TAKE) {
+    ask_keys(FIELDS, "\pInstall Key Pair",
+             "Paste the keys that another computer has made for you: the files id_ed25519.pub and id_ed25519 in its .ssh folder. "
+             "They must be of the kind ed25519, without a passphrase.");
+  } else if (item == S_ALLOW) {
+    ask_keys(PRIVATE, "\pAllow Public Key",
+             "Paste the public key of a computer that may log in to this Mac: the file id_ed25519.pub in its .ssh folder.");
+  } else if (item == S_COPY) {
+    copy_public_key();
+  }
+}
+
+/* ---- the Window menu ---- */
+
+static void list_windows(void) {
+  struct session *s = front();
+  short n = 0;
+  int i;
+  while (CountMItems(window_menu))
+    DeleteMenuItem(window_menu, 1);
+  for (i = 0; i < SESSIONS; i++) {
+    Str255 title;
+    if (!sessions[i].used)
+      continue;
+    GetWTitle((WindowPtr)&sessions[i].record, title);
+    AppendMenu(window_menu, "\p-x");             /* then its text, whose characters would mean something here */
+    listed[n++] = &sessions[i];
+    SetMenuItemText(window_menu, n, title[0] ? title : (ConstStr255Param)"\pbash");
+    EnableItem(window_menu, n);
+    if (n <= 9)
+      SetItemCmd(window_menu, n, (short)('0' + n));
+    CheckItem(window_menu, n, &sessions[i] == s);
+  }
+  if (!n)
+    AppendMenu(window_menu, "\p(No Windows");
+}
+
 /* ---- events ---- */
 
 static void enable(MenuHandle m, short item, int on) {
@@ -726,9 +1285,17 @@ static void enable(MenuHandle m, short item, int on) {
 static void adjust_menus(void) {
   struct session *s = front();
   SInt32 offset;
-  int i, room = 0;
+  int i, room = 0, state = server_state();
   for (i = 0; i < SESSIONS; i++)
     room |= !sessions[i].used;
+  enable(ssh_menu, S_ENABLE, state >= 0 && access(SERVER, F_OK) == 0);
+  CheckItem(ssh_menu, S_ENABLE, state > 0);
+  enable(ssh_menu, S_INSTALL, access(SERVER, F_OK) == 0);
+  enable(ssh_menu, S_ALLOW, access(KEYGEN, F_OK) == 0);
+  enable(ssh_menu, S_KEYS, access(KEYGEN, F_OK) == 0);
+  enable(ssh_menu, S_TAKE, access(KEYGEN, F_OK) == 0);
+  enable(ssh_menu, S_COPY, access(public_key(), F_OK) == 0);
+  list_windows();
   enable(file_menu, F_NEW, room);
   enable(file_menu, F_CLOSE, s != NULL);
   enable(edit_menu, E_COPY, s && s->from != s->to);
@@ -775,6 +1342,11 @@ static void menu(long choice) {
       s->to = ROWS * COLS;
       all_dirty(s);
     }
+    break;
+  case M_SSH: ssh(item); break;
+  case M_WINDOW:
+    if (item > 0 && item <= SESSIONS && listed[item - 1] && listed[item - 1]->used)
+      SelectWindow((WindowPtr)&listed[item - 1]->record);
     break;
   }
   HiliteMenu(0);
@@ -953,6 +1525,11 @@ static void set_up(void) {
   edit_menu = NewMenu(M_EDIT, "\pEdit");
   AppendMenu(edit_menu, "\p(Undo/Z;(-;(Cut/X;Copy/C;Paste/V;(Clear;(-;Select All/A");
   InsertMenu(edit_menu, 0);
+  window_menu = NewMenu(M_WINDOW, "\pWindow");
+  InsertMenu(window_menu, 0);
+  ssh_menu = NewMenu(M_SSH, "\pSSH");
+  AppendMenu(ssh_menu, "\pEnable SSH Server;Install SSH Server\311;(-;Allow Public Key\311;(-;Generate Key Pair\311;Install Key Pair\311;Copy Public Key");
+  InsertMenu(ssh_menu, 0);
   DrawMenuBar();
   /* The size of a character, from a port that no window has yet */
   {

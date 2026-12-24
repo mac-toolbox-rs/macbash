@@ -17,14 +17,14 @@ that works; `rustup` as a package. Programs never need MacBash to run.
 | Editors | `nano`, `vi`, `less` | default |
 | Network tools | `ssh`, `scp`, `sftp`, `ssh-keygen`, `curl` | default |
 | git | `git` | default |
-| SSH server | starts with the Mac; off unless chosen, because Mac OS 9 has no protection between users | choice |
+| SSH server | starts with the Mac; off unless chosen, because Mac OS 9 has no protection between users. Terminal's menu SSH installs it and turns it on and off | choice |
 | Clang | `clang`, `pef-ld`, the C library, the Toolbox headers | add-on |
 | Rust | `cargo`, `rustc`, the Toolbox crates; later through `rustup` | add-on |
 
 ## The tools
 
-92 commands are there, with `bash` or as programs of their own. Missing, checked on 2026-12-24: `grep sed awk find xargs diff cmp patch tar gzip bzip2 xz zip make vi nano less
-file strings stty ps timeout stat m4 bc curl scp sftp ar nm`.
+The commands are in `bash` or programs of their own. Added on 2026-12-24 (`ports/`, with versions and licences in `ports/README.md`): `grep sed find xargs diff cmp tar awk make
+patch gzip nano`. Missing: `bzip2 xz zip vi less file strings stty ps timeout stat m4 bc curl scp sftp ar nm`.
 
 | Tools | From | Licence |
 |---|---|---|
@@ -44,7 +44,7 @@ GPL programs are separate files and may be on the CD, if we offer their source w
 Found on 2026-12-24 by a program that starts others as `make` does: there was no `sh`, a script with `#!` did not start ("Exec format
 error"), and `cp` and the others were only inside `bash`, so nothing but bash could start them. No `make`, `configure` or git hook works so.
 
-- `posix_spawn` runs scripts by their first line (the SDK, [pull request 13](https://github.com/mac-toolbox-rs/mac-sdk/pull/13), branch `spawn-scripts`: build with `SDK_REF=spawn-scripts` until it is merged), and `chmod +x` is kept, as a Finder flag. A script starts by its path without the mark too, unlike on Unix.
+- `posix_spawn` runs scripts by their first line (the SDK, [pull request 13](https://github.com/mac-toolbox-rs/mac-sdk/pull/13), merged), and `chmod +x` is kept, as a Finder flag. A script starts by its path without the mark too, unlike on Unix.
 - `/usr/lib/macbash/utils` has the utilities without the shell. The Mac has no symbolic links, so `/usr/bin/cp` is a script of one line,
   `#!/usr/lib/macbash/utils cp`. `/usr/bin/sh` is `#!/usr/bin/bash --as-sh`. Inside bash the utilities stay built in, which is faster.
 
@@ -126,9 +126,9 @@ no network. The disks `Install bash` and `Install Rust` of today do the same wit
 ## Milestones
 
 1. **Foundation**: `sh`, scripts, `chmod +x`, utilities for other programs, windows for programs that `cargo` makes. *Done on 2026-12-24.*
-2. **Build a C program on the Mac**: grep, sed, awk, find, diff, tar, gzip, patch, make; pipelines beside each other; Clang as an add-on. Done when `make`
-   builds a program from a tarball with clang, in Terminal.
-3. **Work in it**: nano, vi, less; Terminal with scrolling back and windows of any size.
+2. **Build a C program on the Mac**: grep, sed, awk, find, diff, tar, gzip, patch, make; Clang as an add-on (`cc`). Done when `make`
+   builds a program from a tarball with clang. The tools: *done on 2026-12-24*. Still open: pipelines whose parts run beside each other.
+3. **Work in it**: nano (*done on 2026-12-24*), vi, less; Terminal with scrolling back and windows of any size.
 4. **Packages**: the format, the manager, the repository with its build on GitHub.
 5. **The CD**: the installer, with everything above as packages.
 6. **Network tools**: `ssh` with passwords and other keys, `scp`, `sftp`, `curl`.

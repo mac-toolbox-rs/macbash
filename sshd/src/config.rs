@@ -6,7 +6,7 @@ use sunset::{PubKey, SignKey};
 
 const USAGE: &str = "usage: sshd [FOLDER]
   FOLDER has host_key (an ed25519 key made by ssh-keygen), authorized_keys (the ssh-ed25519
-  keys that may log in) and settings, with lines like these:
+  keys that may log in, with those in .ssh/authorized_keys of the home) and settings, with lines like these:
     root /Work/Unix        the folder that is \"/\" for the programs, where the Mac has no other
     home /Work/me          where a session begins; default on a Mac: /home/mac
     shell /usr/bin/bash    that is the default
@@ -18,9 +18,11 @@ const USAGE: &str = "usage: sshd [FOLDER]
     connect 192.0.2.1:2299 also call this computer, where tools/answer.py waits: for a Mac
                            that nobody can connect to; several such lines are tried in turn
   Without FOLDER, on a Mac: the folder \"SSH Server\" in Preferences.
-       sshd install [--unix UNIX] [FOLDER]
-  Makes the server start with this Mac. FOLDER (default: ssh) has sshd, sftp-server,
-  host_key and authorized_keys, and may have settings to add. With --unix, the folder UNIX is first
+       sshd on | off | status
+  Turns the server of this Mac on (now, and each time the Mac starts) or off, or tells which it is.
+       sshd install [--start] [--unix UNIX] [FOLDER]
+  Makes the server start with this Mac, and with --start also now. FOLDER (default: ssh) has sshd and sftp-server, and
+  may have host_key, authorized_keys and settings to add. Without a host_key one is made. With --unix, the folder UNIX is first
   copied to the startup disk, as \"Unix\", and becomes \"/\" for the programs.";
 
 pub struct Config {
@@ -32,8 +34,8 @@ pub struct Config {
     pub shell: PathBuf,
     pub sftp: PathBuf,
     pub host_key: SignKey,
-    /// The file with the keys that may log in, and the keys in it when the server started.
-    list: PathBuf,
+    /// The files with the keys that may log in, and the keys in them when the server started.
+    lists: [PathBuf; 2],
     pub keys: Vec<[u8; 32]>,
 }
 
@@ -78,10 +80,11 @@ impl Config {
         };
         let key = folder.join("host_key");
         let host_key = SignKey::from_openssh(read(&key)?).map_err(|e| format!("{}: {e}", key.display()))?;
-        let list = folder.join("authorized_keys");
-        let keys = authorized(&String::from_utf8_lossy(&read(&list)?));
+        let lists = lists(&folder, &home);
+        let keys = may(&lists);
         if keys.is_empty() {
-            return Err(format!("{} has no ssh-ed25519 key, so nobody could log in", list.display()));
+            // The files are read at each login, so one that is added later counts.
+            crate::log!("nobody may log in yet: no ssh-ed25519 key in {} or {}", lists[0].display(), lists[1].display());
         }
         Ok(Self {
             address: get("address").unwrap_or("0.0.0.0").into(),
@@ -91,17 +94,34 @@ impl Config {
             sftp: path("sftp").unwrap_or_else(|| folder.join("sftp-server")),
             home,
             host_key,
-            list,
+            lists,
             keys,
         })
     }
 
     pub fn may_log_in(&self, key: &PubKey) -> bool {
-        // The file is read again for each login, so that a change in it counts at once. Nobody may log in
-        // while it can't be read.
-        let keys = std::fs::read(&self.list).map(|text| authorized(&String::from_utf8_lossy(&text)));
-        matches!((key, keys), (PubKey::Ed25519(k), Ok(keys)) if keys.contains(&k.key.0))
+        // The files are read again for each login, so that a change in them counts at once.
+        matches!(key, PubKey::Ed25519(k) if may(&self.lists).contains(&k.key.0))
     }
+}
+
+/// The files with keys: the server's own, and the user's, where other computers have it.
+fn lists(folder: &Path, home: &Path) -> [PathBuf; 2] {
+    [folder.join("authorized_keys"), home.join(".ssh/authorized_keys")]
+}
+
+/// The keys in the files. One that can't be read has none.
+fn may(lists: &[PathBuf]) -> Vec<[u8; 32]> {
+    lists.iter().filter_map(|l| std::fs::read(l).ok()).flat_map(|text| authorized(&String::from_utf8_lossy(&text))).collect()
+}
+
+/// How many keys may log in to the server with this folder.
+#[cfg(target_os = "macosclassic")]
+pub fn key_count(folder: &Path) -> usize {
+    let text = std::fs::read(folder.join("settings")).unwrap_or_default();
+    let settings = settings(&String::from_utf8_lossy(&text).replace('\r', "\n")).unwrap_or_default();
+    let home = settings.iter().rev().find(|(n, _)| n == "home").map_or("/home/mac", |(_, v)| v.as_str());
+    may(&lists(folder, Path::new(home))).len()
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, String> {

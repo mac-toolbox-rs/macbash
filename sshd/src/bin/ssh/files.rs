@@ -1,7 +1,7 @@
 //! What is in ~/.ssh: the keys, the computers that are trusted, and the settings.
 
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use sunset::{KeyType, SignKey};
 
@@ -100,12 +100,135 @@ pub fn keys(named: &[String], verbose: bool) -> Result<Vec<SignKey>, String> {
     Ok(keys)
 }
 
+/// The text in a file, or with "-" what the program is given.
+fn given(from: &str) -> Result<String, String> {
+    if from == "-" {
+        let mut all = vec![];
+        std::io::Read::read_to_end(&mut std::io::stdin().lock(), &mut all).map_err(|e| e.to_string())?;
+        return Ok(String::from_utf8_lossy(&all).replace('\r', "\n"));
+    }
+    text(from.into()).map_err(|e| format!("{from}: {e}"))
+}
+
+/// Writes a private key, which only its owner needs.
+fn write_private(file: &Path, text: &str) -> std::io::Result<()> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut new = std::fs::OpenOptions::new();
+    new.write(true).create_new(true).mode(0o600).open(file).and_then(|mut f| f.write_all(text.as_bytes()))
+}
+
+/// Makes the key pair in FILE, a private key from another computer, the user's own. The public key is in it too.
+fn install(from: &str, replace: bool, check: bool) -> Result<(), String> {
+    const BEGIN: &str = "-----BEGIN OPENSSH PRIVATE KEY-----";
+    const END: &str = "-----END OPENSSH PRIVATE KEY-----";
+    let all = given(from)?;
+    let place = all.find(BEGIN).and_then(|b| Some((b, b + all[b..].find(END)? + END.len())));
+    let Some((begin, end)) = place else {
+        return Err(if all.contains(BEGIN) {
+            "The end of the private key is missing.".into()
+        } else if all.trim_start().starts_with("ssh-") {
+            "This is a public key. The private key is in the file without .pub.".into()
+        } else {
+            "This is no private key of ssh-keygen. It begins with BEGIN OPENSSH PRIVATE KEY.".to_string()
+        });
+    };
+    let lines: Vec<_> = all[begin..end].lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    let given = format!("{}\n", lines.join("\n"));
+    let key = ssh_key::PrivateKey::from_openssh(&given).map_err(|_| "This private key is damaged, or of a kind that does not work here. Use an ed25519 key: ssh-keygen -t ed25519.")?;
+    if key.is_encrypted() {
+        return Err("This key has a passphrase, which does not work here. On the other computer, take it off a copy of the key: ssh-keygen -p -f COPY.".into());
+    }
+    if key.algorithm() != ssh_key::Algorithm::Ed25519 {
+        return Err(format!("This is a key of the kind {}. Only ed25519 works here: ssh-keygen -t ed25519.", key.algorithm()));
+    }
+    let SignKey::Ed25519(ref pair) = SignKey::from_openssh(&given).map_err(|_| "This private key does not work here.")? else { return Err("Only ed25519 keys work here.".into()) };
+    let bare = public_text(&pair.verifying_key().to_bytes());
+    let mut line = format!("{bare} {}\n", key.comment()).replace(" \n", "\n");
+    // The public key may come along. It has to be the one that belongs to this private key.
+    for l in [&all[..begin], &all[end..]].into_iter().flat_map(str::lines).map(|l| l.trim_matches(|c: char| c.is_whitespace() || c.is_control())).filter(|l| !l.is_empty()) {
+        if l != bare && !l.starts_with(&format!("{bare} ")) {
+            return Err("The public key does not belong to this private key.".into());
+        }
+        line = format!("{l}\n");
+    }
+
+    if check {
+        println!("This key works here.");
+        return Ok(());
+    }
+
+    let file = folder().join("id_ed25519");
+    let public = folder().join("id_ed25519.pub");
+    std::fs::create_dir_all(folder()).map_err(|e| e.to_string())?;
+    if file.exists() {
+        if text(file.clone()).is_ok_and(|t| t == given) {
+            println!("This is your key pair already.");
+            return Ok(());
+        }
+        if !replace {
+            return Err(format!("{} is there already. With --replace it stays as id_ed25519.old.", file.display()));
+        }
+        for f in [&file, &public] {
+            let old = PathBuf::from(format!("{}.old", f.display()));
+            let _ = std::fs::remove_file(&old);
+            if f.exists() {
+                std::fs::rename(f, &old).map_err(|e| format!("{}: {e}", f.display()))?;
+            }
+        }
+    }
+    write_private(&file, &given).and_then(|()| std::fs::write(&public, &line)).map_err(|e| format!("{}: {e}", file.display()))?;
+    println!("The key pair is installed. Its public key:\n{}", line.trim_end());
+    Ok(())
+}
+
+/// Lets those with the public keys in FILE log in to this Mac.
+fn allow(from: &str) -> Result<(), String> {
+    let given = given(from)?;
+    if given.contains("PRIVATE KEY") {
+        return Err("This is a private key, which stays on the computer that it is for. Choose the public one, whose name ends in .pub.".into());
+    }
+    let mut keys = vec![];
+    for line in given.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+        if !ssh_key::PublicKey::from_openssh(line).is_ok_and(|k| k.algorithm() == ssh_key::Algorithm::Ed25519) {
+            return Err("This is no ed25519 public key. Such a file has a line that begins with ssh-ed25519.".into());
+        }
+        keys.push(line);
+    }
+    if keys.is_empty() {
+        return Err("There is no key in this file.".into());
+    }
+    let file = folder().join("authorized_keys");
+    let mut all = text(file.clone()).unwrap_or_default();
+    let mut names = vec![];
+    for key in keys {
+        let mut words = key.splitn(3, ' ');
+        let bare = format!("{} {}", words.next().unwrap_or_default(), words.next().unwrap_or_default());
+        names.push(words.next().unwrap_or("This key"));
+        if !all.lines().any(|l| l.trim() == bare || l.trim().starts_with(&format!("{bare} "))) {
+            if !all.is_empty() && !all.ends_with('\n') {
+                all.push('\n');
+            }
+            all.push_str(&format!("{key}\n"));
+        }
+    }
+    std::fs::create_dir_all(folder()).and_then(|()| std::fs::write(&file, &all)).map_err(|e| format!("{}: {e}", file.display()))?;
+    println!("{} may log in to this Mac. To take that back, remove the line from .ssh/authorized_keys in your home folder.", names.join(", "));
+    Ok(())
+}
+
 /// ssh-keygen: makes ~/.ssh/id_ed25519 (or -f FILE), and shows the public key.
 pub fn keygen() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["--install", file] => return install(file, false, false),
+        ["--check", file] => return install(file, false, true),
+        ["--install", "--replace", file] => return install(file, true, false),
+        ["--allow", file] => return allow(file),
+        _ => {}
+    }
     let after = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
     if args.iter().any(|a| a.starts_with('-') && !matches!(a.as_str(), "-t" | "-f" | "-C" | "-N" | "-q")) || after("-t").is_some_and(|t| t != "ed25519") || after("-N").is_some_and(|n| !n.is_empty()) {
-        return Err("usage: ssh-keygen [-t ed25519] [-f FILE] [-C COMMENT]\nIt makes an ed25519 key without a passphrase.".into());
+        return Err("usage: ssh-keygen [-t ed25519] [-f FILE] [-C COMMENT]\n       ssh-keygen --install [--replace] FILE\n       ssh-keygen --allow FILE\n       ssh-keygen --check FILE\nIt makes an ed25519 key without a passphrase. --install makes the private key FILE, from another computer, yours;\n--allow lets who has the public key in FILE log in to this Mac. FILE - is standard input.\n--check only tells if --install would work.".into());
     }
     let file = after("-f").map_or_else(|| folder().join("id_ed25519"), PathBuf::from);
     let public = PathBuf::from(format!("{}.pub", file.display()));
@@ -123,9 +246,7 @@ pub fn keygen() -> Result<(), String> {
     private.set_comment(comment.clone());
     let private = private.to_openssh(ssh_key::LineEnding::LF).map_err(|e| e.to_string())?;
     let line = format!("{} {comment}\n", public_text(&key.verifying_key().to_bytes()));
-    use std::os::unix::fs::OpenOptionsExt;
-    let mut new = std::fs::OpenOptions::new();
-    let made = new.write(true).create_new(true).mode(0o600).open(&file).and_then(|mut f| f.write_all(private.as_bytes()));
+    let made = write_private(&file, &private);
     made.and_then(|()| std::fs::write(&public, &line)).map_err(|e| format!("{}: {e}", file.display()))?;
     println!("Made {}. Keep it private. Give this line, its public key, to the computers that are to let you in:\n{line}", file.display());
     println!("Mac OS 9 has no strong source of random numbers. Where that matters, make the key on another computer and copy it here.");

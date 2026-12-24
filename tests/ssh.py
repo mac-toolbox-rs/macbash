@@ -76,9 +76,40 @@ def commands():
 def scripts():
     """Scripts, sh, and the utilities as programs of their own: what make and configure need."""
     text = """cd /tmp; rm -f t.sh; printf '#!/bin/sh\\necho "[${0##*/}] $1"; exit 7\\n' > t.sh; test -x t.sh; echo $?
-chmod +x t.sh; ./t.sh a; echo $?; test -x t.sh; echo $?; chmod -x t.sh; /usr/bin/test -x t.sh; echo $?
+chmod +x t.sh; ./t.sh a; echo $?; test -x t.sh; echo $?; chmod -x t.sh; /usr/bin/env test -x t.sh; echo $?
 /usr/bin/env A=1 sh -c 'echo $A'; echo x | /usr/bin/tr x y; echo 'echo from input' | bash; git -c alias.x='!echo alias' x"""
     check('scripts and sh', run(text).stdout, b'1\n[t.sh] a\n7\n0\n1\n1\ny\nfrom input\nalias\n')
+
+def tools():
+    """The tools of ports/, in the shell and as programs."""
+    text = """cd /tmp; rm -rf tt; mkdir tt; cd tt; printf 'one\\ntwo\\nthree\\n' > a; sed 's/two/2/' a > b
+grep -c t a; grep -n '^t[wh]' a | cut -d: -f1 | tr '\\n' ' '; echo; grep -q zzz a; echo $?; diff a b; echo $?; cmp a a; echo $?
+awk '{ n += length($0) } END { print n, NR }' a; find . -name '[ab]' | sort | xargs echo; tar cf t.tar a b; mkdir x; tar xf t.tar -C x; cmp a x/a && echo same
+gzip -c a | gunzip -c | cmp - a && echo same; diff -u a b > p; patch -s a p && cmp a b && echo patched; /usr/bin/grep -o hre b
+printf 'all: c\\n\\t@echo made $<\\nc: b\\n\\t@sed s/2/II/ b > $@\\n' > Makefile; make; make -s; cat c; make -n -B"""
+    check('grep, sed, awk, find, tar, gzip, patch, make', run(text).stdout, b'''2
+2 3 
+1
+2c2
+< two
+---
+> 2
+1
+0
+11 3
+./a ./b
+same
+same
+patched
+hre
+made c
+made c
+one
+II
+three
+sed s/2/II/ b > c
+echo made c
+''')
 
 def keys():
     refused = lambda r: (r.returncode, r.stdout, b'Permission denied' in r.stderr); no = (255, b'', True)
@@ -154,7 +185,7 @@ def leaving():
     check('the server goes on', run('echo yes').stdout, b'yes\n')
     if host: check('the programs of a lost connection are gone', subprocess.run(['pgrep', '-f', 'sleep 1234'], capture_output=True).stdout, b'')
 
-tests = [commands, scripts, keys, files, sftp, both, several, many, typing, leaving]
+tests = [commands, scripts, tools, keys, files, sftp, both, several, many, typing, leaving]
 try:
     for t in tests:
         if only and t.__name__ not in only: continue

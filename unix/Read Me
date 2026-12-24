@@ -1,6 +1,6 @@
 This folder is a small Unix for Mac OS 9.
 
-Open Terminal for a window with the shell, bash. Type "help" for its commands.
+Open Terminal for a window with the shell, bash. Type "help" for its commands. Its menu SSH lets other computers log in to this Mac, and has your keys.
 
 Programs see this folder as "/":
   /usr/bin        the programs: bash, git, fetch, and cargo and rustc when they are installed. /bin is the same folder.

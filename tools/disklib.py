@@ -53,7 +53,7 @@ def volume(out, image, size, name):
         elif source.suffix == '.bin':
             b = source.read_bytes(); data, rsrc = struct.unpack('>II', b[83:91]); at = 128 + (data + 127) // 128 * 128
             target.write_bytes(b[128:128 + data]); (target / '..namedfork/rsrc').write_bytes(b[at:at + rsrc])
-            run('xattr', '-wx', 'com.apple.FinderInfo', (b[65:73] + bytes(24)).hex(), target)
+            run('xattr', '-wx', 'com.apple.FinderInfo', (b[65:73] + b[73:74] + b[101:102] + bytes(22)).hex(), target)
         else: target.write_bytes(source.read_bytes())
     try: yield put
     finally: run('hdiutil', 'detach', whole)
@@ -62,29 +62,47 @@ def mark(script):
     """Marks a text file as one to run on the Mac, as chmod +x does there: a Finder flag, the SDK's MAC_EXEC."""
     run('xattr', '-wx', 'com.apple.FinderInfo', (b'TEXTttxt\0\x40' + bytes(22)).hex(), script)
 
+PORTS = ('awk', 'gzip', 'make', 'nano', 'patch')     # programs that tools/build-ports.sh builds
+
 def utilities():
-    """The names that out/utils.bin answers to: uutils' (brush-coreutils-builtins) and ours (bundled.rs)."""
+    """The names that out/utils.bin answers to: uutils' (brush-coreutils-builtins) and ours (bundled.rs), and those of ports/tools."""
     features = (root / 'brush/brush-shell/Cargo.toml').read_text().split('\nexperimental-bundled-coreutils = [')[1].split('\n]')[0]
     ours = (root / 'brush/brush-shell/src/mac_commands.rs').read_text().split('pub(crate) fn commands()')[1].split('\n    }')[0]
     names = re.findall(r'builtins/coreutils\.([^"]+)"', features) + re.findall(r'\("(\w+)", \w+\)', ours)
+    names += re.findall(r'\("(\w+)", \w+\)', (root / 'ports/tools/src/lib.rs').read_text())
     return sorted({*names, '[', 'clear', 'mac2unix', 'memstat', 'open', 'shutdown', 'unix2mac', 'which'})
 
-def put_unix(put, top='', rust=False):
+def put_unix(put, top='', rust=False, clang=False):
     """The folder that is "/" for the programs (docs/layout.md), with cargo, rustc and pef-ld if rust."""
     put(root / 'unix', top.rstrip('/') or '.')
     for folder in ('tmp', 'var/log', 'usr/local/bin', 'usr/local/lib', 'home/mac'): put(None, top + folder)
     put(root / 'out/terminal.bin', top + 'Terminal')
     for name in ('bash', 'fetch', 'git'): put(root / f'out/{name}.bin', f'{top}usr/bin/{name}')
+    for name in PORTS: put(root / f'out/{name}.bin', f'{top}usr/bin/{name}')
     for name in ('ssh', 'ssh-keygen'): put(root / 'out/ssh.bin', f'{top}usr/bin/{name}')  # it goes by its name
     for name in ('upload-pack', 'receive-pack', 'upload-archive'): put(root / 'out/git-command.bin', f'{top}usr/bin/git-{name}')
     # The Mac has no symbolic links: one-line scripts give a program its other names.
     put(root / 'out/utils.bin', top + 'usr/lib/macbash/utils'); put('#!/usr/bin/bash --as-sh\n', top + 'usr/bin/sh')
     for name in utilities(): put(f'#!/usr/lib/macbash/utils {name}\n', f'{top}usr/bin/{name}')
+    for name, option in ('gunzip', '-d'), ('zcat', '-cd'): put(f'#!/usr/bin/sh\nexec gzip {option} "$@"\n', f'{top}usr/bin/{name}')
     put(root / 'out/git-remote-http.bin', top + 'usr/lib/git-core/git-remote-http')
+    for name in ('sshd', 'sftp-server'): put(root / f'out/{name}.bin', f'{top}usr/lib/macbash/{name}')     # for Terminal's menu Special
+    if clang: put_clang(put, top)
     if rust:
         put_rust(put, top + 'usr/bin/', top + 'usr/lib/rust/')
         put(root / 'host/mac/config.toml', top + 'home/mac/.cargo/config.toml'); put(root / 'host/mac/window', top + 'home/mac/window')
         put(root / 'tools/rust.sh', top + 'etc/profile.d/rust.sh')
+
+def put_clang(put, top):
+    """clang, cc (tools/cc.sh), and the headers and libraries of C programs."""
+    for name in ('clang', 'pef-ld'): put(root / f'host/mac/{name}.bin', f'{top}usr/bin/{name}')
+    put((root / 'tools/cc.sh').read_text(), top + 'usr/bin/cc'); put(root / 'target/lib/include', top + 'usr/include')
+    put(root / 'examples/hello-c', top + 'home/mac/hello-c')
+    put(root / 'target/sdk/include', top + 'usr/include/toolbox')
+    own = max((projects / 'clang-retro-llvm/build/lib/clang').glob('*/include'))      # the compiler's: no other processor's
+    for f in own.iterdir():
+        if f.name.startswith(('std', '__std', 'float', 'limits', 'iso646', 'altivec', 'tgmath', 'unwind', 'varargs')): put(f, f'{top}usr/lib/clang/include/{f.name}')
+    for name in ('libc.a', 'libmacos.a', 'libmacconsole.a', 'libmacrt.a', 'libunwind.a', 'imports.json'): put(root / 'host/mac/maclib' / name, f'{top}usr/lib/macos/{name}')
 
 def put_rust(put, programs, libraries):
     for name in ('cargo', 'rustc', 'pef-ld'): put(root / f'host/mac/{name}.bin', programs + name)
