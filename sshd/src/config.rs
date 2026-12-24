@@ -59,6 +59,7 @@ impl Config {
         crate::install::remove_replaced(&folder);
 
         let home = path("home").ok_or_else(|| format!("{} does not say home", file.display()))?;
+        crate::install::remove_aside(&home);
         let port = match get("port") {
             Some(p) => p.parse().map_err(|_| format!("{}: port {p}", file.display()))?,
             None => 22,

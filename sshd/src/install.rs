@@ -59,6 +59,16 @@ pub fn remove_replaced(folder: &Path) {
     }
 }
 
+/// Removes the programs that `copy` put aside in the user's folder.
+#[cfg(target_os = "macosclassic")]
+pub fn remove_aside(home: &Path) {
+    for name in ["old Terminal", "bin/old bash", "bin/old fetch", "ssh/old sshd", "ssh/old sftp-server"] {
+        let _ = std::fs::remove_file(home.join(name));
+    }
+}
+#[cfg(not(target_os = "macosclassic"))]
+pub fn remove_aside(_: &Path) {}
+
 #[cfg(target_os = "macosclassic")]
 pub fn install(from: &str, copy_first: bool) -> Result<(), String> {
     use std::fs;
@@ -138,7 +148,14 @@ pub fn install(from: &str, copy_first: bool) -> Result<(), String> {
 
 #[cfg(target_os = "macosclassic")]
 fn copy(from: &Path, to: &Path) -> Result<(), String> {
-    std::fs::copy(from, to).map(|_| ()).map_err(|e| format!("{} to {}: {e}", from.display(), to.display()))
+    let mut done = std::fs::copy(from, to);
+    // A program that runs now goes aside, and is removed when the server starts next.
+    if done.as_ref().is_err_and(|e| e.raw_os_error() == Some(libc::ETXTBSY)) {
+        let old = to.with_file_name(format!("old {}", to.file_name().unwrap_or_default().display()));
+        let _ = std::fs::remove_file(&old);
+        done = std::fs::rename(to, old).and_then(|()| std::fs::copy(from, to));
+    }
+    done.map(|_| ()).map_err(|e| format!("{} to {}: {e}", from.display(), to.display()))
 }
 
 /// Copies a folder's files into another folder. The settings of the shell stay when there are some.

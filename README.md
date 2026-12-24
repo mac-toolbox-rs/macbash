@@ -49,8 +49,8 @@ In Ptolemy, while the Mac runs, choose Insert Disk Image and that file. On the M
 target/ptolemy`, `sftp -F target/ptolemy/ssh/config mac` and `tools/copy_mac.py target/ptolemy` reach the Mac. The server
 calls this computer about once a second (the setting `connect ADDRESS:PORT`), and `tools/answer.py`, which ssh starts by itself, takes the
 call. The addresses are this computer's own, Tailscale's first because it stays the same; when only the other one is there and
-changes, change `connect` in the settings on the Mac. For a new version, run `install-disk.py` again and repeat, or send the
-new `out/sshd.bin` with `copy_mac.py ... mac:ssh` and run `ssh/sshd install; shutdown -r`.
+changes, change `connect` in the settings on the Mac. For a new version, run `install-disk.py` again and repeat, or
+`tools/update-mac.sh target/ptolemy` sends it over SSH in 2 minutes; restart the Mac then.
 
 `tools/cargo-install-disk.py target/ptolemy` makes `Install Rust.img`, which adds cargo, rustc, pef-ld, the Toolbox crates of
 `mac-toolbox-rs` and an example with a window (`rust/window`) to that folder, in the same way. It needs no restart.
@@ -154,6 +154,7 @@ the environment makes each program print its use when it ends.
   write the same file leave a damaged one, and rustc then panics. `cargo clean` helps.
 - Names with Mac characters (`QuickDraw™ 3D`) reach programs in MacRoman, not UTF-8: `ls` shows them as
   `'QuickDraw'$'\252'' 3D'`, and `*` in the shell does not find such files to open. `cp -r` of their folder works.
+- A program that runs cannot be overwritten ("Text file busy"). Rename it first.
 - SFTP writes about 200 KB/s in QEMU, and reads about 700 KB/s.
 - QEMU cannot restart a Mac: its firmware hangs. `run.py --window` and `--no-window` start QEMU anew instead.
 
