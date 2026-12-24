@@ -1,0 +1,44 @@
+[package]
+name = "uu_env"
+description = "env ~ (uutils) set each NAME to VALUE in the environment and run COMMAND"
+repository = "https://github.com/uutils/coreutils/tree/main/src/uu/env"
+version.workspace = true
+license.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+readme.workspace = true
+
+[lib]
+path = "src/env.rs"
+doctest = false
+
+[dependencies]
+clap = { workspace = true }
+fluent = { workspace = true }
+thiserror = { workspace = true }
+uucore = { workspace = true, features = [
+  "parser-num",
+  "quoting-style",
+  "signals",
+] }
+
+[target.'cfg(unix)'.dependencies]
+nix = { workspace = true, features = ["process", "signal"] }
+
+[features]
+default = ["json"]
+json = ["uucore/json"]
+diagnostics = ["uucore/diagnostics"]
+
+[dev-dependencies]
+temp-env = { workspace = true }
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "env"
+path = "src/main.rs"
