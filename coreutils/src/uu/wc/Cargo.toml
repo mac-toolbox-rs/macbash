@@ -30,7 +30,7 @@ uucore = { workspace = true, features = [
   "quoting-style",
 ] }
 
-[target.'cfg(unix)'.dependencies]
+[target.'cfg(all(unix, not(target_os = "macosclassic")))'.dependencies]
 libc = { workspace = true }
 rustix = { workspace = true, features = ["fs", "param"] }
 

@@ -36,7 +36,7 @@ pub mod extendedbigdecimal;
 pub mod fast_inc;
 #[cfg(feature = "format")]
 pub mod format;
-#[cfg(all(feature = "fs", any(unix, windows, target_os = "wasi")))]
+#[cfg(all(feature = "fs", any(all(unix, not(target_os = "macosclassic")), windows, any(target_os = "wasi", target_os = "macosclassic"))))]
 pub mod fs;
 #[cfg(feature = "fsext")]
 pub mod fsext;
@@ -80,17 +80,17 @@ pub mod zeroed_alloc;
 pub mod mode;
 
 // ** unix-only
-#[cfg(all(unix, feature = "entries"))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), feature = "entries"))]
 pub mod entries;
-#[cfg(all(unix, feature = "perms"))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), feature = "perms"))]
 pub mod perms;
 #[cfg(all(feature = "pipes", any(target_os = "linux", target_os = "android")))]
 pub mod pipes;
-#[cfg(all(any(unix, windows), feature = "process"))]
+#[cfg(all(any(all(unix, not(target_os = "macosclassic")), windows), feature = "process"))]
 pub mod process;
-#[cfg(all(unix, feature = "safe-copy"))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), feature = "safe-copy"))]
 pub mod safe_copy;
-#[cfg(all(feature = "safe-traversal", unix, not(target_os = "redox")))]
+#[cfg(all(feature = "safe-traversal", all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
 pub mod safe_traversal;
 
 #[cfg(all(

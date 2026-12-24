@@ -22,7 +22,7 @@ pub(crate) struct sockaddr_header {
     #[cfg(any(
         bsd,
         target_os = "aix",
-        target_os = "espidf",
+        any(target_os = "espidf", target_os = "macosclassic"),
         target_os = "haiku",
         target_os = "nto",
         target_os = "vita"
@@ -31,7 +31,7 @@ pub(crate) struct sockaddr_header {
     #[cfg(any(
         bsd,
         target_os = "aix",
-        target_os = "espidf",
+        any(target_os = "espidf", target_os = "macosclassic"),
         target_os = "haiku",
         target_os = "nto",
         target_os = "vita"
@@ -40,7 +40,7 @@ pub(crate) struct sockaddr_header {
     #[cfg(not(any(
         bsd,
         target_os = "aix",
-        target_os = "espidf",
+        any(target_os = "espidf", target_os = "macosclassic"),
         target_os = "haiku",
         target_os = "nto",
         target_os = "vita"
@@ -60,7 +60,7 @@ pub(crate) unsafe fn read_sa_family(storage: *const c::sockaddr) -> u16 {
         #[cfg(any(
             bsd,
             target_os = "aix",
-            target_os = "espidf",
+            any(target_os = "espidf", target_os = "macosclassic"),
             target_os = "haiku",
             target_os = "hurd",
             target_os = "nto",
@@ -70,7 +70,7 @@ pub(crate) unsafe fn read_sa_family(storage: *const c::sockaddr) -> u16 {
         #[cfg(any(
             bsd,
             target_os = "aix",
-            target_os = "espidf",
+            any(target_os = "espidf", target_os = "macosclassic"),
             target_os = "haiku",
             target_os = "hurd",
             target_os = "nto",
@@ -80,7 +80,7 @@ pub(crate) unsafe fn read_sa_family(storage: *const c::sockaddr) -> u16 {
         #[cfg(not(any(
             bsd,
             target_os = "aix",
-            target_os = "espidf",
+            any(target_os = "espidf", target_os = "macosclassic"),
             target_os = "haiku",
             target_os = "hurd",
             target_os = "nto",

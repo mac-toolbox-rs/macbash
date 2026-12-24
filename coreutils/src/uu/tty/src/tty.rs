@@ -5,7 +5,7 @@
 
 // spell-checker:ignore (ToDO) ttyname filedesc devpts
 
-#![cfg(any(all(unix, not(target_os = "fuchsia")), windows, target_os = "wasi"))]
+#![cfg(any(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")), windows, any(target_os = "wasi", target_os = "macosclassic")))]
 
 use clap::{Arg, ArgAction, Command};
 use std::io::{IsTerminal, Write};
@@ -22,7 +22,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
 
     // Disable SIGPIPE so we can handle broken pipe errors gracefully
     // and exit with code 3 instead of being killed by the signal.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     let _ = uucore::signals::disable_pipe_errors();
 
     let silent = matches.get_flag(options::SILENT);
@@ -37,9 +37,9 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
     }
 
     let mut stdout = std::io::stdout();
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     let name = rustix::termios::ttyname(std::io::stdin(), Vec::with_capacity(8));
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     let write_result = match name {
         Ok(name) => {
             let mut buf = name.as_bytes().to_vec();
@@ -62,7 +62,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
             writeln!(stdout, "{}", translate!("tty-not-a-tty"))
         }
     };
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
     let write_result = if std::io::stdin().is_terminal() {
         // maximize compatibility
         writeln!(stdout, r"/dev/tty")

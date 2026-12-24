@@ -6,7 +6,7 @@
 // spell-checker:ignore (vars) egid euid accessat EACCESS OPNOTSUPP NOSYS XOTH XGRP XUSR
 
 use rustix::fs::Access;
-#[cfg(not(any(windows, target_os = "wasi")))]
+#[cfg(not(any(windows, any(target_os = "wasi", target_os = "macosclassic"))))]
 use rustix::process::{getegid, geteuid};
 use std::ffi::OsStr;
 use std::fs::OpenOptions;
@@ -14,7 +14,7 @@ use std::fs::OpenOptions;
 /// Check `-r`, `-w` and `-x` with the process's effective credentials.
 ///
 /// Let the OS account for supplementary groups, ACLs and privileged users.
-#[cfg(not(any(windows, target_os = "wasi")))]
+#[cfg(not(any(windows, any(target_os = "wasi", target_os = "macosclassic"))))]
 pub(crate) fn effective_access(path: &OsStr, access: Access) -> bool {
     // TODO: Use `accessat` on Redox once the issue below is resolved.
     // https://github.com/bytecodealliance/rustix/issues/1643

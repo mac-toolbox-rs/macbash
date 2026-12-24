@@ -3,7 +3,8 @@ use std::cmp::Eq;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::hash::Hash;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use portable_atomic::AtomicU64;
 
 const STRIPE_COUNT: usize = 16;
 

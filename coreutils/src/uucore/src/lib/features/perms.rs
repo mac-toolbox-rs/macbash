@@ -1135,10 +1135,10 @@ pub fn common_args() -> Vec<Arg> {
 mod tests {
     // Note this useful idiom: importing names from outer (for mod tests) scope.
     use super::*;
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     use std::os::unix;
     use std::path::{Component, PathBuf};
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     use tempfile::tempdir;
 
     /// `fd_is` must accept the directory that was stat'd and reject anything else.
@@ -1216,7 +1216,7 @@ mod tests {
     }
 
     #[allow(clippy::needless_borrow)]
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_literal_root() {
         let component = Component::RootDir;
@@ -1224,14 +1224,14 @@ mod tests {
         assert_eq!(
             path.to_str(),
             Some("/"),
-            "cfg(unix) but using non-unix path delimiters?!"
+            "cfg(all(unix, not(target_os = "macosclassic"))) but using non-unix path delimiters?!"
         );
         // Must return true, this is the main scenario that --preserve-root shall prevent.
         assert!(is_root(&path, false));
         assert!(is_root(&path, true));
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_symlink_slash() {
         let temp_dir = tempdir().unwrap();
@@ -1253,7 +1253,7 @@ mod tests {
         assert!(is_root(&symlink_path_slash, true));
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_symlink_no_slash() {
         // This covers both the commandline-argument case and the recursion case.

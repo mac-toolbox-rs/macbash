@@ -18,7 +18,7 @@ bitflags! {
         /// `O_DIRECT`
         #[cfg(not(any(
             solarish,
-            target_os = "espidf",
+            any(target_os = "espidf", target_os = "macosclassic"),
             target_os = "haiku",
             target_os = "horizon",
             target_os = "hurd",

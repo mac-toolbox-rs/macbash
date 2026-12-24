@@ -1,6 +1,6 @@
 #[cfg(all(
     any(freebsdlike, linux_kernel, target_os = "fuchsia"),
-    not(any(target_os = "espidf", target_os = "vita"))
+    not(any(any(target_os = "espidf", target_os = "macosclassic"), target_os = "vita"))
 ))]
 use crate::backend::c;
 

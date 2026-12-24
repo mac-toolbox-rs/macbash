@@ -25,10 +25,10 @@ uucore = { workspace = true, features = ["fs", "parser", "signals"] }
 divan = { workspace = true }
 uucore = { workspace = true, features = ["benchmark"] }
 
-[target.'cfg(unix)'.dev-dependencies]
+[target.'cfg(all(unix, not(target_os = "macosclassic")))'.dev-dependencies]
 rustix = { workspace = true, features = ["fs"] }
 
-[target.'cfg(any(unix, target_os = "wasi"))'.dependencies]
+[target.'cfg(any(all(unix, not(target_os = "macosclassic")), any(target_os = "wasi", target_os = "macosclassic")))'.dependencies]
 rustix = { workspace = true, features = ["stdio"] }
 
 [target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]

@@ -473,7 +473,7 @@ fn embed_locale_file(
 /// Returns an error if `for_each_locale` fails, which typically happens if
 /// reading a locale file or writing to the `embedded_file` fails.
 /// Check if we are cross-compiling for WASI (build.rs runs on the host,
-/// so `#[cfg(target_os = "wasi")]` does not work here).
+/// so `#[cfg(any(target_os = "wasi", target_os = "macosclassic"))]` does not work here).
 fn is_wasi_target() -> bool {
     env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "wasi")
 }

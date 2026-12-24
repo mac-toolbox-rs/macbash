@@ -17,7 +17,8 @@ use std::collections::hash_map::RandomState;
 use {super::CachedAsync, std::future::Future};
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{Ordering};
+use portable_atomic::AtomicU64;
 
 /// Least Recently Used / `Sized` Cache
 ///

@@ -6,7 +6,7 @@
 use clap::{Arg, ArgAction, Command};
 use std::ffi::{OsStr, OsString};
 use std::io::{Write as _, stdout};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use uucore::display::print_verbatim;
 use uucore::error::{UResult, UUsageError};
 use uucore::format_usage;
@@ -166,13 +166,13 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
     for path in &dirnames {
         let result = dirname_string_manipulation(path.as_os_str());
 
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         {
             use std::os::unix::ffi::OsStrExt;
             let result_os = OsStr::from_bytes(result);
             print_verbatim(result_os)?;
         }
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
         {
             // On non-Unix, fall back to lossy conversion
             if let Ok(s) = std::str::from_utf8(result) {

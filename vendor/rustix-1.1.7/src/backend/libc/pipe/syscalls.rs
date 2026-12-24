@@ -5,7 +5,7 @@ use crate::io;
 #[cfg(not(any(
     apple,
     target_os = "aix",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "nto",
@@ -36,7 +36,7 @@ pub(crate) fn pipe() -> io::Result<(OwnedFd, OwnedFd)> {
 #[cfg(not(any(
     apple,
     target_os = "aix",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "nto",

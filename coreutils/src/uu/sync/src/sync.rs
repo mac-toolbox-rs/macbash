@@ -18,7 +18,7 @@ pub mod options {
 
 static ARG_FILES: &str = "files";
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 mod platform {
     use std::fs::{File, OpenOptions};
     use std::os::unix::fs::OpenOptionsExt;
@@ -239,7 +239,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
 
     for f in &files {
         // open with O_NONBLOCK to handle fifo files
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         {
             use std::os::unix::fs::OpenOptionsExt as _;
             use uucore::error::strip_errno;
@@ -255,7 +255,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
                 set_exit_code(1);
             }
         }
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
         {
             if !Path::new(&f).exists() {
                 show_error!(
@@ -280,7 +280,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
             syncfs(&files)?;
         }
     } else if matches.get_flag(options::DATA) {
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         fdatasync(&files)?;
     } else if !files.is_empty() {
         fsync(&files)?;
@@ -329,7 +329,7 @@ fn syncfs(files: &[String]) -> UResult<()> {
     platform::do_syncfs(files)
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn fdatasync(files: &[String]) -> UResult<()> {
     platform::do_fdatasync(files)
 }

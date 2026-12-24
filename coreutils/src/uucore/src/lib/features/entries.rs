@@ -78,7 +78,7 @@ unsafe extern "C" {
 /// > groups is the same (in the mathematical sense of "set"). (The
 /// > history of a process and its parents could affect the details of
 /// > the result.)
-#[cfg(all(unix, not(target_os = "redox"), feature = "process"))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox"), feature = "process"))]
 pub fn get_groups_gnu(arg_id: Option<u32>) -> IOResult<Vec<rustix::process::RawGid>> {
     let groups = rustix::process::getgroups()
         .map(|g| g.into_iter().map(rustix::fs::Gid::as_raw).collect())?;
@@ -89,7 +89,7 @@ pub fn get_groups_gnu(arg_id: Option<u32>) -> IOResult<Vec<rustix::process::RawG
 /// The group list for `groups` and `id --groups`: real GID first, then the
 /// effective GID if different, then supplementary groups without duplicates.
 /// The `id --real` option does not affect this list.
-#[cfg(all(unix, not(target_os = "redox"), feature = "process"))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox"), feature = "process"))]
 pub fn get_groups_real_gid_first() -> IOResult<Vec<rustix::process::RawGid>> {
     Ok(sort_real_gid_first(
         rustix::process::getgid().as_raw(),
@@ -98,7 +98,7 @@ pub fn get_groups_real_gid_first() -> IOResult<Vec<rustix::process::RawGid>> {
     ))
 }
 
-#[cfg(all(unix, not(target_os = "redox"), feature = "process"))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox"), feature = "process"))]
 fn sort_real_gid_first(rgid: gid_t, egid: gid_t, supplementary: Vec<gid_t>) -> Vec<gid_t> {
     let mut ordered = vec![rgid];
     if egid != rgid {
@@ -112,7 +112,7 @@ fn sort_real_gid_first(rgid: gid_t, egid: gid_t, supplementary: Vec<gid_t>) -> V
     ordered
 }
 
-#[cfg(all(unix, not(target_os = "redox"), feature = "process"))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox"), feature = "process"))]
 fn sort_groups(mut groups: Vec<gid_t>, egid: gid_t) -> Vec<gid_t> {
     groups.retain(|&gid| gid != egid);
     groups.dedup();
@@ -379,11 +379,11 @@ pub fn grp2gid(name: &str) -> IOResult<gid_t> {
 
 #[cfg(test)]
 mod test {
-    #[cfg(all(unix, not(target_os = "redox"), feature = "process"))]
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox"), feature = "process"))]
     use super::*;
 
     #[test]
-    #[cfg(all(unix, not(target_os = "redox"), feature = "process"))]
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox"), feature = "process"))]
     fn test_sort_groups() {
         assert_eq!(sort_groups(vec![1, 2, 3], 4), vec![4, 1, 2, 3]);
         assert_eq!(sort_groups(vec![1, 2, 3], 3), vec![3, 1, 2]);
@@ -393,7 +393,7 @@ mod test {
     }
 
     #[test]
-    #[cfg(all(unix, not(target_os = "redox"), feature = "process"))]
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox"), feature = "process"))]
     fn test_sort_real_gid_first() {
         // The real GID must be included even when no supplementary groups exist.
         assert_eq!(sort_real_gid_first(0, 65534, vec![]), vec![0, 65534]);
@@ -412,7 +412,7 @@ mod test {
     }
 
     #[test]
-    #[cfg(all(unix, not(target_os = "redox"), feature = "process"))]
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox"), feature = "process"))]
     fn test_sort_groups_duplicates() {
         // Unmapped groups in a user namespace share the overflow group ID.
         assert_eq!(sort_groups(vec![65534; 5], 65534), vec![65534]);
@@ -425,7 +425,7 @@ mod test {
     }
 
     #[test]
-    #[cfg(all(unix, not(target_os = "redox"), feature = "process"))]
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox"), feature = "process"))]
     fn test_passwd_keeps_the_name_bytes() {
         // ISO-8859-1 "jürgen": getgrouplist() must get these bytes, not U+FFFD.
         let name = c"j\xfcrgen";

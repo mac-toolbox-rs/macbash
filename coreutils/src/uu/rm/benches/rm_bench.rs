@@ -3,7 +3,7 @@
 // For the full copyright and license information, please view the LICENSE
 // file that was distributed with this source code.
 
-#![cfg(any(unix, windows, target_os = "wasi"))]
+#![cfg(any(all(unix, not(target_os = "macosclassic")), windows, any(target_os = "wasi", target_os = "macosclassic")))]
 
 use divan::{Bencher, black_box};
 use std::ffi::{OsStr, OsString};

@@ -2,9 +2,9 @@
 
 #![allow(unused)]
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub(crate) mod unix;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub(crate) use unix as platform;
 
 #[cfg(windows)]
@@ -12,27 +12,27 @@ pub(crate) mod windows;
 #[cfg(windows)]
 pub(crate) use windows as platform;
 
-#[cfg(target_family = "wasm")]
+#[cfg(any(target_family = "wasm", target_os = "macosclassic"))]
 pub(crate) mod wasm;
-#[cfg(target_family = "wasm")]
+#[cfg(any(target_family = "wasm", target_os = "macosclassic"))]
 pub(crate) use wasm as platform;
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 pub(crate) mod stubs;
 
-#[cfg(any(unix, windows))]
+#[cfg(any(all(unix, not(target_os = "macosclassic")), windows))]
 pub(crate) mod hostname;
-#[cfg(any(unix, windows))]
+#[cfg(any(all(unix, not(target_os = "macosclassic")), windows))]
 pub(crate) mod os_pipes;
-#[cfg(any(unix, windows))]
+#[cfg(any(all(unix, not(target_os = "macosclassic")), windows))]
 pub mod tokio_process;
-#[cfg(any(unix, windows))]
+#[cfg(any(all(unix, not(target_os = "macosclassic")), windows))]
 pub(crate) mod tokio_tasks;
 
 pub mod fs;
 
 pub use platform::async_pipe;
-#[cfg(any(unix, windows))]
+#[cfg(any(all(unix, not(target_os = "macosclassic")), windows))]
 pub(crate) use platform::commands;
 pub(crate) use platform::env;
 pub use platform::fd;

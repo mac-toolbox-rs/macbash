@@ -5,7 +5,7 @@
 
 // spell-checker:ignore (ToDO) COMFOLLOW Chowner RFILE RFILE's derefer dgid nonblank nonprint nonprinting
 
-#![cfg(unix)]
+#![cfg(all(unix, not(target_os = "macosclassic")))]
 
 use uucore::display::Quotable;
 use uucore::entries::{self, Group, Locate};

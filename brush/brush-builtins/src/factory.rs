@@ -185,12 +185,12 @@ pub fn default_builtins<SE: brush_core::ShellExtensions>(
         "type".into(),
         builtins::Registration::of::<type_::TypeCommand>(),
     );
-    #[cfg(all(feature = "builtin.ulimit", unix))]
+    #[cfg(all(feature = "builtin.ulimit", all(unix, not(target_os = "macosclassic"))))]
     m.insert(
         "ulimit".into(),
         builtins::Registration::of::<ulimit::ULimitCommand>(),
     );
-    #[cfg(all(feature = "builtin.umask", unix))]
+    #[cfg(all(feature = "builtin.umask", all(unix, not(target_os = "macosclassic"))))]
     m.insert(
         "umask".into(),
         builtins::Registration::of::<umask::UmaskCommand>(),
@@ -245,7 +245,7 @@ pub fn default_builtins<SE: brush_core::ShellExtensions>(
             "readarray".into(),
             builtins::Registration::of::<mapfile::MapFileCommand>(),
         );
-        #[cfg(all(feature = "builtin.printf", any(unix, windows, target_os = "wasi")))]
+        #[cfg(all(feature = "builtin.printf", any(all(unix, not(target_os = "macosclassic")), windows, target_os = "wasi")))]
         m.insert(
             "printf".into(),
             builtins::Registration::of::<printf::PrintfCommand>(),
@@ -260,7 +260,7 @@ pub fn default_builtins<SE: brush_core::ShellExtensions>(
             "source".into(),
             builtins::Registration::of::<dot::DotCommand>().special(),
         );
-        #[cfg(all(feature = "builtin.suspend", unix))]
+        #[cfg(all(feature = "builtin.suspend", all(unix, not(target_os = "macosclassic"))))]
         m.insert(
             "suspend".into(),
             builtins::Registration::of::<suspend::SuspendCommand>(),

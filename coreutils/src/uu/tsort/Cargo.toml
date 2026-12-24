@@ -29,7 +29,7 @@ uucore = { workspace = true, features = ["quoting-style"] }
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = ["Win32_Storage_FileSystem"] }
 
-[target.'cfg(any(unix, target_os = "wasi"))'.dependencies]
+[target.'cfg(any(all(unix, not(target_os = "macosclassic")), any(target_os = "wasi", target_os = "macosclassic")))'.dependencies]
 rustix = { workspace = true, features = ["fs"] }
 
 [[bin]]

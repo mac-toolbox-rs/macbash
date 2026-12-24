@@ -147,12 +147,12 @@ impl<T: AsFd> io::Write for RawWriter<T> {
 
 // TODO(MSRV>=1.102): remove stdout_line <https://github.com/rust-lang/rust/pull/166117>
 // We reopened closed stdout as read-only at `.init_array` to catch `EBADF`.
-#[cfg(all(feature = "rustix", unix))]
+#[cfg(all(feature = "rustix", all(unix, not(target_os = "macosclassic"))))]
 pub fn stdout_line() -> Box<dyn io::Write> {
     Box::new(io::LineWriter::new(RawWriter(io::stdout())))
 }
 
-#[cfg(not(all(feature = "rustix", unix)))]
+#[cfg(not(all(feature = "rustix", all(unix, not(target_os = "macosclassic")))))]
 pub fn stdout_line() -> Box<dyn io::Write> {
     Box::new(io::stdout())
 }
@@ -181,13 +181,13 @@ impl OwnedFileDescriptorOrHandle {
     }
 
     /// instantiates a corresponding `Stdio`
-    #[cfg(any(unix, windows))]
+    #[cfg(any(all(unix, not(target_os = "macosclassic")), windows))]
     pub fn into_stdio(self) -> Stdio {
         Stdio::from(self.fx)
     }
 
     /// `Stdio::from(OwnedFd)` is not available, convert via File instead.
-    #[cfg(not(any(unix, windows)))]
+    #[cfg(not(any(all(unix, not(target_os = "macosclassic")), windows)))]
     pub fn into_stdio(self) -> Stdio {
         Stdio::from(File::from(self.fx))
     }

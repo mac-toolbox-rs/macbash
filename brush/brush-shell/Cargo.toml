@@ -81,7 +81,7 @@ experimental = [
 experimental-builtins = ["dep:brush-experimental-builtins"]
 experimental-bundled-coreutils = [
     "dep:brush-coreutils-builtins",
-    "brush-coreutils-builtins/coreutils.all",
+    "brush-coreutils-builtins/coreutils.arch", "brush-coreutils-builtins/coreutils.b2sum", "brush-coreutils-builtins/coreutils.base32", "brush-coreutils-builtins/coreutils.base64", "brush-coreutils-builtins/coreutils.basename", "brush-coreutils-builtins/coreutils.basenc", "brush-coreutils-builtins/coreutils.cat", "brush-coreutils-builtins/coreutils.cksum", "brush-coreutils-builtins/coreutils.comm", "brush-coreutils-builtins/coreutils.cp", "brush-coreutils-builtins/coreutils.csplit", "brush-coreutils-builtins/coreutils.cut", "brush-coreutils-builtins/coreutils.date", "brush-coreutils-builtins/coreutils.dd", "brush-coreutils-builtins/coreutils.dir", "brush-coreutils-builtins/coreutils.dircolors", "brush-coreutils-builtins/coreutils.dirname", "brush-coreutils-builtins/coreutils.echo", "brush-coreutils-builtins/coreutils.expand", "brush-coreutils-builtins/coreutils.expr", "brush-coreutils-builtins/coreutils.factor", "brush-coreutils-builtins/coreutils.false", "brush-coreutils-builtins/coreutils.fmt", "brush-coreutils-builtins/coreutils.fold", "brush-coreutils-builtins/coreutils.head", "brush-coreutils-builtins/coreutils.join", "brush-coreutils-builtins/coreutils.link", "brush-coreutils-builtins/coreutils.ln", "brush-coreutils-builtins/coreutils.ls", "brush-coreutils-builtins/coreutils.md5sum", "brush-coreutils-builtins/coreutils.mkdir", "brush-coreutils-builtins/coreutils.mktemp", "brush-coreutils-builtins/coreutils.mv", "brush-coreutils-builtins/coreutils.nl", "brush-coreutils-builtins/coreutils.numfmt", "brush-coreutils-builtins/coreutils.od", "brush-coreutils-builtins/coreutils.paste", "brush-coreutils-builtins/coreutils.pr", "brush-coreutils-builtins/coreutils.printenv", "brush-coreutils-builtins/coreutils.printf", "brush-coreutils-builtins/coreutils.ptx", "brush-coreutils-builtins/coreutils.pwd", "brush-coreutils-builtins/coreutils.readlink", "brush-coreutils-builtins/coreutils.realpath", "brush-coreutils-builtins/coreutils.rm", "brush-coreutils-builtins/coreutils.rmdir", "brush-coreutils-builtins/coreutils.seq", "brush-coreutils-builtins/coreutils.sha1sum", "brush-coreutils-builtins/coreutils.sha224sum", "brush-coreutils-builtins/coreutils.sha256sum", "brush-coreutils-builtins/coreutils.sha384sum", "brush-coreutils-builtins/coreutils.sha512sum", "brush-coreutils-builtins/coreutils.shred", "brush-coreutils-builtins/coreutils.shuf", "brush-coreutils-builtins/coreutils.sleep", "brush-coreutils-builtins/coreutils.sort", "brush-coreutils-builtins/coreutils.split", "brush-coreutils-builtins/coreutils.sum", "brush-coreutils-builtins/coreutils.tac", "brush-coreutils-builtins/coreutils.tail", "brush-coreutils-builtins/coreutils.tee", "brush-coreutils-builtins/coreutils.test", "brush-coreutils-builtins/coreutils.touch", "brush-coreutils-builtins/coreutils.tr", "brush-coreutils-builtins/coreutils.true", "brush-coreutils-builtins/coreutils.truncate", "brush-coreutils-builtins/coreutils.tsort", "brush-coreutils-builtins/coreutils.uname", "brush-coreutils-builtins/coreutils.unexpand", "brush-coreutils-builtins/coreutils.uniq", "brush-coreutils-builtins/coreutils.unlink", "brush-coreutils-builtins/coreutils.vdir", "brush-coreutils-builtins/coreutils.wc", "brush-coreutils-builtins/coreutils.yes",
 ]
 experimental-load = ["dep:serde_json", "brush-core/serde"]
 experimental-parser = [
@@ -114,10 +114,10 @@ tracing-subscriber = "0.3.23"
 human-panic = "2.0.6"
 winnow-args = { version = "0.6.0", default-features = false, features = ["derive", "help-text"] }
 
-[target.'cfg(not(any(unix, windows)))'.dependencies]
+[target.'cfg(not(any(all(unix, not(target_os = "macosclassic")), windows)))'.dependencies]
 tokio = { version = "1.52.3", features = ["rt", "sync"] }
 
-[target.'cfg(any(unix, windows))'.dependencies]
+[target.'cfg(any(all(unix, not(target_os = "macosclassic")), windows))'.dependencies]
 crossterm = "0.29.0"
 tokio = { version = "1.52.3", features = ["rt", "rt-multi-thread", "sync"] }
 
@@ -160,7 +160,7 @@ version-compare = "0.2.1"
 walkdir = "2.5.0"
 which = "8.0.2"
 
-[target.'cfg(unix)'.dev-dependencies]
+[target.'cfg(all(unix, not(target_os = "macosclassic")))'.dev-dependencies]
 nix = { version = "0.32.0" }
 
 # expectrl's pty support (via ptyprocess) is limited to these platforms;

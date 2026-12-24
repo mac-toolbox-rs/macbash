@@ -8,13 +8,13 @@
 use crate::text;
 use std::ffi::OsStr;
 use std::fs::{File, Metadata};
-#[cfg(any(windows, target_os = "wasi"))]
+#[cfg(any(windows, any(target_os = "wasi", target_os = "macosclassic")))]
 use std::io::ErrorKind;
 use std::io::{self, Seek, SeekFrom, Write, stdout};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::path::{Path, PathBuf};
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
 use uucore::error::UResult;
 use uucore::quoting_style::locale_aware_shell_escape;
 use uucore::translate;
@@ -23,10 +23,10 @@ use uucore::translate;
 ///
 /// Unix signals this case with SIGPIPE. Windows and WASI have no signals, so the
 /// process exits with the status that a SIGPIPE death reports.
-#[cfg(any(windows, target_os = "wasi"))]
+#[cfg(any(windows, any(target_os = "wasi", target_os = "macosclassic")))]
 pub struct ExitOnClosedPipe<W>(pub W);
 
-#[cfg(any(windows, target_os = "wasi"))]
+#[cfg(any(windows, any(target_os = "wasi", target_os = "macosclassic")))]
 impl<W: Write> ExitOnClosedPipe<W> {
     // Preview 1 reports a closed pipe as a generic EIO instead of BrokenPipe, so a
     // genuine EIO on stdout (e.g. a disk error on a redirected file) is indistinguishable
@@ -52,7 +52,7 @@ impl<W: Write> ExitOnClosedPipe<W> {
     }
 }
 
-#[cfg(any(windows, target_os = "wasi"))]
+#[cfg(any(windows, any(target_os = "wasi", target_os = "macosclassic")))]
 impl<W: Write> Write for ExitOnClosedPipe<W> {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         Self::check(self.0.write(buf))
@@ -63,18 +63,18 @@ impl<W: Write> Write for ExitOnClosedPipe<W> {
     }
 }
 
-#[cfg(any(windows, target_os = "wasi"))]
+#[cfg(any(windows, any(target_os = "wasi", target_os = "macosclassic")))]
 pub type StdoutWriter = ExitOnClosedPipe<io::StdoutLock<'static>>;
-#[cfg(not(any(windows, target_os = "wasi")))]
+#[cfg(not(any(windows, any(target_os = "wasi", target_os = "macosclassic"))))]
 pub type StdoutWriter = io::StdoutLock<'static>;
 
 /// Lock stdout, wrapped so a closed reader on Windows or WASI exits the process silently.
 pub fn stdout_writer() -> StdoutWriter {
-    #[cfg(any(windows, target_os = "wasi"))]
+    #[cfg(any(windows, any(target_os = "wasi", target_os = "macosclassic")))]
     {
         ExitOnClosedPipe(stdout().lock())
     }
-    #[cfg(not(any(windows, target_os = "wasi")))]
+    #[cfg(not(any(windows, any(target_os = "wasi", target_os = "macosclassic"))))]
     {
         stdout().lock()
     }
@@ -86,7 +86,7 @@ pub enum InputKind {
     Stdin,
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 impl From<&OsStr> for InputKind {
     fn from(value: &OsStr) -> Self {
         if value == OsStr::new("-") {
@@ -97,7 +97,7 @@ impl From<&OsStr> for InputKind {
     }
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 impl From<&OsStr> for InputKind {
     fn from(value: &OsStr) -> Self {
         if value == OsStr::new(text::DASH) {
@@ -229,34 +229,34 @@ impl FileExtTail for File {
 
 pub trait MetadataExtTail {
     fn is_tailable(&self) -> bool;
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
     fn got_truncated(&self, other: &Metadata) -> UResult<bool>;
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
     fn file_id_eq(&self, other: &Metadata) -> bool;
 }
 
 impl MetadataExtTail for Metadata {
     fn is_tailable(&self) -> bool {
         let ft = self.file_type();
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         {
             ft.is_file() || ft.is_char_device() || ft.is_fifo()
         }
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
         {
             ft.is_file()
         }
     }
 
     /// Return true if the file was modified and is now shorter
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
     fn got_truncated(&self, other: &Metadata) -> UResult<bool> {
         Ok(other.len() < self.len() && other.modified()? != self.modified()?)
     }
 
-    #[cfg(not(target_os = "wasi"))]
-    fn file_id_eq(&self, #[cfg(unix)] other: &Metadata, #[cfg(not(unix))] _: &Metadata) -> bool {
-        #[cfg(unix)]
+    #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
+    fn file_id_eq(&self, #[cfg(all(unix, not(target_os = "macosclassic")))] other: &Metadata, #[cfg(not(all(unix, not(target_os = "macosclassic"))))] _: &Metadata) -> bool {
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         {
             self.ino().eq(&other.ino())
         }
@@ -276,14 +276,14 @@ impl MetadataExtTail for Metadata {
     }
 }
 
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
 pub trait PathExtTail {
     fn is_stdin(&self) -> bool;
     fn has_active_parent(&self) -> bool;
     fn is_tailable(&self) -> bool;
 }
 
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
 impl PathExtTail for Path {
     fn is_stdin(&self) -> bool {
         self.eq(Self::new(text::DASH))
@@ -307,24 +307,24 @@ pub fn path_is_tailable(path: &Path) -> bool {
 }
 
 /// Whether stdin refers to a regular file.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn stdin_is_regular() -> bool {
     rustix::fs::fstat(io::stdin()).is_ok_and(|stat| stat.st_mode & libc::S_IFMT == libc::S_IFREG)
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 pub fn stdin_is_regular() -> bool {
     true
 }
 
 #[inline]
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 pub fn stdin_is_bad_fd() -> bool {
     uucore::signals::stdin_was_closed()
 }
 
 #[inline]
-#[cfg(not(all(unix, not(target_os = "fuchsia"))))]
+#[cfg(not(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia"))))]
 pub fn stdin_is_bad_fd() -> bool {
     false
 }

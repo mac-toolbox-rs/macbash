@@ -37,13 +37,13 @@ uucore = { workspace = true, features = [
   "i18n-datetime",
 ] }
 
-[target.'cfg(all(unix, not(any(target_os = "redox", target_os = "fuchsia", target_os = "haiku", target_os = "solaris", target_os = "illumos"))))'.dependencies]
+[target.'cfg(all(all(unix, not(target_os = "macosclassic")), not(any(target_os = "redox", target_os = "fuchsia", target_os = "haiku", target_os = "solaris", target_os = "illumos"))))'.dependencies]
 rustix = { workspace = true, features = ["fs", "system", "process"] }
 
-[target.'cfg(not(any(target_os = "redox", target_os = "wasi")))'.dependencies]
+[target.'cfg(not(any(target_os = "redox", any(target_os = "wasi", target_os = "macosclassic"))))'.dependencies]
 ctrlc = { workspace = true }
 
-[target.'cfg(unix)'.dependencies]
+[target.'cfg(all(unix, not(target_os = "macosclassic")))'.dependencies]
 libc = { workspace = true }
 rustix = { workspace = true, features = ["fs"] }
 rlimit = { workspace = true }

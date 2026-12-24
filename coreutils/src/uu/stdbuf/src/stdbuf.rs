@@ -8,9 +8,9 @@
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use std::env::consts::DLL_EXTENSION;
 use std::ffi::OsString;
-#[cfg(all(unix, not(feature = "feat_external_libstdbuf")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(feature = "feat_external_libstdbuf")))]
 use std::fs::Permissions;
-#[cfg(all(unix, not(feature = "feat_external_libstdbuf")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(feature = "feat_external_libstdbuf")))]
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process;
@@ -42,7 +42,7 @@ const PRELOAD_ENV: &str = if cfg!(target_vendor = "apple") {
 // `DLL_EXTENSION` cannot be used since only literals can be passed to `concat!()`.
 #[cfg(all(
     not(feature = "feat_external_libstdbuf"),
-    unix,
+    all(unix, not(target_os = "macosclassic")),
     not(target_vendor = "apple"),
     not(target_os = "cygwin")
 ))]
@@ -165,7 +165,7 @@ fn set_command_env(command: &mut process::Command, buffer_name: &str, buffer_typ
 fn get_preload_path(tmp_dir: &TempDir) -> UResult<PathBuf> {
     use std::fs::OpenOptions;
     use std::io::Write;
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     use std::os::unix::fs::OpenOptionsExt;
 
     let inject_path = tmp_dir
@@ -175,7 +175,7 @@ fn get_preload_path(tmp_dir: &TempDir) -> UResult<PathBuf> {
 
     let mut open_options = OpenOptions::new();
     open_options.write(true).create_new(true);
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     open_options.mode(0o600);
     let mut file = open_options.open(&inject_path)?;
     file.write_all(STDBUF_INJECT)?;
@@ -232,7 +232,7 @@ fn get_preload_path() -> UResult<PathBuf> {
 /// is reported as `128 + signal`, the convention shells use, instead of the 0
 /// that `ExitStatus::code()` yields for a signalled process.
 fn exit_status_code(status: process::ExitStatus) -> i32 {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     {
         use std::os::unix::process::ExitStatusExt;
         if let Some(signal) = status.signal() {
@@ -284,7 +284,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
     #[cfg(not(feature = "feat_external_libstdbuf"))]
     let (tmp_dir, libstdbuf) = {
         let mut builder = tempfile::Builder::new();
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         builder.permissions(Permissions::from_mode(0o700));
         let tmp_dir = builder
             .tempdir()
@@ -348,7 +348,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
 }
 
 pub fn uu_app() -> Command {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     let about = translate!("stdbuf-about");
     #[cfg(windows)]
     let about = translate!("stdbuf-about-windows");

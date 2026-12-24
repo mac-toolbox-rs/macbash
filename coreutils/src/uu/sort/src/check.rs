@@ -12,7 +12,7 @@ use crate::{
 };
 use itertools::Itertools;
 use std::{cmp::Ordering, ffi::OsStr};
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
 use std::{
     io::Read,
     iter,
@@ -89,7 +89,7 @@ fn check_chunk(
 /// # Returns
 ///
 /// The code we should exit with.
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
 pub fn check(path: &OsStr, settings: &GlobalSettings) -> UResult<()> {
     let max_allowed_cmp = if settings.unique {
         // If `unique` is enabled, the previous line must compare _less_ to the next one.
@@ -153,7 +153,7 @@ pub fn check(path: &OsStr, settings: &GlobalSettings) -> UResult<()> {
 ///
 /// WASI has no threads, so chunks are read and checked on the current thread,
 /// one chunk at a time, stopping as soon as a disorder is found.
-#[cfg(target_os = "wasi")]
+#[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
 pub fn check(path: &OsStr, settings: &GlobalSettings) -> UResult<()> {
     let max_allowed_cmp = if settings.unique {
         Ordering::Less
@@ -197,7 +197,7 @@ pub fn check(path: &OsStr, settings: &GlobalSettings) -> UResult<()> {
 }
 
 /// The function running on the reader thread.
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
 fn reader(
     mut file: Box<dyn Read + Send>,
     receiver: &Receiver<RecycledChunk>,

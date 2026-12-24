@@ -7,12 +7,12 @@
 //! parser. A long listing adds the fields `ls -l` prints.
 
 use std::ops::RangeInclusive;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use rustc_hash::FxHashMap;
 
 use uucore::error::UResult;
@@ -22,7 +22,7 @@ use uucore::json::{ArrayPrinter, Map, Value};
 use uucore::time::system_time_to_sec;
 
 use crate::display::display_date;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use crate::display::{display_group, display_uname};
 use crate::output::{LsOutput, StreamMode};
 use crate::{Config, LsError, PathData, list_with_output};
@@ -33,9 +33,9 @@ pub fn list_json(locs: Vec<&Path>, config: &Config) -> UResult<()> {
         printer: ArrayPrinter::new(),
         parent: None,
         recent_time_range: (now - Duration::new(31_556_952 / 2, 0))..=now,
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         uid_cache: FxHashMap::default(),
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         gid_cache: FxHashMap::default(),
     };
     list_with_output(locs, config, &mut output)?;
@@ -48,9 +48,9 @@ struct JsonOutput {
     /// several operands), so its entries can be told apart.
     parent: Option<String>,
     recent_time_range: RangeInclusive<SystemTime>,
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     uid_cache: FxHashMap<u32, String>,
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     gid_cache: FxHashMap<u32, String>,
 }
 
@@ -95,7 +95,7 @@ impl JsonOutput {
             record.insert("link_to", target.to_string_lossy());
         }
         record.insert("flags", display_permissions(md, true));
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         {
             record.insert("links", md.nlink());
             if config.long.owner {

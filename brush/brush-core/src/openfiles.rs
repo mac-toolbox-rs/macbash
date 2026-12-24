@@ -19,13 +19,25 @@ pub trait Stream: std::io::Read + std::io::Write + Send + Sync {
 
     /// Converts the stream into an `OwnedFd`. Returns an error if the operation
     /// is not supported or if it fails.
-    #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
+    #[cfg(all(unix, not(target_os = "macosclassic")))] // ast-grep-ignore: platform-cfg-outside-sys
     fn try_clone_to_owned(&self) -> Result<std::os::fd::OwnedFd, error::Error>;
 
     /// Borrows the stream as a `BorrowedFd`. Returns an error if the operation
     /// is not supported or if it fails.
-    #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
+    #[cfg(all(unix, not(target_os = "macosclassic")))] // ast-grep-ignore: platform-cfg-outside-sys
     fn try_borrow_as_fd(&self) -> Result<std::os::fd::BorrowedFd<'_>, error::Error>;
+
+    /// A descriptor of this stream for a program that is about to start.
+    #[cfg(target_os = "macosclassic")]
+    fn child_fd(&self) -> std::io::Result<std::os::fd::RawFd> {
+        Err(std::io::ErrorKind::Unsupported.into())
+    }
+
+    /// The descriptor that the stream's bytes come from, when it is one.
+    #[cfg(target_os = "macosclassic")]
+    fn direct_fd(&self) -> Option<std::os::fd::RawFd> {
+        None
+    }
 }
 
 /// Represents a file open in a shell context.
@@ -134,7 +146,7 @@ impl std::fmt::Display for OpenFile {
 impl OpenFile {
     /// Converts the open file into an `OwnedFd`. For shared file/pipe handles this materializes
     /// a real duplicate via `dup(2)` so the caller receives an independently owned descriptor.
-    #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
+    #[cfg(all(unix, not(target_os = "macosclassic")))] // ast-grep-ignore: platform-cfg-outside-sys
     pub(crate) fn try_clone_to_owned(self) -> Result<std::os::fd::OwnedFd, error::Error> {
         use std::os::fd::AsFd as _;
 
@@ -154,7 +166,7 @@ impl OpenFile {
     /// # Errors
     ///
     /// Returns an error if the operation is not supported for the underlying file type.
-    #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
+    #[cfg(all(unix, not(target_os = "macosclassic")))] // ast-grep-ignore: platform-cfg-outside-sys
     pub fn try_borrow_as_fd(&self) -> Result<std::os::fd::BorrowedFd<'_>, error::Error> {
         use std::os::fd::AsFd as _;
 

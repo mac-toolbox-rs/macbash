@@ -10,9 +10,9 @@
 //! It provides a way to convert signal names to their corresponding values and vice versa.
 //! It also provides a way to ignore the SIGINT signal and enable pipe errors.
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use nix::errno::Errno;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use nix::sys::signal::{
     SaFlags, SigAction, SigHandler, SigHandler::SigDfl, SigHandler::SigIgn, SigSet, Signal,
     Signal::SIGBUS, Signal::SIGINT, Signal::SIGPIPE, Signal::SIGSEGV, sigaction, signal,
@@ -532,7 +532,7 @@ pub static ALL_SIGNALS: [&str; 32] = [
 /// # Safety
 ///
 /// Must be called from a single-threaded process before installing other signal handlers.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub unsafe fn disable_rust_signal_handlers() -> Result<(), Errno> {
     let default = &SigAction::new(SigDfl, SaFlags::empty(), SigSet::all());
     unsafe { sigaction(SIGSEGV, default) }?;
@@ -688,7 +688,7 @@ pub fn signal_list_value_by_name_or_number(spec: &str) -> Option<usize> {
 }
 
 /// Restores SIGPIPE to default behavior (process terminates on broken pipe).
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn enable_pipe_errors() -> Result<(), Errno> {
     // We pass the error as is, the return value would just be Ok(SigDfl), so we can safely ignore it.
     // SAFETY: this function is safe as long as we do not use a custom SigHandler -- we use the default one.
@@ -698,14 +698,14 @@ pub fn enable_pipe_errors() -> Result<(), Errno> {
 /// Ignores SIGPIPE signal (broken pipe errors are returned instead of terminating).
 /// Use this to override the default SIGPIPE handling when you need to handle
 /// broken pipe errors gracefully (e.g., tee with --output-error).
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn disable_pipe_errors() -> Result<(), Errno> {
     // SAFETY: this function is safe as long as we do not use a custom SigHandler -- we use the default one.
     unsafe { signal(SIGPIPE, SigIgn) }.map(|_| ())
 }
 
 /// Ignores the SIGINT signal.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn ignore_interrupts() -> Result<(), Errno> {
     // We pass the error as is, the return value would just be Ok(SigIgn), so we can safely ignore it.
     // SAFETY: this function is safe as long as we do not use a custom SigHandler -- we use the default one.
@@ -713,7 +713,7 @@ pub fn ignore_interrupts() -> Result<(), Errno> {
 }
 
 /// Installs a signal handler. The handler must be async-signal-safe.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn install_signal_handler(
     sig: i32,
     handler: extern "C" fn(core::ffi::c_int),
@@ -729,26 +729,26 @@ pub fn install_signal_handler(
 }
 
 // Detect closed stdin/stdout before Rust reopens them as /dev/null (see issue #2873)
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::sync::atomic::{AtomicBool, Ordering};
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 static STDIN_WAS_CLOSED: AtomicBool = AtomicBool::new(false);
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 static STDERR_WAS_CLOSED: AtomicBool = AtomicBool::new(false);
 
 // SIGPIPE state capture - captures whether SIGPIPE was ignored at process startup
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 static SIGPIPE_WAS_IGNORED: AtomicBool = AtomicBool::new(false);
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 static STARTUP_STATE_WAS_CAPTURED: AtomicBool = AtomicBool::new(false);
 
 /// Captures stdio and SIGPIPE state at process initialization, before `main()` runs.
 ///
 /// # Safety
 /// Called from `.init_array` before `main()`. Only reads stdio/SIGPIPE state and reopens closed stdio.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 #[allow(clippy::missing_safety_doc)]
 pub unsafe extern "C" fn capture_startup_state() {
     use nix::libc;
@@ -794,7 +794,7 @@ pub unsafe extern "C" fn capture_startup_state() {
 
 /// Initializes startup state capture. Call once at crate root level.
 #[macro_export]
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 macro_rules! init_startup_state_capture {
     () => {
         #[cfg(not(target_vendor = "apple"))]
@@ -812,38 +812,38 @@ macro_rules! init_startup_state_capture {
 }
 
 #[macro_export]
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 macro_rules! init_startup_state_capture {
     () => {};
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn stdin_was_closed() -> bool {
     STDIN_WAS_CLOSED.load(Ordering::Relaxed)
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 pub const fn stdin_was_closed() -> bool {
     false
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn stderr_was_closed() -> bool {
     STDERR_WAS_CLOSED.load(Ordering::Relaxed)
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 pub const fn stderr_was_closed() -> bool {
     false
 }
 
 /// Returns whether SIGPIPE was ignored at process startup.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn sigpipe_was_ignored() -> bool {
     SIGPIPE_WAS_IGNORED.load(Ordering::Acquire)
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 pub const fn sigpipe_was_ignored() -> bool {
     false
 }

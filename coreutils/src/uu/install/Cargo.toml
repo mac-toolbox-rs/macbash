@@ -14,7 +14,7 @@ readme.workspace = true
 [lib]
 path = "src/install.rs"
 
-[target.'cfg(unix)'.dependencies]
+[target.'cfg(all(unix, not(target_os = "macosclassic")))'.dependencies]
 clap = { workspace = true }
 fluent = { workspace = true }
 rustix = { workspace = true, features = ["process"] }

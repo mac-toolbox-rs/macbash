@@ -12,42 +12,42 @@
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, StdinLock};
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::fd::AsFd;
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub trait WordCountable: AsFd + Read {
     type Buffered: BufRead;
     fn buffered(self) -> Self::Buffered;
 }
 
-#[cfg(all(not(unix), not(target_os = "wasi")))]
+#[cfg(all(not(all(unix, not(target_os = "macosclassic"))), not(any(target_os = "wasi", target_os = "macosclassic"))))]
 pub trait WordCountable: Read {
     type Buffered: BufRead;
     fn buffered(self) -> Self::Buffered;
     fn inner_file(&mut self) -> Option<&mut File>;
 }
 
-#[cfg(target_os = "wasi")]
+#[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
 pub trait WordCountable: Read {
     type Buffered: BufRead;
     fn buffered(self) -> Self::Buffered;
 }
 
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
 impl WordCountable for StdinLock<'_> {
     type Buffered = Self;
 
     fn buffered(self) -> Self::Buffered {
         self
     }
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     fn inner_file(&mut self) -> Option<&mut File> {
         None
     }
 }
 
-#[cfg(target_os = "wasi")]
+#[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
 impl WordCountable for StdinLock<'_> {
     type Buffered = Self;
 
@@ -56,7 +56,7 @@ impl WordCountable for StdinLock<'_> {
     }
 }
 
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
 impl WordCountable for File {
     type Buffered = BufReader<Self>;
 
@@ -64,13 +64,13 @@ impl WordCountable for File {
         BufReader::new(self)
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     fn inner_file(&mut self) -> Option<&mut File> {
         Some(self)
     }
 }
 
-#[cfg(target_os = "wasi")]
+#[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
 impl WordCountable for File {
     type Buffered = BufReader<Self>;
 

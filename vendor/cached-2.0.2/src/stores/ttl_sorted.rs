@@ -9,7 +9,8 @@ use std::collections::BTreeSet;
 use std::hash::{Hash, Hasher};
 use std::ops::Bound::{Excluded, Included};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
+use std::sync::atomic::{Ordering as AtomicOrdering};
+use portable_atomic::AtomicU64;
 #[cfg(feature = "async_core")]
 use {super::CachedAsync, std::future::Future};
 
@@ -1471,7 +1472,8 @@ mod test {
     #[test]
     fn cache_reset_preserves_configuration() {
         use std::sync::Arc;
-        use std::sync::atomic::{AtomicU64, Ordering};
+        use std::sync::atomic::{Ordering};
+use portable_atomic::AtomicU64;
 
         let evicted = Arc::new(AtomicU64::new(0));
         let evicted_clone = evicted.clone();

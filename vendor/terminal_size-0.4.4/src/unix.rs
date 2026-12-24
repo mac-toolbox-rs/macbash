@@ -21,6 +21,10 @@ pub fn terminal_size() -> Option<(Width, Height)> {
 /// Returns the size of the terminal using the given file descriptor, if available.
 ///
 /// If the given file descriptor is not a tty, returns `None`
+#[cfg(target_os = "macosclassic")]
+pub fn terminal_size_of<Fd: AsFd>(_fd: Fd) -> Option<(Width, Height)> { None }
+
+#[cfg(not(target_os = "macosclassic"))]
 pub fn terminal_size_of<Fd: AsFd>(fd: Fd) -> Option<(Width, Height)> {
     use rustix::termios::{isatty, tcgetwinsize};
 

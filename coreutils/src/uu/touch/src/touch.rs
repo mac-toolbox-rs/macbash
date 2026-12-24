@@ -12,41 +12,41 @@ mod platform;
 use clap::builder::{PossibleValue, ValueParser};
 use clap::{Arg, ArgAction, ArgGroup, ArgMatches, Command};
 use filetime::FileTime;
-#[cfg(all(any(not(unix), target_os = "redox"), not(target_os = "wasi")))]
+#[cfg(all(any(not(all(unix, not(target_os = "macosclassic"))), target_os = "redox"), not(any(target_os = "wasi", target_os = "macosclassic"))))]
 use filetime::set_file_times;
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
 use filetime::set_symlink_file_times;
 use jiff::civil::Time;
 use jiff::fmt::strtime;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan, ZonedDateTime};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use libc::O_NONBLOCK;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use rustix::fs::Timestamps;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use rustix::fs::futimens;
 use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::fs::OpenOptions;
 use std::io::{Error, ErrorKind};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use uucore::display::Quotable;
 use uucore::error::{FromIo, UResult, USimpleError};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use uucore::libc;
 use uucore::parser::shortcut_value_parser::ShortcutValueParser;
 use uucore::translate;
 use uucore::{format_usage, show};
 
 use crate::error::TouchError;
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 use crate::platform::pathbuf_from_stdout;
-#[cfg(target_os = "wasi")]
+#[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
 use crate::platform::{set_file_times, set_symlink_file_times};
 
 /// Options contains all the possible behaviors and flags for touch.
@@ -481,12 +481,12 @@ fn create_without_truncate(path: &Path) -> std::io::Result<fs::File> {
 
 // GNU reports ordinary access failures as "cannot touch", while -c and -h
 // report failures to update timestamps as "setting times of".
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn cannot_touch_on_access_error(opts: &Options, error: &Error) -> bool {
     !opts.no_create && !opts.no_deref && error.raw_os_error() == Some(libc::EACCES)
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 fn cannot_touch_on_access_error(_opts: &Options, _error: &Error) -> bool {
     false
 }
@@ -643,7 +643,7 @@ fn update_times(
         );
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     {
         if is_stdout {
             // `touch -` operates on whatever file is open as stdout (fd 1),
@@ -685,7 +685,7 @@ fn update_times(
         }
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     {
         set_file_times(path, atime, mtime).map_err_context(
             || translate!("touch-error-setting-times-of-path", "path" => path.quote()),
@@ -695,7 +695,7 @@ fn update_times(
 
 /// Build a rustix `Timestamps` from the access and modification `FileTime`s,
 /// preserving the `UTIME_NOW`/`UTIME_OMIT` sentinels in the nanoseconds field.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn build_timestamps(atime: FileTime, mtime: FileTime) -> Timestamps {
     Timestamps {
         last_access: rustix::fs::Timespec {
@@ -713,7 +713,7 @@ fn build_timestamps(atime: FileTime, mtime: FileTime) -> Timestamps {
 ///
 /// This never opens the file, so it does not block on special files such as
 /// FIFOs.
-#[cfg(all(unix, not(target_os = "redox")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
 fn set_times_by_path(path: &Path, atime: FileTime, mtime: FileTime) -> std::io::Result<()> {
     let timestamps = build_timestamps(atime, mtime);
     rustix::fs::utimensat(
@@ -730,7 +730,7 @@ fn set_times_by_path(path: &Path, atime: FileTime, mtime: FileTime) -> std::io::
 /// Falls back to `filetime::set_file_times`; unlike on other unixes this may
 /// block on a reader-less FIFO, but Redox has no FIFO support so the FIFO
 /// edge case the `utimensat` path guards against does not arise here.
-#[cfg(target_os = "redox")]
+#[cfg(any(target_os = "redox", target_os = "macosclassic"))]
 fn set_times_by_path(path: &Path, atime: FileTime, mtime: FileTime) -> std::io::Result<()> {
     set_file_times(path, atime, mtime)
 }
@@ -740,7 +740,7 @@ fn set_times_by_path(path: &Path, atime: FileTime, mtime: FileTime) -> std::io::
 /// This opens the file write-only and uses the POSIX `futimens` call to set
 /// access and modification times on the open FD (not by path), which also
 /// triggers `IN_CLOSE_WRITE` on Linux when the FD is closed.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn try_futimens_via_write_fd(path: &Path, atime: FileTime, mtime: FileTime) -> std::io::Result<()> {
     let file = OpenOptions::new()
         .write(true)
@@ -782,7 +782,7 @@ fn stat(path: &Path, follow: bool) -> std::io::Result<(FileTime, FileTime)> {
     // `FileTime::from_last_{access,modification}_time` is unimplemented on
     // `wasm32-wasi`, so go through `Metadata::{accessed, modified}` (which
     // return `SystemTime`) and convert via `FileTime::from_system_time`.
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
     {
         let atime = metadata.accessed()?;
         let mtime = metadata.modified()?;
@@ -791,7 +791,7 @@ fn stat(path: &Path, follow: bool) -> std::io::Result<(FileTime, FileTime)> {
             FileTime::from_system_time(mtime),
         ))
     }
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
     Ok((
         FileTime::from_last_access_time(&metadata),
         FileTime::from_last_modification_time(&metadata),
@@ -959,7 +959,7 @@ fn parse_timestamp(s: &str) -> UResult<FileTime> {
 }
 
 /// Returns a [`PathBuf`] to stdout.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 #[expect(clippy::unnecessary_wraps)]
 fn pathbuf_from_stdout() -> Result<PathBuf, TouchError> {
     #[cfg(not(target_os = "android"))]
@@ -981,7 +981,7 @@ mod tests {
         uu_app,
     };
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     use tempfile::tempdir;
 
     #[cfg(windows)]
@@ -1075,7 +1075,7 @@ mod tests {
         assert!(super::parse_timestamp("999912312359.60").is_err());
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_try_futimens_via_write_fd_sets_times() {
         let dir = tempdir().unwrap();
@@ -1100,7 +1100,7 @@ mod tests {
     // target), so opening an existing file must leave its contents intact. This
     // deterministically distinguishes the fix from the old File::create, which
     // used O_TRUNC and would zero the file here.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn create_without_truncate_does_not_truncate_existing_file() {
         let dir = tempdir().unwrap();
@@ -1114,7 +1114,7 @@ mod tests {
 
     // The other half of the contract: when the path is missing it must be
     // created (as an empty file), matching the old File::create behavior.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn create_without_truncate_creates_missing_file() {
         let dir = tempdir().unwrap();

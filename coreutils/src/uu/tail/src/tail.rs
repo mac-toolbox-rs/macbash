@@ -75,7 +75,7 @@ fn uu_tail(settings: &Settings) -> UResult<()> {
             InputKind::Stdin => {
                 tail_stdin(settings, &mut printer, input, &mut observer)?;
             }
-            InputKind::File(path) if cfg!(unix) && path == &PathBuf::from(text::DEV_STDIN) => {
+            InputKind::File(path) if cfg!(all(unix, not(target_os = "macosclassic"))) && path == &PathBuf::from(text::DEV_STDIN) => {
                 tail_stdin(settings, &mut printer, input, &mut observer)?;
             }
             InputKind::File(path) => {
@@ -113,7 +113,7 @@ fn tail_file(
     offset: u64,
 ) -> UResult<()> {
     // some platform has different read error message
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     if path
         .metadata()
         .is_err_and(|e| e.kind() == ErrorKind::NotFound)
@@ -133,14 +133,14 @@ fn tail_file(
 
     // Stdin is read through a duplicate of fd 0 rather than reopened by
     // path, so the read moves the offset that the caller shares.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     let open_result = if input.is_stdin() {
         use std::os::fd::AsFd;
         stdin().as_fd().try_clone_to_owned().map(File::from)
     } else {
         open_file(path, settings.use_nonblocking())
     };
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     let open_result = open_file(path, settings.use_nonblocking());
 
     let mut file = match open_result {
@@ -182,7 +182,7 @@ fn tail_file(
         // directory entries, which should never be copied to stdout.
         let error = match file.read(&mut [0]) {
             // WASI Preview 1 can return EBADF when reading a directory.
-            #[cfg(all(target_os = "wasi", target_env = "p1"))]
+            #[cfg(all(any(target_os = "wasi", target_os = "macosclassic"), target_env = "p1"))]
             Err(e) if e.raw_os_error() == Some(libc::EBADF) => translate!("tail-is-a-directory"),
             Err(e) if e.kind() != ErrorKind::IsADirectory => uucore::error::strip_errno(&e),
             _ => translate!("tail-is-a-directory"),
@@ -249,7 +249,7 @@ fn report_directory(
 
 /// Keep opens and reads nonblocking with --pid so the follow loop can check
 /// whether the monitored process is still alive, even while a writer is idle.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn open_file(path: &Path, nonblocking: bool) -> io::Result<File> {
     use std::fs::OpenOptions;
     use std::os::unix::fs::OpenOptionsExt;
@@ -260,7 +260,7 @@ fn open_file(path: &Path, nonblocking: bool) -> io::Result<File> {
         .open(path)
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 fn open_file(path: &Path, _nonblocking: bool) -> io::Result<File> {
     File::open(path)
 }
@@ -286,7 +286,7 @@ fn stdin_limit() -> u64 {
     #[cfg(windows)]
     use std::os::windows::io::AsHandle;
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     if let Ok(st) = rustix::fs::fstat(stdin())
         && rustix::fs::FileType::from_raw_mode(st.st_mode).is_file()
         && is_stdout(&stdin())
@@ -342,11 +342,11 @@ fn tail_stdin(
     }
 
     if let Some(path) = input.resolve() {
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
         let stdin_offset = 0;
         // Save the current seek position/offset of a stdin redirected file.
         // This is needed to pass "gnu/tests/tail-2/start-middle.sh"
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         let stdin_offset = rustix::fs::tell(stdin()).unwrap_or(0); // fifo
         tail_file(
             settings,

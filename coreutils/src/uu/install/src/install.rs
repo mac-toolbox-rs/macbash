@@ -5,7 +5,7 @@
 
 // spell-checker:ignore (ToDO) rwxr sourcepath targetpath Isnt uioerror matchpathcon
 
-#![cfg(unix)]
+#![cfg(all(unix, not(target_os = "macosclassic")))]
 
 mod mode;
 

@@ -1,6 +1,7 @@
 use std::hash::Hash;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{Ordering};
+use portable_atomic::AtomicU64;
 
 #[cfg(feature = "ahash")]
 use ahash::RandomState;

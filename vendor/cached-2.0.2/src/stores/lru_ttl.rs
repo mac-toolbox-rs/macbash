@@ -11,7 +11,8 @@ use crate::{CachedIter, CachedPeek, CloneCached};
 use super::{CacheEvict, Cached, LruCache, TimedEntry};
 use std::marker::PhantomData;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{Ordering};
+use portable_atomic::AtomicU64;
 
 /// Timed LRU Cache
 ///

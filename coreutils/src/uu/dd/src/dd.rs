@@ -28,13 +28,13 @@ use uucore::translate;
 use std::cmp;
 use std::env;
 use std::ffi::OsString;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::fs::Metadata;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 #[cfg(any(target_os = "linux", target_os = "android"))]
 use std::os::unix::fs::OpenOptionsExt;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::{
     fs::FileTypeExt,
     io::{AsRawFd, FromRawFd},
@@ -50,7 +50,7 @@ use std::time::{Duration, Instant};
 use clap::{Arg, Command};
 use num_integer::Integer;
 use uucore::display::Quotable;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use uucore::error::USimpleError;
 use uucore::error::{FromIo, UResult, set_exit_code};
 use uucore::show_if_err;
@@ -212,18 +212,18 @@ impl AlignedBuf {
 /// fine-grained access to reading from stdin.
 enum Source {
     /// Input from stdin.
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     Stdin(io::Stdin),
 
     /// Input from a file.
     File(File),
 
     /// Input from stdin, opened from its file descriptor.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     StdinFile(File),
 
     /// Input from a named pipe, also known as a FIFO.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     Fifo(File),
 }
 
@@ -235,7 +235,7 @@ impl Source {
     /// the [`File`] parameter. You can use this instead of
     /// `Source::Stdin` to allow reading from stdin without consuming
     /// the entire contents of stdin when this process terminates.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     fn stdin_as_file() -> Self {
         let fd = io::stdin().as_raw_fd();
         let f = unsafe { File::from_raw_fd(fd) };
@@ -244,7 +244,7 @@ impl Source {
 
     fn skip(&mut self, n: u64, ibs: usize) -> io::Result<u64> {
         match self {
-            #[cfg(not(unix))]
+            #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
             Self::Stdin(stdin) => {
                 let m = uucore::io::read_and_discard(stdin, n, ibs)?;
                 if m < n {
@@ -255,7 +255,7 @@ impl Source {
                 }
                 Ok(m)
             }
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             Self::StdinFile(f) => {
                 if let Ok(Some(len)) = try_get_len_of_block_device(f)
                     && len < n
@@ -318,7 +318,7 @@ impl Source {
                 // Also read and discard when n exceeds the signed seek offset range.
                 uucore::io::read_and_discard(f, n, ibs)
             }
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             Self::Fifo(f) => uucore::io::read_and_discard(f, n, ibs),
         }
     }
@@ -355,12 +355,12 @@ impl Source {
 impl Read for Source {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         match self {
-            #[cfg(not(unix))]
+            #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
             Self::Stdin(stdin) => stdin.read(buf),
             Self::File(f) => f.read(buf),
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             Self::StdinFile(f) => f.read(buf),
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             Self::Fifo(f) => f.read(buf),
         }
     }
@@ -396,11 +396,11 @@ impl<'a> Input<'a> {
                 _ => Source::Stdin(io::stdin()),
             }
         };
-        #[cfg(all(not(unix), not(windows)))]
+        #[cfg(all(not(all(unix, not(target_os = "macosclassic"))), not(windows)))]
         let mut src = Source::Stdin(io::stdin());
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         let mut src = Source::stdin_as_file();
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         if let Source::StdinFile(f) = &src
             && settings.iflags.directory
             && !f.metadata()?.is_dir()
@@ -435,14 +435,14 @@ impl<'a> Input<'a> {
 
         // Only `skip=` treats a named pipe differently, so the type is
         // checked on the open file, and only then, not by path beforehand.
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         let mut src = if settings.skip > 0 && src.metadata().is_ok_and(|m| m.file_type().is_fifo())
         {
             Source::Fifo(src)
         } else {
             Source::File(src)
         };
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
         let mut src = Source::File(src);
         if settings.skip > 0 {
             let skipped = src.skip(settings.skip, settings.ibs)?;
@@ -621,11 +621,11 @@ enum Dest {
     File(File, Density),
 
     /// Output to a named pipe, also known as a FIFO.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     Fifo(File),
 
     /// Output to nothing, dropping each byte written to the output.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     Sink,
 }
 
@@ -637,12 +637,12 @@ impl Dest {
                 f.flush()?;
                 f.sync_all()
             }
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             Self::Fifo(f) => {
                 f.flush()?;
                 f.sync_all()
             }
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             Self::Sink => Ok(()),
         }
     }
@@ -654,22 +654,22 @@ impl Dest {
                 f.flush()?;
                 f.sync_data()
             }
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             Self::Fifo(f) => {
                 f.flush()?;
                 f.sync_data()
             }
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             Self::Sink => Ok(()),
         }
     }
 
-    #[cfg_attr(not(unix), allow(unused_variables))]
+    #[cfg_attr(not(all(unix, not(target_os = "macosclassic"))), allow(unused_variables))]
     fn seek(&mut self, n: u64, obs: usize) -> io::Result<u64> {
         match self {
             Self::Stdout(stdout) => io::copy(&mut io::repeat(0).take(n), stdout),
             Self::File(f, _) => {
-                #[cfg(unix)]
+                #[cfg(all(unix, not(target_os = "macosclassic")))]
                 if let Ok(Some(len)) = try_get_len_of_block_device(f)
                     && len < n
                 {
@@ -686,12 +686,12 @@ impl Dest {
                 }
                 f.seek(SeekFrom::Current(n.try_into().unwrap()))
             }
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             Self::Fifo(f) => {
                 // Seeking in a named pipe means *reading* from the pipe.
                 uucore::io::read_and_discard(f, n, obs)
             }
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             Self::Sink => Ok(0),
         }
     }
@@ -819,9 +819,9 @@ impl Write for Dest {
                 }
             }
             Self::Stdout(stdout) => stdout.write(buf),
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             Self::Fifo(f) => f.write(buf),
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             Self::Sink => Ok(buf.len()),
         }
     }
@@ -830,9 +830,9 @@ impl Write for Dest {
         match self {
             Self::Stdout(stdout) => stdout.flush(),
             Self::File(f, _) => f.flush(),
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             Self::Fifo(f) => f.flush(),
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             Self::Sink => Ok(()),
         }
     }
@@ -940,7 +940,7 @@ impl<'a> Output<'a> {
     }
 
     /// Instantiate this struct with the given named pipe as a destination.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     fn new_fifo(filename: &Path, settings: &'a Settings) -> UResult<Self> {
         // We simulate seeking in a FIFO by *reading*, so we open the
         // file for reading. But then we need to close the file and
@@ -1196,9 +1196,9 @@ fn dd_copy(mut i: Input, o: Output) -> io::Result<()> {
     // `Dest::Sink` also gets here when seeking past the end of a block
     // device failed (see `Dest::seek`): the error was already reported, so
     // we only print the stats and neither read nor write anything.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     let sink = matches!(o.dst, Dest::Sink);
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     let sink = false;
     if sink || matches!(i.settings.count, Some(Num::Blocks(0) | Num::Bytes(0))) {
         // Even though we are not reading anything from the input
@@ -1600,7 +1600,7 @@ fn is_stdout_redirected_to_seekable_file() -> bool {
 }
 
 /// Try to get the len if it is a block device
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn try_get_len_of_block_device(file: &mut File) -> io::Result<Option<u64>> {
     let ftype = file.metadata()?.file_type();
     if !ftype.is_block_device() {
@@ -1617,7 +1617,7 @@ fn try_get_len_of_block_device(file: &mut File) -> io::Result<Option<u64>> {
 ///
 /// Only `seek=`, `count=0` and `conv=sparse` treat a named pipe differently
 /// from a regular file.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn output_fifo_matters(settings: &Settings) -> bool {
     !settings.oconv.excl
         && (settings.seek > 0
@@ -1626,7 +1626,7 @@ fn output_fifo_matters(settings: &Settings) -> bool {
 }
 
 /// Decide whether the named file is a named pipe, also known as a FIFO.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn is_fifo(filename: &str) -> bool {
     std::fs::metadata(filename).is_ok_and(|m| m.file_type().is_fifo())
 }
@@ -1647,7 +1647,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
         diag_args.as_deref(),
     )?;
 
-    #[cfg(all(unix, not(target_os = "fuchsia")))]
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
     if uucore::signals::stderr_was_closed() && settings.status != Some(StatusLevel::None) {
         return Err(USimpleError::new(1, "write error"));
     }
@@ -1657,7 +1657,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
         None => Input::new_stdin(&settings)?,
     };
     let o = match settings.outfile {
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         Some(ref outfile) if output_fifo_matters(&settings) && is_fifo(outfile) => {
             Output::new_fifo(Path::new(&outfile), &settings)?
         }
@@ -1681,9 +1681,9 @@ pub fn uu_app() -> Command {
 
 #[cfg(test)]
 mod tests {
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
     use crate::Source;
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     use crate::{Dest, Input, dd_copy};
     use crate::{Output, Parser, calc_bsize};
 
@@ -1691,7 +1691,7 @@ mod tests {
 
     #[test]
     // The WASI unit-test runner does not grant access to temporary files.
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
     fn skip_file_beyond_seek_range() {
         use std::io::{Read, Seek, Write};
 
@@ -1708,7 +1708,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     fn sink_dest_reads_and_writes_nothing() {
         // A `Dest::Sink` is what `seek` leaves behind after seeking past
         // the end of a block device. Even with non-empty input, nothing
@@ -1811,7 +1811,7 @@ mod tests {
     // a failed extension of a regular file must surface as an
     // error instead of being silently swallowed (which would leave the
     // output shorter than the data copied).
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn extend_sparse_propagates_error_on_regular_file() {
         use crate::{Density, Dest};
@@ -1835,7 +1835,7 @@ mod tests {
 
     // failures on special outputs (e.g. `/dev/null`)
     // are still suppressed, matching GNU `dd of=/dev/null`.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn extend_sparse_suppresses_error_on_special_file() {
         use crate::{Density, Dest};

@@ -216,7 +216,7 @@ fn dd_copy_with_skip(bencher: Bencher) {
 }
 
 /// Benchmark dd skipping 1 GiB and copying 1 MiB from a pipe
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 #[divan::bench(sample_size = 1)]
 fn dd_copy_with_stream_skip(bencher: Bencher) {
     use std::io::{Write, pipe};

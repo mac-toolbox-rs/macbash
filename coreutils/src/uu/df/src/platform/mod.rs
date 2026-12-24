@@ -9,9 +9,9 @@
 //! to the facade functions re-exported here, which both submodules provide
 //! with identical signatures.
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 mod unix;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub(crate) use unix::*;
 
 #[cfg(windows)]

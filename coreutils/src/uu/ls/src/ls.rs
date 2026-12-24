@@ -11,12 +11,12 @@ use clap::{
     builder::{NonEmptyStringValueParser, PossibleValue, ValueParser},
 };
 use lscolors::Colorable;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
 use std::borrow::Cow;
 use std::cell::RefCell;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::{
     cell::OnceCell,
@@ -28,7 +28,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use uucore::libc::{S_IXGRP, S_IXOTH, S_IXUSR};
 use uucore::{
     display::Quotable,
@@ -964,7 +964,7 @@ impl<'a> PathData<'a> {
         self.must_dereference && self.file_type().is_none() && self.metadata().is_none()
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     fn is_executable_file(&self) -> bool {
         self.file_type().is_some_and(FileType::is_file)
             && self.metadata().is_some_and(file_is_executable)
@@ -1017,7 +1017,7 @@ impl Colorable for PathData<'_> {
 }
 
 // A struct to encapsulate state that is passed around from `list` functions.
-#[cfg_attr(not(unix), allow(dead_code))]
+#[cfg_attr(not(all(unix, not(target_os = "macosclassic"))), allow(dead_code))]
 struct ListState<'a> {
     out: BufWriter<Stdout>,
     style_manager: Option<StyleManager<'a>>,
@@ -1026,13 +1026,13 @@ struct ListState<'a> {
     // number of users/groups is very limited. It seems like nohash::IntMap
     // performance was equivalent to BTreeMap.
     // It's possible a simple vector linear(binary?) search implementation would be even faster.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     uid_cache: FxHashMap<u32, String>,
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     gid_cache: FxHashMap<u32, String>,
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     uid_cache: (),
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     gid_cache: (),
     recent_time_range: RangeInclusive<SystemTime>,
     display_buf: Vec<u8>,
@@ -1053,13 +1053,13 @@ impl<'a> TextOutput<'a> {
             state: ListState {
                 out: BufWriter::new(stdout()),
                 style_manager: config.color.as_ref().map(StyleManager::new),
-                #[cfg(unix)]
+                #[cfg(all(unix, not(target_os = "macosclassic")))]
                 uid_cache: FxHashMap::default(),
-                #[cfg(unix)]
+                #[cfg(all(unix, not(target_os = "macosclassic")))]
                 gid_cache: FxHashMap::default(),
-                #[cfg(not(unix))]
+                #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
                 uid_cache: (),
-                #[cfg(not(unix))]
+                #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
                 gid_cache: (),
                 // Use "recent" format for files modified within the last ~0.5 years (31556952s).
                 // According to GNU a Gregorian year has 365.2425 * 24 * 60 * 60 == 31556952 seconds on the average.
@@ -1291,7 +1291,7 @@ pub fn list_with_output<O: LsOutput>(
 /// read. On other targets this is just `parent/..`.
 fn dotdot_path(parent: &Path) -> PathBuf {
     let dotdot = parent.join("..");
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
     if dotdot.metadata().is_err() {
         return parent.to_path_buf();
     }
@@ -1660,7 +1660,7 @@ fn get_block_bytes(md: &Metadata) -> u64 {
     /* GNU ls will display sizes in terms of block size
        md.len() will differ from this value when the file has some holes
     */
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     {
         if md.file_type().is_char_device() || md.file_type().is_block_device() {
             0u64
@@ -1668,7 +1668,7 @@ fn get_block_bytes(md: &Metadata) -> u64 {
             md.blocks() * 512
         }
     }
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     {
         // no way to get block size for windows, fall-back to file size
         md.len()
@@ -1681,9 +1681,9 @@ fn get_block_bytes(md: &Metadata) -> u64 {
 /// up: with `--block-size=1000`, 4096 allocated bytes are five blocks, not
 /// four. `-h`/`--si` keep the byte count, which the human-readable formatter
 /// scales itself.
-#[cfg_attr(not(unix), allow(unused_variables))]
+#[cfg_attr(not(all(unix, not(target_os = "macosclassic"))), allow(unused_variables))]
 fn scale_block_bytes(bytes: u64, config: &Config) -> u64 {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     {
         use uucore::format::human::SizeFormat;
 
@@ -1694,7 +1694,7 @@ fn scale_block_bytes(bytes: u64, config: &Config) -> u64 {
     }
     // On non-unix `get_block_bytes` falls back to the file size rather than an
     // allocation figure, which was never scaled here. Left as it was.
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     {
         bytes
     }
@@ -1704,7 +1704,7 @@ fn get_block_size(md: &Metadata, config: &Config) -> u64 {
     scale_block_bytes(get_block_bytes(md), config)
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn file_is_executable(md: &Metadata) -> bool {
     // Mode always returns u32, but the flags might not be, based on the platform
     // e.g. linux has u32, mac has u16.

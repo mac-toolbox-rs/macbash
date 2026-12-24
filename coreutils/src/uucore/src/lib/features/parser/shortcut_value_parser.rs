@@ -196,7 +196,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     fn test_parse_ref_with_invalid_utf8() {
         use std::os::unix::ffi::OsStrExt;
 

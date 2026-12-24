@@ -10,14 +10,14 @@ use crate::ffi;
 use crate::ffi::CStr;
 #[cfg(all(apple, feature = "alloc"))]
 use crate::ffi::CString;
-#[cfg(not(any(target_os = "espidf", target_os = "horizon", target_os = "vita")))]
+#[cfg(not(any(any(target_os = "espidf", target_os = "macosclassic"), target_os = "horizon", target_os = "vita")))]
 use crate::fs::Access;
-#[cfg(not(target_os = "espidf"))]
+#[cfg(not(any(target_os = "espidf", target_os = "macosclassic")))]
 use crate::fs::AtFlags;
 #[cfg(not(any(
     netbsdlike,
     target_os = "dragonfly",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "nto",
     target_os = "redox",
@@ -25,7 +25,7 @@ use crate::fs::AtFlags;
 )))]
 use crate::fs::FallocateFlags;
 #[cfg(not(any(
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "vita",
     target_os = "wasi"
@@ -39,7 +39,7 @@ use crate::fs::RenameFlags;
 use crate::fs::SealFlags;
 #[cfg(not(any(
     solarish,
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "netbsd",
@@ -49,10 +49,10 @@ use crate::fs::SealFlags;
     target_os = "wasi",
 )))]
 use crate::fs::StatFs;
-#[cfg(not(any(target_os = "espidf", target_os = "horizon", target_os = "vita")))]
+#[cfg(not(any(any(target_os = "espidf", target_os = "macosclassic"), target_os = "horizon", target_os = "vita")))]
 use crate::fs::Timestamps;
 #[cfg(not(any(
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "vita",
     target_os = "wasi"
@@ -78,7 +78,7 @@ use {
     apple,
     netbsdlike,
     target_os = "dragonfly",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "redox",
@@ -251,7 +251,7 @@ pub(crate) fn openat(
 
 #[cfg(not(any(
     solarish,
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "netbsd",
@@ -333,7 +333,7 @@ pub(crate) fn link(old_path: &CStr, new_path: &CStr) -> io::Result<()> {
     unsafe { ret(c::link(c_str(old_path), c_str(new_path))) }
 }
 
-#[cfg(not(target_os = "espidf"))]
+#[cfg(not(any(target_os = "espidf", target_os = "macosclassic")))]
 pub(crate) fn linkat(
     old_dirfd: BorrowedFd<'_>,
     old_path: &CStr,
@@ -396,7 +396,7 @@ pub(crate) fn unlink(path: &CStr) -> io::Result<()> {
     unsafe { ret(c::unlink(c_str(path))) }
 }
 
-#[cfg(not(target_os = "espidf"))]
+#[cfg(not(any(target_os = "espidf", target_os = "macosclassic")))]
 pub(crate) fn unlinkat(dirfd: BorrowedFd<'_>, path: &CStr, flags: AtFlags) -> io::Result<()> {
     // macOS ≤ 10.9 lacks `unlinkat`.
     #[cfg(target_os = "macos")]
@@ -724,7 +724,7 @@ pub(crate) fn lstat(path: &CStr) -> io::Result<Stat> {
     }
 }
 
-#[cfg(not(target_os = "espidf"))]
+#[cfg(not(any(target_os = "espidf", target_os = "macosclassic")))]
 pub(crate) fn statat(dirfd: BorrowedFd<'_>, path: &CStr, flags: AtFlags) -> io::Result<Stat> {
     // See the comments in `fstat` about using `crate::fs::statx` here.
     #[cfg(all(
@@ -793,7 +793,7 @@ fn statat_old(dirfd: BorrowedFd<'_>, path: &CStr, flags: AtFlags) -> io::Result<
 }
 
 #[cfg(not(any(
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "emscripten",
     target_os = "vita"
@@ -804,7 +804,7 @@ pub(crate) fn access(path: &CStr, access: Access) -> io::Result<()> {
 
 #[cfg(not(any(
     target_os = "emscripten",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "vita"
 )))]
@@ -873,7 +873,7 @@ pub(crate) fn accessat(
     Ok(())
 }
 
-#[cfg(not(any(target_os = "espidf", target_os = "horizon", target_os = "vita")))]
+#[cfg(not(any(any(target_os = "espidf", target_os = "macosclassic"), target_os = "horizon", target_os = "vita")))]
 pub(crate) fn utimensat(
     dirfd: BorrowedFd<'_>,
     path: &CStr,
@@ -1090,7 +1090,7 @@ pub(crate) fn chmod(path: &CStr, mode: Mode) -> io::Result<()> {
     unsafe { ret(c::chmod(c_str(path), mode.bits() as c::mode_t)) }
 }
 
-#[cfg(not(any(linux_kernel, target_os = "espidf", target_os = "wasi")))]
+#[cfg(not(any(linux_kernel, any(target_os = "espidf", target_os = "macosclassic"), target_os = "wasi")))]
 pub(crate) fn chmodat(
     dirfd: BorrowedFd<'_>,
     path: &CStr,
@@ -1168,7 +1168,7 @@ pub(crate) fn fclonefileat(
     }
 }
 
-#[cfg(not(any(target_os = "espidf", target_os = "wasi")))]
+#[cfg(not(any(any(target_os = "espidf", target_os = "macosclassic"), target_os = "wasi")))]
 pub(crate) fn chownat(
     dirfd: BorrowedFd<'_>,
     path: &CStr,
@@ -1189,7 +1189,7 @@ pub(crate) fn chownat(
 }
 
 #[cfg(not(any(
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "vita",
     target_os = "wasi"
@@ -1285,7 +1285,7 @@ pub(crate) fn copy_file_range(
     apple,
     netbsdlike,
     target_os = "dragonfly",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "redox",
@@ -1372,7 +1372,7 @@ pub(crate) fn fcntl_add_seals(fd: BorrowedFd<'_>, seals: SealFlags) -> io::Resul
 
 #[cfg(not(any(
     target_os = "emscripten",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "fuchsia",
     target_os = "horizon",
     target_os = "redox",
@@ -1503,7 +1503,7 @@ pub(crate) fn fchown(fd: BorrowedFd<'_>, owner: Option<Uid>, group: Option<Gid>)
 }
 
 #[cfg(not(any(
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "solaris",
     target_os = "vita",
@@ -1531,7 +1531,7 @@ pub(crate) fn syncfs(fd: BorrowedFd<'_>) -> io::Result<()> {
 }
 
 #[cfg(not(any(
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "redox",
     target_os = "vita",
@@ -1605,7 +1605,7 @@ fn fstat_old(fd: BorrowedFd<'_>) -> io::Result<Stat> {
 
 #[cfg(not(any(
     solarish,
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "netbsd",
@@ -1651,7 +1651,7 @@ fn libc_statvfs_to_statvfs(from: c::statvfs) -> StatVfs {
     }
 }
 
-#[cfg(not(any(target_os = "espidf", target_os = "horizon", target_os = "vita")))]
+#[cfg(not(any(any(target_os = "espidf", target_os = "macosclassic"), target_os = "horizon", target_os = "vita")))]
 pub(crate) fn futimens(fd: BorrowedFd<'_>, times: &Timestamps) -> io::Result<()> {
     // Old 32-bit version: libc has `futimens` but it is not y2038 safe by
     // default. But there may be a `__futimens64` we can use.
@@ -1752,7 +1752,7 @@ fn futimens_old(fd: BorrowedFd<'_>, times: &Timestamps) -> io::Result<()> {
     apple,
     netbsdlike,
     target_os = "dragonfly",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "nto",
     target_os = "redox",
@@ -1837,7 +1837,7 @@ pub(crate) fn fsync(fd: BorrowedFd<'_>) -> io::Result<()> {
 #[cfg(not(any(
     apple,
     target_os = "dragonfly",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "redox",

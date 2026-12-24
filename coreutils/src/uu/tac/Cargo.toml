@@ -27,7 +27,7 @@ tempfile = { workspace = true }
 thiserror = { workspace = true }
 uucore = { workspace = true, features = ["buf-copy", "fs", "signals"] }
 
-[target.'cfg(not(target_os = "wasi"))'.dependencies]
+[target.'cfg(not(any(target_os = "wasi", target_os = "macosclassic")))'.dependencies]
 memmap2 = { workspace = true }
 
 [lints]

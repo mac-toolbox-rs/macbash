@@ -10,7 +10,7 @@ use super::WordCountable;
 
 use std::io::{self, ErrorKind, Read};
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use rustix::fs::SeekFrom;
 #[cfg(windows)]
 use std::os::windows::fs::MetadataExt;
@@ -64,7 +64,7 @@ fn count_bytes_using_splice(fd: &impl rustix::fd::AsFd) -> Result<usize, usize> 
 pub(crate) fn count_bytes_fast<T: WordCountable>(handle: &mut T) -> (usize, Option<io::Error>) {
     let mut byte_count = 0;
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     if let Ok(stat) = rustix::fs::fstat(&handle) {
         // If the file is regular, then the `st_size` should hold
         // the file's size in bytes.

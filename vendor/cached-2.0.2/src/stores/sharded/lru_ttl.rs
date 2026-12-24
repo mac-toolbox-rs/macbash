@@ -1,7 +1,8 @@
 use std::hash::Hash;
 use std::marker::PhantomData;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
+use portable_atomic::AtomicU64;
 
 #[cfg(feature = "async_core")]
 use crate::ConcurrentCachedAsync;
@@ -1365,7 +1366,8 @@ mod tests {
 
     #[test]
     fn cache_clear_with_on_evict_fires_for_all_entries() {
-        use std::sync::atomic::{AtomicU64, Ordering};
+        use std::sync::atomic::{Ordering};
+use portable_atomic::AtomicU64;
         let count = Arc::new(AtomicU64::new(0));
         let count2 = count.clone();
         let c = ShardedLruTtlCacheBase::<u32, u32>::builder()
@@ -1407,7 +1409,8 @@ mod tests {
 
     #[test]
     fn clear_does_not_fire_on_evict() {
-        use std::sync::atomic::{AtomicU64, Ordering};
+        use std::sync::atomic::{Ordering};
+use portable_atomic::AtomicU64;
         let count = Arc::new(AtomicU64::new(0));
         let count2 = count.clone();
         let c = ShardedLruTtlCacheBase::<u32, u32>::builder()
@@ -1497,7 +1500,8 @@ mod tests {
 
     #[test]
     fn cache_remove_entry_fires_on_evict_for_expired() {
-        use std::sync::atomic::{AtomicU64, Ordering};
+        use std::sync::atomic::{Ordering};
+use portable_atomic::AtomicU64;
         let count = Arc::new(AtomicU64::new(0));
         let count2 = count.clone();
         let c = ShardedLruTtlCacheBase::<u32, u32>::builder()

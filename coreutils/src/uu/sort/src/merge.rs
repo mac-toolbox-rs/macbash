@@ -674,7 +674,7 @@ impl<R: Read + Send> MergeInput for PlainMergeInput<R> {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, all(unix, not(target_os = "macosclassic"))))]
 mod tests {
     use super::*;
     use std::fs;

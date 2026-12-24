@@ -14,7 +14,7 @@ use crate::event::port::Event;
     linux_kernel,
     target_os = "freebsd",
     target_os = "illumos",
-    target_os = "espidf"
+    any(target_os = "espidf", target_os = "macosclassic")
 ))]
 use crate::event::EventfdFlags;
 #[cfg(any(bsd, linux_kernel, target_os = "wasi"))]
@@ -45,7 +45,7 @@ use {crate::backend::conv::borrowed_fd, crate::fd::BorrowedFd};
     solarish,
     target_os = "freebsd",
     target_os = "illumos",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "redox"
 ))]
 use {crate::backend::conv::ret_owned_fd, crate::fd::OwnedFd};
@@ -54,7 +54,7 @@ use {crate::backend::conv::ret_owned_fd, crate::fd::OwnedFd};
     linux_kernel,
     target_os = "freebsd",
     target_os = "illumos",
-    target_os = "espidf"
+    any(target_os = "espidf", target_os = "macosclassic")
 ))]
 pub(crate) fn eventfd(initval: u32, flags: EventfdFlags) -> io::Result<OwnedFd> {
     #[cfg(linux_kernel)]
@@ -80,7 +80,7 @@ pub(crate) fn eventfd(initval: u32, flags: EventfdFlags) -> io::Result<OwnedFd> 
         ret_owned_fd(eventfd(initval, bitflags_bits!(flags)))
     }
 
-    #[cfg(any(target_os = "illumos", target_os = "espidf"))]
+    #[cfg(any(target_os = "illumos", any(target_os = "espidf", target_os = "macosclassic")))]
     unsafe {
         ret_owned_fd(c::eventfd(initval, bitflags_bits!(flags)))
     }

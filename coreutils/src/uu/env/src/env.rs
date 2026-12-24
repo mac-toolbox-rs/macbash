@@ -18,37 +18,37 @@ use native_int_str::{
     Convert, NCvt, NativeIntStr, NativeIntString, NativeStr, from_native_int_representation,
     from_native_int_representation_owned, get_single_native_int_value,
 };
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 use nix::libc;
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 use nix::sys::signal::{SigSet, SigmaskHow, Signal, sigprocmask};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use nix::unistd::execvp;
 use std::borrow::Cow;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::env;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::ffi::CString;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::io::Read as _;
 use std::io::Write as _;
 use std::io::stderr;
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 use std::mem::zeroed;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::ffi::OsStrExt;
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 use uucore::display::print_all_env_vars;
 use uucore::display::{Quotable, print_all_env_vars_quoted};
 use uucore::error::{ExitCode, UError, UResult, USimpleError, UUsageError, strip_errno};
 use uucore::i18n::get_ctype_encoding;
 use uucore::line_ending::LineEnding;
 use uucore::quoting_style::{QuotingStyle, parser as qs_parser, quoting_style_or_tty_env};
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 use uucore::signals::{
     realtime_signal_bounds, signal_by_name_or_value, signal_name_by_value,
     signal_number_upper_bound,
@@ -116,9 +116,9 @@ struct Options<'a> {
     sets: Vec<(Cow<'a, OsStr>, Cow<'a, OsStr>)>,
     program: Vec<&'a OsStr>,
     argv0: Option<&'a OsStr>,
-    #[cfg(all(unix, not(target_os = "fuchsia")))]
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
     signal_actions: Vec<(SignalActionKind, SignalRequest)>,
-    #[cfg(all(unix, not(target_os = "fuchsia")))]
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
     list_signal_handling: bool,
     /// Whether to print the environment as a JSON array instead of lines.
     #[cfg(feature = "json")]
@@ -151,7 +151,7 @@ fn parse_program_opt<'a>(opts: &mut Options<'a>, opt: &'a OsStr) -> UResult<()> 
     }
 }
 
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 fn parse_signal_value(signal_name: &str) -> UResult<usize> {
     let signal_name_upcase = signal_name.to_uppercase();
     let optional_signal_value = signal_by_name_or_value(&signal_name_upcase);
@@ -171,7 +171,7 @@ fn parse_signal_value(signal_name: &str) -> UResult<usize> {
     }
 }
 
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 fn parse_signal_opt(target: &mut SignalRequest, opt: &OsStr) -> UResult<()> {
     if opt.is_empty() {
         return Ok(());
@@ -196,14 +196,14 @@ fn parse_signal_opt(target: &mut SignalRequest, opt: &OsStr) -> UResult<()> {
     Ok(())
 }
 
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 #[derive(Default, Debug)]
 struct SignalRequest {
     apply_all: bool,
     signals: BTreeSet<usize>,
 }
 
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 impl SignalRequest {
     fn is_empty(&self) -> bool {
         !self.apply_all && self.signals.is_empty()
@@ -235,7 +235,7 @@ impl SignalRequest {
     }
 }
 
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 #[derive(Copy, Clone)]
 enum SignalActionKind {
     Default,
@@ -243,7 +243,7 @@ enum SignalActionKind {
     Block,
 }
 
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 fn build_signal_actions(
     matches: &clap::ArgMatches,
     signal_apply_all: &BTreeSet<&str>,
@@ -288,7 +288,7 @@ fn build_signal_actions(
         .collect())
 }
 
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 fn signal_is_valid(sig: usize) -> bool {
     if Signal::try_from(sig as i32).is_err() {
         // nix::sys::signal does not know about real-time signals, so check that
@@ -356,7 +356,7 @@ fn read_env0_file(file: &OsStr) -> UResult<Vec<u8>> {
 }
 
 // https://doc.rust-lang.org/src/std/sys/env/unix.rs.html
-#[cfg(all(unix, target_vendor = "apple"))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), target_vendor = "apple"))]
 /// Returns the address of the process's `environ` pointer.
 ///
 /// # Safety
@@ -368,7 +368,7 @@ unsafe fn environ() -> *mut *mut *mut libc::c_char {
     unsafe { libc::_NSGetEnviron() }
 }
 
-#[cfg(all(unix, target_os = "freebsd"))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), target_os = "freebsd"))]
 /// Returns the address of the process's `environ` pointer.
 ///
 /// # Safety
@@ -392,7 +392,7 @@ unsafe fn environ() -> *mut *mut *mut libc::c_char {
     ENVIRON.0
 }
 
-#[cfg(all(unix, not(any(target_os = "freebsd", target_vendor = "apple"))))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(any(target_os = "freebsd", target_vendor = "apple"))))]
 /// Returns the address of the process's `environ` pointer.
 ///
 /// # Safety
@@ -410,7 +410,7 @@ fn load_env0_from(opts: &Options, env0_file: &OsStr) -> UResult<Vec<Vec<u8>>> {
     let mut entries = if opts.ignore_env {
         Vec::new()
     } else {
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         {
             let mut cur = Vec::new();
             // SAFETY: environ() points at the process's environ, a
@@ -427,7 +427,7 @@ fn load_env0_from(opts: &Options, env0_file: &OsStr) -> UResult<Vec<Vec<u8>>> {
             }
             cur
         }
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
         {
             env::vars_os()
                 .map(|(k, v)| {
@@ -802,7 +802,7 @@ struct EnvAppData {
 struct ParsedArguments {
     original_args: Vec<OsString>,
     matches: clap::ArgMatches,
-    #[cfg(all(unix, not(target_os = "fuchsia")))]
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
     signal_apply_all: BTreeSet<&'static str>,
 }
 
@@ -979,10 +979,10 @@ impl EnvAppData {
     ) -> Result<ParsedArguments, Box<dyn UError>> {
         let original_args: Vec<OsString> = original_args.collect();
         let args = self.process_all_string_arguments(&original_args)?;
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         let mut signal_apply_all = BTreeSet::new();
 
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         for arg in &args {
             if arg == "--ignore-signal" {
                 signal_apply_all.insert(options::IGNORE_SIGNAL);
@@ -1017,7 +1017,7 @@ impl EnvAppData {
         Ok(ParsedArguments {
             original_args,
             matches,
-            #[cfg(all(unix, not(target_os = "fuchsia")))]
+            #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
             signal_apply_all,
         })
     }
@@ -1026,7 +1026,7 @@ impl EnvAppData {
         let ParsedArguments {
             original_args,
             matches,
-            #[cfg(all(unix, not(target_os = "fuchsia")))]
+            #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
             signal_apply_all,
         } = self.parse_arguments(original_args)?;
 
@@ -1042,7 +1042,7 @@ impl EnvAppData {
 
         let opts = make_options(
             &matches,
-            #[cfg(all(unix, not(target_os = "fuchsia")))]
+            #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
             &signal_apply_all,
         )?;
 
@@ -1058,7 +1058,7 @@ impl EnvAppData {
             apply_specified_env_vars(&opts);
         }
 
-        #[cfg(all(unix, not(target_os = "fuchsia")))]
+        #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
         {
             let mut sigpipe_action = None;
             // GNU applies the options in the order they are given, so the last one for a
@@ -1126,7 +1126,7 @@ impl EnvAppData {
                 )?;
             } else {
                 // no program provided, so just dump all env vars to stdout
-                #[cfg(unix)]
+                #[cfg(all(unix, not(target_os = "macosclassic")))]
                 {
                     let stdout = io::stdout().lock();
                     let mut writer = io::BufWriter::new(stdout);
@@ -1146,7 +1146,7 @@ impl EnvAppData {
                     }
                     writer.flush()?;
                 }
-                #[cfg(not(unix))]
+                #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
                 {
                     print_all_env_vars(io::stdout(), opts.line_ending)?;
                 }
@@ -1177,7 +1177,7 @@ impl EnvAppData {
 
         let arg0 = match opts.argv0 {
             None => prog.clone(),
-            Some(argv0) if cfg!(unix) => {
+            Some(argv0) if cfg!(all(unix, not(target_os = "macosclassic"))) => {
                 let arg0 = Cow::Borrowed(argv0);
                 if do_debug_printing {
                     let _ = writeln!(stderr(), "argv0:     {}", arg0.quote());
@@ -1204,7 +1204,7 @@ impl EnvAppData {
             }
         }
 
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         {
             // Use execvp() directly to preserve signal handlers set by apply_signal_action().
             // Command::exec() would reset SIGPIPE, interfering with --ignore-signal=PIPE.
@@ -1277,7 +1277,7 @@ impl EnvAppData {
             }
         }
 
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
         {
             // Fallback to Command::status for non-Unix systems
             let mut cmd = std::process::Command::new(&*prog);
@@ -1326,10 +1326,10 @@ fn apply_removal_of_all_env_vars(opts: &Options<'_>) {
     }
 }
 
-#[cfg_attr(not(unix), allow(clippy::elidable_lifetime_names))]
+#[cfg_attr(not(all(unix, not(target_os = "macosclassic"))), allow(clippy::elidable_lifetime_names))]
 fn make_options<'a>(
     matches: &'a clap::ArgMatches,
-    #[cfg(all(unix, not(target_os = "fuchsia")))] signal_apply_all: &BTreeSet<&'static str>,
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))] signal_apply_all: &BTreeSet<&'static str>,
 ) -> UResult<Options<'a>> {
     let ignore_env = matches.get_flag("ignore-environment");
     let line_ending = LineEnding::from_zero_flag(matches.get_flag("null"));
@@ -1350,9 +1350,9 @@ fn make_options<'a>(
         .get_one::<OsString>("argv0")
         .map(OsString::as_os_str);
 
-    #[cfg(all(unix, not(target_os = "fuchsia")))]
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
     let signal_actions = build_signal_actions(matches, signal_apply_all)?;
-    #[cfg(all(unix, not(target_os = "fuchsia")))]
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
     let list_signal_handling = matches.get_flag(options::LIST_SIGNAL_HANDLING);
 
     let mut opts = Options {
@@ -1365,9 +1365,9 @@ fn make_options<'a>(
         sets: vec![],
         program: vec![],
         argv0,
-        #[cfg(all(unix, not(target_os = "fuchsia")))]
+        #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
         signal_actions,
-        #[cfg(all(unix, not(target_os = "fuchsia")))]
+        #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
         list_signal_handling,
         #[cfg(feature = "json")]
         json: uucore::json::is_json(matches),
@@ -1468,7 +1468,7 @@ fn apply_specified_env_vars(opts: &Options<'_>) {
     }
 }
 
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 fn apply_signal_action(
     request: &SignalRequest,
     action_kind: SignalActionKind,
@@ -1503,7 +1503,7 @@ fn apply_signal_action(
     Ok(sigpipe_action)
 }
 
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 fn ignore_signal(sig: usize) -> UResult<()> {
     // SAFETY: This is safe because we write the handler for each signal only once, and therefore "the current handler is the default", as the documentation requires it.
     // nix::sys::signal::Signal does not cover real-time signals, so we need to call
@@ -1521,7 +1521,7 @@ fn ignore_signal(sig: usize) -> UResult<()> {
     Ok(())
 }
 
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 fn reset_signal(sig: usize) -> UResult<()> {
     // nix::sys::signal::Signal does not cover real-time signals, so we need to call
     // libc::signal directly.
@@ -1538,7 +1538,7 @@ fn reset_signal(sig: usize) -> UResult<()> {
     Ok(())
 }
 
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 fn sigset_from_signal_value(sig: usize) -> UResult<SigSet> {
     // nix::sys::signal::Signal does not cover real time signals, so we need to build
     // sigset_t manually using libc.
@@ -1571,7 +1571,7 @@ fn sigset_from_signal_value(sig: usize) -> UResult<SigSet> {
     Ok(unsafe { SigSet::from_sigset_t_unchecked(sigset) })
 }
 
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 fn block_signal(sig: usize) -> UResult<()> {
     let set = sigset_from_signal_value(sig)?;
 
@@ -1590,7 +1590,7 @@ fn block_signal(sig: usize) -> UResult<()> {
 
 /// List the signals that are not at their default, blocked or ignored,
 /// whether env was asked for that or inherited it, as GNU does.
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 fn list_signal_handling() {
     let mask = SigSet::thread_get_mask().unwrap_or_else(|_| SigSet::empty());
     for sig_value in 1..=signal_number_upper_bound() {

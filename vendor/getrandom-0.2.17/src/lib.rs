@@ -241,7 +241,7 @@ cfg_if! {
     } else if #[cfg(any(
         target_os = "macos",
         target_os = "openbsd",
-        target_os = "vita",
+        any(target_os = "vita", target_os = "macosclassic"),
         target_os = "emscripten",
     ))] {
         mod util_libc;

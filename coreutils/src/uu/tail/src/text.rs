@@ -14,9 +14,9 @@ pub const DEV_PTMX: &str = "/dev/ptmx";
 
 #[cfg(target_os = "linux")]
 pub const BACKEND: &str = "inotify";
-#[cfg(all(unix, not(target_os = "linux")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "linux")))]
 pub const BACKEND: &str = "kqueue";
 #[cfg(windows)]
 pub const BACKEND: &str = "ReadDirectoryChanges";
-#[cfg(not(any(unix, windows)))]
+#[cfg(not(any(all(unix, not(target_os = "macosclassic")), windows)))]
 pub const BACKEND: &str = "polling";

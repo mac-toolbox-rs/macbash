@@ -23,9 +23,9 @@ use crate::translate;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 mod unix;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub use unix::*;
 
 #[cfg(windows)]

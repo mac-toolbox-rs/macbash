@@ -27,7 +27,7 @@ temp-env = { workspace = true }
 divan = { workspace = true }
 tempfile = { workspace = true }
 
-[target.'cfg(unix)'.dependencies]
+[target.'cfg(all(unix, not(target_os = "macosclassic")))'.dependencies]
 rustix = { workspace = true, features = ["fs"] }
 
 [features]

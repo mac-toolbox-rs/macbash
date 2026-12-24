@@ -5,12 +5,12 @@
 
 // spell-checker:ignore (ToDO) getpriority setpriority nstr PRIO
 
-#![cfg(any(unix, windows))]
+#![cfg(any(all(unix, not(target_os = "macosclassic")), windows))]
 
 use clap::{Arg, ArgAction, Command};
 use std::ffi::OsString;
 use std::io::{ErrorKind, Write, stdout};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::process::CommandExt as _;
 #[cfg(windows)]
 use std::os::windows::process::CommandExt as _;
@@ -109,9 +109,9 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
     let matches =
         uucore::clap_localization::handle_clap_result_with_exit_code(uu_app(), args, 125)?;
 
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     let current_niceness = 0i32; // todo: what we can do?
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     let current_niceness = rustix::process::getpriority_process(None)
         .map_err(|e| uucore::error::USimpleError::new(125, format!("getpriority: {e}")))?;
 
@@ -151,7 +151,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
     // isn't writable. The GNU test suite checks specifically that the
     // exit code when failing to write the advisory is 125, but Rust
     // will produce an exit code of 101 when it panics.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     if let Err(e) = rustix::process::setpriority_process(None, new_niceness) {
         let warning_msg = translate!("nice-warning-setpriority", "util_name" => "nice", "error" => strip_errno(&e.into()) );
 
@@ -175,7 +175,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
     let args: Vec<&OsString> = cmd_iter.collect();
     let mut command = process::Command::new(cmd);
     command.args(args);
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     let err = command.exec();
     #[cfg(windows)]
     let Err(err) = command.creation_flags(priority_class).spawn() else {

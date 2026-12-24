@@ -8,7 +8,7 @@
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::io::{Seek, SeekFrom};
 
 use uucore::{error::strip_errno, quoting_style::locale_aware_shell_escape, show_error, translate};
@@ -168,7 +168,7 @@ impl MultifileReader<'_> {
 /// that still need to be skipped (0 if the skip landed inside this file, or
 /// the remainder if the file ended first).
 fn skip_in_file(curr: &mut CurrentReader, n_skip: u64) -> io::Result<u64> {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     if let CurrentReader::File(f) = curr
         && let Ok(meta) = f.metadata()
     {
@@ -209,7 +209,7 @@ fn skip_in_file(curr: &mut CurrentReader, n_skip: u64) -> io::Result<u64> {
 /// Seek `f` forward by `n` bytes. Returns `Ok(true)` if the seek happened, or
 /// `Ok(false)` if `n` is too large to express as a seek offset (the caller
 /// should fall back to reading and discarding).
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn seek_forward(f: &mut File, n: u64) -> io::Result<bool> {
     match i64::try_from(n) {
         Ok(off) => f.seek(SeekFrom::Current(off)).map(|_| true),
@@ -267,7 +267,7 @@ impl HasError for MultifileReader<'_> {
 }
 
 #[cfg(test)]
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
 mod tests {
     use super::*;
     use std::io::{Read, Write as _};

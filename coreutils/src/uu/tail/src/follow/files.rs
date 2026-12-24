@@ -126,7 +126,7 @@ impl FileHandling {
         */
         // A FIFO without a writer must not block the thread serving all files.
         let file = open_file(path, true)?;
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         if !self.nonblocking {
             use rustix::fs::{OFlags, fcntl_getfl, fcntl_setfl};
 

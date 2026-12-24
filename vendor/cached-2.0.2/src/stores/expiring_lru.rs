@@ -2,7 +2,8 @@ use super::{CacheEvict, Cached, LruCache};
 use crate::{CachedIter, CachedPeek, CloneCached};
 use std::hash::Hash;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{Ordering};
+use portable_atomic::AtomicU64;
 
 #[cfg(feature = "async_core")]
 use {super::CachedAsync, std::future::Future};
@@ -541,7 +542,8 @@ impl<K: std::hash::Hash + Eq + Clone, V: Expires> CacheEvict for ExpiringLruCach
 mod tests {
     use super::*;
     use crate::Cached;
-    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::atomic::{Ordering};
+use portable_atomic::AtomicU64;
 
     type ExpiredU8 = u8;
 

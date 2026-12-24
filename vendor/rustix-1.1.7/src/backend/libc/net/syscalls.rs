@@ -19,7 +19,7 @@ use core::mem::{size_of, MaybeUninit};
 use core::ptr::null_mut;
 #[cfg(not(any(
     windows,
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "vita"
 )))]
@@ -184,7 +184,7 @@ pub(crate) fn accept(sockfd: BorrowedFd<'_>) -> io::Result<OwnedFd> {
 
 #[cfg(not(any(
     windows,
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "vita"
 )))]
@@ -218,7 +218,7 @@ pub(crate) fn recvmsg(
 
 #[cfg(not(any(
     windows,
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "vita"
 )))]
@@ -240,7 +240,7 @@ pub(crate) fn sendmsg(
 
 #[cfg(not(any(
     windows,
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "vita"
 )))]
@@ -285,7 +285,7 @@ pub(crate) fn sendmmsg(
     apple,
     windows,
     target_os = "aix",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "nto",
@@ -320,7 +320,7 @@ pub(crate) fn acceptfrom(sockfd: BorrowedFd<'_>) -> io::Result<(OwnedFd, Option<
     apple,
     windows,
     target_os = "aix",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "nto",
@@ -349,7 +349,7 @@ pub(crate) fn acceptfrom_with(
     apple,
     windows,
     target_os = "aix",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "nto",
@@ -366,7 +366,7 @@ pub(crate) fn accept_with(sockfd: BorrowedFd<'_>, _flags: SocketFlags) -> io::Re
     apple,
     windows,
     target_os = "aix",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "nto",

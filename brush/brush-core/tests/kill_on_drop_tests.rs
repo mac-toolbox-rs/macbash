@@ -7,7 +7,7 @@
 //! detaches rather than aborts. Dropping the tasks is what drops the `Child`,
 //! where `kill_on_drop` takes effect.
 
-#![cfg(unix)]
+#![cfg(all(unix, not(target_os = "macosclassic")))]
 #![cfg(test)]
 #![allow(clippy::panic_in_result_fn, clippy::expect_used)]
 

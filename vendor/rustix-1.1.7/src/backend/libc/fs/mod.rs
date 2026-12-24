@@ -1,12 +1,12 @@
 #[cfg(all(
     feature = "alloc",
-    not(any(target_os = "espidf", target_os = "horizon"))
+    not(any(any(target_os = "espidf", target_os = "macosclassic"), target_os = "horizon"))
 ))]
 pub(crate) mod dir;
 #[cfg(linux_kernel)]
 pub mod inotify;
 #[cfg(not(any(
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "vita",

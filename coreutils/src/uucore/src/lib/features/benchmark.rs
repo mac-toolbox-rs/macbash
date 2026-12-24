@@ -409,7 +409,7 @@ pub mod fs_tree {
                 }
 
                 // Set permissions only on Unix platforms
-                #[cfg(unix)]
+                #[cfg(all(unix, not(target_os = "macosclassic")))]
                 {
                     use std::os::unix::fs::PermissionsExt;
                     let perms = fs::Permissions::from_mode(match (i + j) % 4 {

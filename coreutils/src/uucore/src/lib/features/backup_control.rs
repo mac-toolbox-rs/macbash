@@ -857,7 +857,7 @@ mod tests {
 
     /// Sharing the backup's inode under a different name is safe: the rename
     /// only drops one link, so the data survives.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_backup_would_destroy_source_mode_gate() {
         let dir = tempfile::tempdir().unwrap();

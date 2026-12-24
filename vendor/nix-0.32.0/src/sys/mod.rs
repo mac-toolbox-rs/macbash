@@ -40,7 +40,7 @@ feature! {
     solarish,
     target_os = "fuchsia",
     target_os = "haiku",
-    target_os = "redox",
+    any(target_os = "redox", target_os = "macosclassic"),
     target_os = "cygwin",
 ))]
 #[cfg(feature = "ioctl")]
@@ -96,7 +96,7 @@ feature! {
 }
 
 #[cfg(not(any(
-    target_os = "redox",
+    any(target_os = "redox", target_os = "macosclassic"),
     target_os = "fuchsia",
     target_os = "solaris",
     target_os = "haiku"

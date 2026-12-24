@@ -337,7 +337,7 @@ type _Opcode = c::c_ulong;
 type _Opcode = c::c_int;
 
 // ESP-IDF uses a `c_uint`.
-#[cfg(target_os = "espidf")]
+#[cfg(any(target_os = "espidf", target_os = "macosclassic"))]
 type _Opcode = c::c_uint;
 
 // Windows has `ioctlsocket`, which uses `i32`.

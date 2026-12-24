@@ -79,7 +79,54 @@ pub fn install_default_providers() {
     #[cfg(feature = "experimental-bundled-coreutils")]
     commands.extend(brush_coreutils_builtins::bundled_commands());
 
+    #[cfg(target_os = "macosclassic")]
+    commands.insert("memstat".into(), memstat);
+    #[cfg(target_os = "macosclassic")]
+    commands.insert("open".into(), open);
+
     install(commands);
+}
+
+/// Prints the state of malloc's pool (macmem.h, struct __mac_memory_info).
+#[cfg(target_os = "macosclassic")]
+fn memstat(args: Vec<OsString>) -> i32 {
+    unsafe extern "C" { fn __mac_memory_info(out: *mut u32); }
+    let mut i = [0u32; 32];
+    unsafe { __mac_memory_info(i.as_mut_ptr()) };
+    let label = args.get(1).map(|a| a.to_string_lossy().into_owned()).unwrap_or_default();
+    println!("mem {label}: pool {}K free {}K largest {}K live {}K peak {}K overflow {}K (peak {}K) chunks {}",
+        i[1] >> 10, i[2] >> 10, i[3] >> 10, i[4] >> 10, i[5] >> 10, i[6] >> 10, i[7] >> 10, i[8]);
+    let _ = std::io::stdout().flush();
+    0
+}
+
+/// `open FILE...`, `open APPLICATION...` and `open -a APPLICATION [FILE...]`:
+/// what a double click in the Finder does.
+#[cfg(target_os = "macosclassic")]
+fn open(args: Vec<OsString>) -> i32 {
+    let mut rest: Vec<PathBuf> = args.into_iter().skip(1).map(PathBuf::from).collect();
+    let app = if rest.first().is_some_and(|a| a.as_os_str() == "-a") && rest.len() > 1 {
+        rest.remove(0);
+        let name = rest.remove(0);
+        // A bare name is looked for along PATH, as a command is.
+        let found = std::env::var_os("PATH")
+            .filter(|_| !name.exists() && name.components().count() == 1)
+            .and_then(|path| std::env::split_paths(&path).map(|d| d.join(&name)).find(|p| p.exists()));
+        Some(found.unwrap_or(name))
+    } else {
+        None
+    };
+    if app.is_none() && rest.is_empty() {
+        eprintln!("usage: open [-a application] file...");
+        return 2;
+    }
+    match brush_core::sys::process::open(app.as_deref(), &rest) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("open: {}: {e}", app.or_else(|| rest.into_iter().next()).unwrap_or_default().display());
+            1
+        }
+    }
 }
 
 /// Returns the registered bundled commands, if [`install`] was called.
@@ -230,6 +277,10 @@ impl<SE: ShellExtensions> Builtin<SE> for BundledCommand {
         self,
         context: ExecutionContext<'_, SE>,
     ) -> Result<brush_core::ExecutionResult, Self::Error> {
+        #[cfg(target_os = "macosclassic")]
+        return Ok(run_in_process(self.args, &context));
+        #[cfg(not(target_os = "macosclassic"))]
+        {
         let exe_path = if let Some(p) = self_exe() {
             p.to_string_lossy().into_owned()
         } else {
@@ -269,6 +320,89 @@ impl<SE: ShellExtensions> Builtin<SE> for BundledCommand {
         let spawn_result = cmd.execute().await?;
         let wait_result = spawn_result.wait().await?;
         Ok(wait_result.into())
+        }
+    }
+}
+
+/// Runs a bundled utility as a call. Its standard input comes from, and its standard
+/// output and error go to, files that stand in for the shell's streams.
+#[cfg(target_os = "macosclassic")]
+fn run_in_process<SE: ShellExtensions>(
+    args: Vec<CommandArg>,
+    context: &ExecutionContext<'_, SE>,
+) -> brush_core::ExecutionResult {
+    use brush_core::openfiles::OpenFile;
+    use std::io::{Read, Seek};
+    use std::os::fd::AsRawFd;
+    unsafe extern "C" { fn dup(fd: i32) -> i32; fn dup2(fd: i32, to: i32) -> i32; fn close(fd: i32) -> i32; }
+    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let temp = || -> std::io::Result<(PathBuf, std::fs::File)> {
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!("brush-tmp-{n}"));
+        let file = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&path)?;
+        Ok((path, file))
+    };
+    let result = (|| -> std::io::Result<i32> {
+        let mut files: Vec<(usize, PathBuf, std::fs::File)> = vec![];
+        // A file, or a program's pipe, is used as it is.
+        let open_files: Vec<_> = (0..3).map(|i| context.try_fd(i)).collect();
+        let mut direct: Vec<(i32, i32)> = vec![];
+        for (i, f) in open_files.iter().enumerate() {
+            match f {
+                Some(OpenFile::File(f)) => direct.push((i as i32, f.as_raw_fd())),
+                Some(OpenFile::Stream(s)) if i == 0 => {
+                    if let Some(fd) = s.direct_fd() { direct.push((0, fd)); }
+                }
+                _ => {}
+            }
+        }
+        let is_direct = |i: i32| direct.iter().any(|d| d.0 == i);
+        if !is_direct(0) && !matches!(open_files[0], Some(OpenFile::Stdin(_)) | None) {
+            let (path, mut file) = temp()?;
+            std::io::copy(&mut context.stdin(), &mut file)?;
+            file.rewind()?;
+            files.push((0, path, file));
+        }
+        for i in 1..3 {
+            let console = matches!(context.try_fd(i), Some(OpenFile::Stdout(_) | OpenFile::Stderr(_)) | None);
+            if !console && !is_direct(i as i32) {
+                let (path, file) = temp()?;
+                files.push((i as usize, path, file));
+            }
+        }
+        let name = context.command_name.clone();
+        let mut argv: Vec<OsString> = vec![name.clone().into()];
+        argv.extend(args.into_iter().map(|a| OsString::from(a.to_string())));
+        let Some(func) = REGISTRY.get().and_then(|r| r.get(&name)) else { return Ok(127) };
+        let _ = std::env::set_current_dir(context.shell.working_dir());
+        let _ = std::io::stdout().flush();
+        let all: Vec<_> = files.iter().map(|(i, _, f)| (*i as i32, f.as_raw_fd())).chain(direct.iter().copied()).collect();
+        let old: Vec<_> = all.iter().map(|(i, f)| (*i, unsafe {
+            let saved = dup(*i);
+            assert!(saved > 2 && dup2(*f, *i) == *i);
+            saved
+        })).collect();
+        let code = std::panic::catch_unwind(|| func(argv)).unwrap_or(101);
+        let _ = std::io::stdout().flush();
+        for (i, fd) in old { unsafe { dup2(fd, i); close(fd) }; }
+        for (i, path, mut file) in files {
+            if i > 0 {
+                file.rewind()?;
+                let mut text = vec![];
+                file.read_to_end(&mut text)?;
+                if i == 1 { context.stdout().write_all(&text)? } else { context.stderr().write_all(&text)? }
+            }
+            drop(file);
+            let _ = std::fs::remove_file(path);
+        }
+        Ok(code)
+    })();
+    match result {
+        Ok(code) => brush_core::ExecutionResult::new(code as u8),
+        Err(e) => {
+            let _ = writeln!(context.stderr(), "brush: {}: {e}", context.command_name);
+            brush_core::ExecutionResult::new(1)
+        }
     }
 }
 

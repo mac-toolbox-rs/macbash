@@ -1,5 +1,5 @@
 #[cfg(not(any(
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "fuchsia",
     target_os = "horizon",
     target_os = "redox",
@@ -15,7 +15,7 @@ use crate::backend::c;
 /// [`setrlimit`]: crate::process::setrlimit
 /// [`prlimit`]: crate::process::prlimit
 #[cfg(not(any(
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "fuchsia",
     target_os = "horizon",
     target_os = "redox",

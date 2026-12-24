@@ -2,7 +2,7 @@
 
 use crate::errno::Errno;
 
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 #[cfg(feature = "fs")]
 use crate::fcntl::AtFlags;
 
@@ -15,18 +15,18 @@ use crate::fcntl::AtFlags;
     target_os = "emscripten",
     target_os = "fuchsia",
     target_os = "hurd",
-    target_os = "redox",
+    any(target_os = "redox", target_os = "macosclassic"),
     target_os = "cygwin",
 ))]
 use crate::fcntl::OFlag;
 #[cfg(all(feature = "fs", bsd))]
 use crate::sys::stat::FileFlag;
 use crate::{Error, NixPath, Result};
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 use cfg_if::cfg_if;
 use libc::{c_char, c_int, c_long, c_uint, gid_t, off_t, pid_t, size_t, uid_t};
 use std::convert::Infallible;
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 use std::ffi::CString;
 use std::ffi::{CStr, OsStr, OsString};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
@@ -43,7 +43,7 @@ feature! {
     freebsdlike,
     linux_android,
     target_os = "openbsd",
-    target_os = "redox"
+    any(target_os = "redox", target_os = "macosclassic")
 ))]
 pub use self::setres::*;
 
@@ -51,7 +51,7 @@ pub use self::setres::*;
     freebsdlike,
     linux_android,
     target_os = "openbsd",
-    target_os = "redox"
+    any(target_os = "redox", target_os = "macosclassic")
 ))]
 pub use self::getres::*;
 
@@ -351,7 +351,7 @@ pub fn setsid() -> Result<Pid> {
 /// Obtain the process group ID of the process that is the session leader of the process specified
 /// by pid. If pid is zero, it specifies the calling process.
 #[inline]
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 pub fn getsid(pid: Option<Pid>) -> Result<Pid> {
     let res = unsafe { libc::getsid(pid.unwrap_or(Pid(0)).into()) };
     Errno::result(res).map(Pid)
@@ -854,7 +854,7 @@ pub fn mkfifo<P: ?Sized + NixPath>(path: &P, mode: crate::sys::stat::Mode) -> Re
     apple_targets,
     target_os = "haiku",
     target_os = "android",
-    target_os = "redox"
+    any(target_os = "redox", target_os = "macosclassic")
 )))]
 pub fn mkfifoat<Fd: std::os::fd::AsFd, P: ?Sized + NixPath>(
     dirfd: Fd,
@@ -888,7 +888,7 @@ pub fn mkfifoat<Fd: std::os::fd::AsFd, P: ?Sized + NixPath>(
 /// # References
 ///
 /// [POSIX](https://pubs.opengroup.org/onlinepubs/9699919799/functions/symlinkat.html)
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 pub fn symlinkat<Fd: std::os::fd::AsFd, P1: ?Sized + NixPath, P2: ?Sized + NixPath>(
     path1: &P1,
     dirfd: Fd,
@@ -1039,10 +1039,10 @@ pub fn fchown<Fd: std::os::fd::AsFd>(fd: Fd, owner: Option<Uid>, group: Option<G
 
 // Just a wrapper around `AtFlags` so that we can help our users migrate.
 #[allow(missing_docs)]
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 pub type FchownatFlags = AtFlags;
 #[allow(missing_docs)]
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 impl FchownatFlags {
     #[deprecated(since = "0.28.0", note = "The variant is deprecated, please use `AtFlags` instead")]
     #[allow(non_upper_case_globals)]
@@ -1069,7 +1069,7 @@ impl FchownatFlags {
 /// # References
 ///
 /// [fchownat(2)](https://pubs.opengroup.org/onlinepubs/9699919799/functions/fchownat.html).
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 pub fn fchownat<Fd: std::os::fd::AsFd, P: ?Sized + NixPath>(
     dirfd: Fd,
     path: &P,
@@ -1301,7 +1301,7 @@ feature! {
 /// On some systems, the host name is limited to as few as 64 bytes.  An error
 /// will be returned if the name is not valid or the current process does not
 /// have permissions to update the host name.
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 pub fn sethostname<S: AsRef<OsStr>>(name: S) -> Result<()> {
     // Handle some differences in type of the len arg across platforms.
     cfg_if! {
@@ -1510,7 +1510,7 @@ feature! {
     solarish,
     target_os = "emscripten",
     target_os = "hurd",
-    target_os = "redox",
+    any(target_os = "redox", target_os = "macosclassic"),
     netbsdlike,
     target_os = "cygwin",
 ))]
@@ -1530,7 +1530,7 @@ pub fn pipe2(flags: OFlag) -> Result<(std::os::fd::OwnedFd, std::os::fd::OwnedFd
 ///
 /// See also
 /// [truncate(2)](https://pubs.opengroup.org/onlinepubs/9699919799/functions/truncate.html)
-#[cfg(not(any(target_os = "redox", target_os = "fuchsia")))]
+#[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "fuchsia")))]
 pub fn truncate<P: ?Sized + NixPath>(path: &P, len: off_t) -> Result<()> {
     let res = path
         .with_nix_path(|cstr| unsafe { libc::truncate(cstr.as_ptr(), len) })?;
@@ -1567,10 +1567,10 @@ pub fn isatty<Fd: std::os::fd::AsFd>(fd: Fd) -> Result<bool> {
 }
 
 #[allow(missing_docs)]
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 pub type LinkatFlags = AtFlags;
 #[allow(missing_docs)]
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 impl LinkatFlags {
     #[deprecated(since = "0.28.0", note = "The variant is deprecated, please use `AtFlags` instead")]
     #[allow(non_upper_case_globals)]
@@ -1595,7 +1595,7 @@ impl LinkatFlags {
 ///
 /// # References
 /// See also [linkat(2)](https://pubs.opengroup.org/onlinepubs/9699919799/functions/linkat.html)
-#[cfg(not(target_os = "redox"))] // Redox does not have this yet
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))] // Redox does not have this yet
 pub fn linkat<Fd1: std::os::fd::AsFd, Fd2: std::os::fd::AsFd, P1: ?Sized + NixPath, P2: ?Sized + NixPath>(
     olddirfd: Fd1,
     oldpath: &P1,
@@ -1649,7 +1649,7 @@ pub enum UnlinkatFlags {
 ///
 /// # References
 /// See also [unlinkat(2)](https://pubs.opengroup.org/onlinepubs/9699919799/functions/unlinkat.html)
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 pub fn unlinkat<Fd: std::os::fd::AsFd, P: ?Sized + NixPath>(
     dirfd: Fd,
     path: &P,
@@ -1963,7 +1963,7 @@ pub fn getgroups() -> Result<Vec<Gid>> {
 /// ```
 #[cfg(not(any(
     apple_targets,
-    target_os = "redox",
+    any(target_os = "redox", target_os = "macosclassic"),
     target_os = "haiku"
 )))]
 pub fn setgroups(groups: &[Gid]) -> Result<()> {
@@ -2014,7 +2014,7 @@ pub fn setgroups(groups: &[Gid]) -> Result<()> {
     target_os = "aix",
     solarish,
     apple_targets,
-    target_os = "redox",
+    any(target_os = "redox", target_os = "macosclassic"),
     target_os = "emscripten",
 )))]
 pub fn getgrouplist(user: &CStr, group: Gid) -> Result<Vec<Gid>> {
@@ -2098,7 +2098,7 @@ pub fn getgrouplist(user: &CStr, group: Gid) -> Result<Vec<Gid>> {
 /// ```
 #[cfg(not(any(
     apple_targets,
-    target_os = "redox",
+    any(target_os = "redox", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "emscripten",
 )))]
@@ -2125,7 +2125,7 @@ feature! {
 ///
 /// See also [pause(2)](https://pubs.opengroup.org/onlinepubs/9699919799/functions/pause.html).
 #[inline]
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 pub fn pause() {
     unsafe { libc::pause() };
 }
@@ -2156,8 +2156,8 @@ pub mod alarm {
     //!
     //! Scheduling an alarm and waiting for the signal:
     //!
-    #![cfg_attr(target_os = "redox", doc = " ```rust,ignore")]
-    #![cfg_attr(not(target_os = "redox"), doc = " ```rust")]
+    #![cfg_attr(any(target_os = "redox", target_os = "macosclassic"), doc = " ```rust,ignore")]
+    #![cfg_attr(not(any(target_os = "redox", target_os = "macosclassic")), doc = " ```rust")]
     //! use std::time::{Duration, Instant};
     //!
     //! use nix::unistd::{alarm, pause};
@@ -2234,7 +2234,7 @@ feature! {
 #![feature = "acct"]
 
 /// Process accounting
-#[cfg(not(any(target_os = "redox", target_os = "haiku", target_os = "cygwin")))]
+#[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku", target_os = "cygwin")))]
 pub mod acct {
     use crate::errno::Errno;
     use crate::{NixPath, Result};
@@ -2365,7 +2365,7 @@ pub enum PathconfVar {
         freebsdlike,
         netbsdlike,
         target_os = "linux",
-        target_os = "redox"
+        any(target_os = "redox", target_os = "macosclassic")
     ))]
     /// Minimum number of bits needed to represent, as a signed integer value,
     /// the maximum size of a regular file allowed in the specified directory.
@@ -2407,7 +2407,7 @@ pub enum PathconfVar {
         solarish,
         netbsdlike,
         target_os = "dragonfly",
-        target_os = "redox",
+        any(target_os = "redox", target_os = "macosclassic"),
     ))]
     /// Symbolic links can be created.
     POSIX2_SYMLINKS = libc::_PC_2_SYMLINKS,
@@ -2415,7 +2415,7 @@ pub enum PathconfVar {
         linux_android,
         freebsdlike,
         target_os = "openbsd",
-        target_os = "redox"
+        any(target_os = "redox", target_os = "macosclassic")
     ))]
     /// Minimum number of bytes of storage actually allocated for any portion of
     /// a file.
@@ -2432,7 +2432,7 @@ pub enum PathconfVar {
         linux_android,
         freebsdlike,
         target_os = "openbsd",
-        target_os = "redox"
+        any(target_os = "redox", target_os = "macosclassic")
     ))]
     /// Maximum recommended file transfer size.
     POSIX_REC_MAX_XFER_SIZE = libc::_PC_REC_MAX_XFER_SIZE,
@@ -2440,7 +2440,7 @@ pub enum PathconfVar {
         linux_android,
         freebsdlike,
         target_os = "openbsd",
-        target_os = "redox"
+        any(target_os = "redox", target_os = "macosclassic")
     ))]
     /// Minimum recommended file transfer size.
     POSIX_REC_MIN_XFER_SIZE = libc::_PC_REC_MIN_XFER_SIZE,
@@ -2448,7 +2448,7 @@ pub enum PathconfVar {
         linux_android,
         freebsdlike,
         target_os = "openbsd",
-        target_os = "redox"
+        any(target_os = "redox", target_os = "macosclassic")
     ))]
     ///  Recommended file transfer buffer alignment.
     POSIX_REC_XFER_ALIGN = libc::_PC_REC_XFER_ALIGN,
@@ -2457,7 +2457,7 @@ pub enum PathconfVar {
         freebsdlike,
         solarish,
         netbsdlike,
-        target_os = "redox",
+        any(target_os = "redox", target_os = "macosclassic"),
     ))]
     /// Maximum number of bytes in a symbolic link.
     SYMLINK_MAX = libc::_PC_SYMLINK_MAX,
@@ -2476,7 +2476,7 @@ pub enum PathconfVar {
         freebsdlike,
         solarish,
         target_os = "openbsd",
-        target_os = "redox",
+        any(target_os = "redox", target_os = "macosclassic"),
     ))]
     /// Asynchronous input or output operations may be performed for the
     /// associated file.
@@ -2486,7 +2486,7 @@ pub enum PathconfVar {
         freebsdlike,
         solarish,
         target_os = "openbsd",
-        target_os = "redox",
+        any(target_os = "redox", target_os = "macosclassic"),
     ))]
     /// Prioritized input or output operations may be performed for the
     /// associated file.
@@ -2496,7 +2496,7 @@ pub enum PathconfVar {
         freebsdlike,
         solarish,
         netbsdlike,
-        target_os = "redox",
+        any(target_os = "redox", target_os = "macosclassic"),
     ))]
     /// Synchronized input or output operations may be performed for the
     /// associated file.
@@ -2606,11 +2606,11 @@ feature! {
 pub enum SysconfVar {
     /// Maximum number of I/O operations in a single list I/O call supported by
     /// the implementation.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     AIO_LISTIO_MAX = libc::_SC_AIO_LISTIO_MAX,
     /// Maximum number of outstanding asynchronous I/O operations supported by
     /// the implementation.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     AIO_MAX = libc::_SC_AIO_MAX,
     #[cfg(any(
         linux_android,
@@ -2624,19 +2624,19 @@ pub enum SysconfVar {
     /// Maximum length of argument to the exec functions including environment data.
     ARG_MAX = libc::_SC_ARG_MAX,
     /// Maximum number of functions that may be registered with `atexit`.
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     ATEXIT_MAX = libc::_SC_ATEXIT_MAX,
     /// Maximum obase values allowed by the bc utility.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     BC_BASE_MAX = libc::_SC_BC_BASE_MAX,
     /// Maximum number of elements permitted in an array by the bc utility.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     BC_DIM_MAX = libc::_SC_BC_DIM_MAX,
     /// Maximum scale value allowed by the bc utility.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     BC_SCALE_MAX = libc::_SC_BC_SCALE_MAX,
     /// Maximum length of a string constant accepted by the bc utility.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     BC_STRING_MAX = libc::_SC_BC_STRING_MAX,
     /// Maximum number of simultaneous processes per real user ID.
     CHILD_MAX = libc::_SC_CHILD_MAX,
@@ -2644,14 +2644,14 @@ pub enum SysconfVar {
     CLK_TCK = libc::_SC_CLK_TCK,
     /// Maximum number of weights that can be assigned to an entry of the
     /// LC_COLLATE order keyword in the locale definition file
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     COLL_WEIGHTS_MAX = libc::_SC_COLL_WEIGHTS_MAX,
     /// Maximum number of timer expiration overruns.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     DELAYTIMER_MAX = libc::_SC_DELAYTIMER_MAX,
     /// Maximum number of expressions that can be nested within parentheses by
     /// the expr utility.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     EXPR_NEST_MAX = libc::_SC_EXPR_NEST_MAX,
     #[cfg(any(bsd, solarish, target_os = "linux"))]
     /// Maximum length of a host name (not including the terminating null) as
@@ -2659,13 +2659,13 @@ pub enum SysconfVar {
     HOST_NAME_MAX = libc::_SC_HOST_NAME_MAX,
     /// Maximum number of iovec structures that one process has available for
     /// use with `readv` or `writev`.
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     IOV_MAX = libc::_SC_IOV_MAX,
     /// Unless otherwise noted, the maximum length, in bytes, of a utility's
     /// input line (either standard input or another file), when the utility is
     /// described as processing text files. The length includes room for the
     /// trailing newline.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     LINE_MAX = libc::_SC_LINE_MAX,
     /// Maximum length of a login name.
     #[cfg(not(target_os = "haiku"))]
@@ -2673,16 +2673,16 @@ pub enum SysconfVar {
     /// Maximum number of simultaneous supplementary group IDs per process.
     NGROUPS_MAX = libc::_SC_NGROUPS_MAX,
     /// Initial size of `getgrgid_r` and `getgrnam_r` data buffers
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     GETGR_R_SIZE_MAX = libc::_SC_GETGR_R_SIZE_MAX,
     /// Initial size of `getpwuid_r` and `getpwnam_r` data buffers
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     GETPW_R_SIZE_MAX = libc::_SC_GETPW_R_SIZE_MAX,
     /// The maximum number of open message queue descriptors a process may hold.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     MQ_OPEN_MAX = libc::_SC_MQ_OPEN_MAX,
     /// The maximum number of message priorities supported by the implementation.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     MQ_PRIO_MAX = libc::_SC_MQ_PRIO_MAX,
     /// A value one greater than the maximum value that the system may assign to
     /// a newly-created file descriptor.
@@ -2699,7 +2699,7 @@ pub enum SysconfVar {
     /// The implementation supports barriers.
     _POSIX_BARRIERS = libc::_SC_BARRIERS,
     /// The implementation supports asynchronous input and output.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX_ASYNCHRONOUS_IO = libc::_SC_ASYNCHRONOUS_IO,
     #[cfg(any(bsd, solarish, target_os = "linux"))]
     /// The implementation supports clock selection.
@@ -2708,7 +2708,7 @@ pub enum SysconfVar {
     /// The implementation supports the Process CPU-Time Clocks option.
     _POSIX_CPUTIME = libc::_SC_CPUTIME,
     /// The implementation supports the File Synchronization option.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX_FSYNC = libc::_SC_FSYNC,
     #[cfg(any(
         freebsdlike,
@@ -2720,25 +2720,25 @@ pub enum SysconfVar {
     /// The implementation supports the IPv6 option.
     _POSIX_IPV6 = libc::_SC_IPV6,
     /// The implementation supports job control.
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     _POSIX_JOB_CONTROL = libc::_SC_JOB_CONTROL,
     /// The implementation supports memory mapped Files.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX_MAPPED_FILES = libc::_SC_MAPPED_FILES,
     /// The implementation supports the Process Memory Locking option.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX_MEMLOCK = libc::_SC_MEMLOCK,
     /// The implementation supports the Range Memory Locking option.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX_MEMLOCK_RANGE = libc::_SC_MEMLOCK_RANGE,
     /// The implementation supports memory protection.
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     _POSIX_MEMORY_PROTECTION = libc::_SC_MEMORY_PROTECTION,
     /// The implementation supports the Message Passing option.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX_MESSAGE_PASSING = libc::_SC_MESSAGE_PASSING,
     /// The implementation supports the Monotonic Clock option.
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     _POSIX_MONOTONIC_CLOCK = libc::_SC_MONOTONIC_CLOCK,
     #[cfg(any(
         linux_android,
@@ -2750,7 +2750,7 @@ pub enum SysconfVar {
     /// The implementation supports the Prioritized Input and Output option.
     _POSIX_PRIORITIZED_IO = libc::_SC_PRIORITIZED_IO,
     /// The implementation supports the Process Scheduling option.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX_PRIORITY_SCHEDULING = libc::_SC_PRIORITY_SCHEDULING,
     #[cfg(any(
         freebsdlike,
@@ -2784,13 +2784,13 @@ pub enum SysconfVar {
     /// The implementation supports the Regular Expression Handling option.
     _POSIX_REGEXP = libc::_SC_REGEXP,
     /// Each process has a saved set-user-ID and a saved set-group-ID.
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     _POSIX_SAVED_IDS = libc::_SC_SAVED_IDS,
     /// The implementation supports semaphores.
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     _POSIX_SEMAPHORES = libc::_SC_SEMAPHORES,
     /// The implementation supports the Shared Memory Objects option.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX_SHARED_MEMORY_OBJECTS = libc::_SC_SHARED_MEMORY_OBJECTS,
     #[cfg(any(bsd, target_os = "linux",))]
     /// The implementation supports the POSIX shell.
@@ -2818,13 +2818,13 @@ pub enum SysconfVar {
     ))]
     _POSIX_SS_REPL_MAX = libc::_SC_SS_REPL_MAX,
     /// The implementation supports the Synchronized Input and Output option.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX_SYNCHRONIZED_IO = libc::_SC_SYNCHRONIZED_IO,
     /// The implementation supports the Thread Stack Address Attribute option.
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     _POSIX_THREAD_ATTR_STACKADDR = libc::_SC_THREAD_ATTR_STACKADDR,
     /// The implementation supports the Thread Stack Size Attribute option.
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     _POSIX_THREAD_ATTR_STACKSIZE = libc::_SC_THREAD_ATTR_STACKSIZE,
     #[cfg(any(
         apple_targets,
@@ -2835,13 +2835,13 @@ pub enum SysconfVar {
     _POSIX_THREAD_CPUTIME = libc::_SC_THREAD_CPUTIME,
     /// The implementation supports the Non-Robust Mutex Priority Inheritance
     /// option.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX_THREAD_PRIO_INHERIT = libc::_SC_THREAD_PRIO_INHERIT,
     /// The implementation supports the Non-Robust Mutex Priority Protection option.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX_THREAD_PRIO_PROTECT = libc::_SC_THREAD_PRIO_PROTECT,
     /// The implementation supports the Thread Execution Scheduling option.
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     _POSIX_THREAD_PRIORITY_SCHEDULING = libc::_SC_THREAD_PRIORITY_SCHEDULING,
     #[cfg(any(bsd, target_os = "linux"))]
     /// The implementation supports the Thread Process-Shared Synchronization
@@ -2862,7 +2862,7 @@ pub enum SysconfVar {
     /// The implementation supports the Robust Mutex Priority Protection option.
     _POSIX_THREAD_ROBUST_PRIO_PROTECT = libc::_SC_THREAD_ROBUST_PRIO_PROTECT,
     /// The implementation supports thread-safe functions.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX_THREAD_SAFE_FUNCTIONS = libc::_SC_THREAD_SAFE_FUNCTIONS,
     #[cfg(any(
         freebsdlike,
@@ -2873,7 +2873,7 @@ pub enum SysconfVar {
     /// The implementation supports the Thread Sporadic Server option.
     _POSIX_THREAD_SPORADIC_SERVER = libc::_SC_THREAD_SPORADIC_SERVER,
     /// The implementation supports threads.
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     _POSIX_THREADS = libc::_SC_THREADS,
     #[cfg(any(
         freebsdlike,
@@ -2884,7 +2884,7 @@ pub enum SysconfVar {
     /// The implementation supports timeouts.
     _POSIX_TIMEOUTS = libc::_SC_TIMEOUTS,
     /// The implementation supports timers.
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     _POSIX_TIMERS = libc::_SC_TIMERS,
     #[cfg(any(
         freebsdlike,
@@ -2978,23 +2978,23 @@ pub enum SysconfVar {
     /// using at least 64 bits.
     _POSIX_V6_LPBIG_OFFBIG = libc::_SC_V6_LPBIG_OFFBIG,
     /// The implementation supports the C-Language Binding option.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX2_C_BIND = libc::_SC_2_C_BIND,
     /// The implementation supports the C-Language Development Utilities option.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX2_C_DEV = libc::_SC_2_C_DEV,
     /// The implementation supports the Terminal Characteristics option.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX2_CHAR_TERM = libc::_SC_2_CHAR_TERM,
     /// The implementation supports the FORTRAN Development Utilities option.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX2_FORT_DEV = libc::_SC_2_FORT_DEV,
     /// The implementation supports the FORTRAN Runtime Utilities option.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX2_FORT_RUN = libc::_SC_2_FORT_RUN,
     /// The implementation supports the creation of locales by the localedef
     /// utility.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX2_LOCALEDEF = libc::_SC_2_LOCALEDEF,
     #[cfg(any(bsd, target_os = "linux"))]
     /// The implementation supports the Batch Environment Services and Utilities
@@ -3016,14 +3016,14 @@ pub enum SysconfVar {
     /// The implementation supports the Track Batch Job Request option.
     _POSIX2_PBS_TRACK = libc::_SC_2_PBS_TRACK,
     /// The implementation supports the Software Development Utilities option.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX2_SW_DEV = libc::_SC_2_SW_DEV,
     /// The implementation supports the User Portability Utilities option.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX2_UPE = libc::_SC_2_UPE,
     /// Integer value indicating version of the Shell and Utilities volume of
     /// POSIX.1 to which the implementation conforms.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _POSIX2_VERSION = libc::_SC_2_VERSION,
     /// The size of a system page in bytes.
     ///
@@ -3032,16 +3032,16 @@ pub enum SysconfVar {
     PAGE_SIZE = libc::_SC_PAGE_SIZE,
     /// Maximum number of attempts made to destroy a thread's thread-specific data values on thread
     /// exit.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     PTHREAD_DESTRUCTOR_ITERATIONS = libc::_SC_THREAD_DESTRUCTOR_ITERATIONS,
     /// Maximum number of data keys that can be created by a process.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     PTHREAD_KEYS_MAX = libc::_SC_THREAD_KEYS_MAX,
     /// Minimum size in bytes of thread stack storage.
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     PTHREAD_STACK_MIN = libc::_SC_THREAD_STACK_MIN,
     /// Maximum number of threads that can be created per process.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     PTHREAD_THREADS_MAX = libc::_SC_THREAD_THREADS_MAX,
     /// The maximum number of repeated occurrences of a regular expression permitted when using
     /// interval notation.
@@ -3056,7 +3056,7 @@ pub enum SysconfVar {
     ))]
     RTSIG_MAX = libc::_SC_RTSIG_MAX,
     /// Maximum number of semaphores that a process may have.
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     SEM_NSEMS_MAX = libc::_SC_SEM_NSEMS_MAX,
     /// The maximum value a semaphore may have.
     #[cfg(any(
@@ -3082,7 +3082,7 @@ pub enum SysconfVar {
     #[cfg(any(bsd, target_os = "linux"))]
     SYMLOOP_MAX = libc::_SC_SYMLOOP_MAX,
     /// Maximum number of timers per process supported.
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     TIMER_MAX = libc::_SC_TIMER_MAX,
     /// Maximum length of terminal device name.
     TTY_NAME_MAX = libc::_SC_TTY_NAME_MAX,
@@ -3133,7 +3133,7 @@ pub enum SysconfVar {
     _XOPEN_REALTIME_THREADS = libc::_SC_XOPEN_REALTIME_THREADS,
     /// The implementation supports the Issue 4, Version 2 Shared Memory Option
     /// Group.
-    #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+    #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
     _XOPEN_SHM = libc::_SC_XOPEN_SHM,
     #[cfg(any(
         freebsdlike,
@@ -3239,7 +3239,7 @@ mod pivot_root {
     linux_android,
     freebsdlike,
     target_os = "openbsd",
-    target_os = "redox"
+    any(target_os = "redox", target_os = "macosclassic")
 ))]
 mod setres {
     feature! {
@@ -3289,7 +3289,7 @@ mod setres {
     linux_android,
     freebsdlike,
     target_os = "openbsd",
-    target_os = "redox"
+    any(target_os = "redox", target_os = "macosclassic")
 ))]
 mod getres {
     feature! {
@@ -3460,7 +3460,7 @@ pub fn access<P: ?Sized + NixPath>(path: &P, amode: AccessFlags) -> Result<()> {
 ///
 /// [faccessat(2)](http://pubs.opengroup.org/onlinepubs/9699919799/functions/faccessat.html)
 // redox: does not appear to support the *at family of syscalls.
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 pub fn faccessat<Fd: std::os::fd::AsFd, P: ?Sized + NixPath>(
     dirfd: Fd,
     path: &P,
@@ -3508,7 +3508,7 @@ feature! {
 /// fields are based on the user's locale, which could be non-UTF8, while other fields are
 /// guaranteed to conform to [`NAME_REGEX`](https://serverfault.com/a/73101/407341), which only
 /// contains ASCII.
-#[cfg(not(target_os = "redox"))] // RedoxFS does not support passwd
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))] // RedoxFS does not support passwd
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct User {
     /// Username
@@ -3564,7 +3564,7 @@ pub struct User {
     pub expire: libc::time_t,
 }
 
-#[cfg(not(target_os = "redox"))] //RedoxFS does not support passwd
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))] //RedoxFS does not support passwd
 impl From<&libc::passwd> for User {
     fn from(pw: &libc::passwd) -> User {
         unsafe {
@@ -3645,7 +3645,7 @@ impl From<&libc::passwd> for User {
     }
 }
 
-#[cfg(not(target_os = "redox"))] // RedoxFS does not support passwd
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))] // RedoxFS does not support passwd
 impl From<User> for libc::passwd {
     fn from(u: User) -> Self {
         let name = match CString::new(u.name) {
@@ -3715,7 +3715,7 @@ impl From<User> for libc::passwd {
     }
 }
 
-#[cfg(not(target_os = "redox"))] // RedoxFS does not support passwd
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))] // RedoxFS does not support passwd
 impl User {
     /// # Safety
     ///
@@ -3820,7 +3820,7 @@ impl User {
 }
 
 /// Representation of a Group, based on `libc::group`
-#[cfg(not(target_os = "redox"))] // RedoxFS does not support passwd
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))] // RedoxFS does not support passwd
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct Group {
     /// Group name
@@ -3833,7 +3833,7 @@ pub struct Group {
     pub mem: Vec<String>,
 }
 
-#[cfg(not(target_os = "redox"))] // RedoxFS does not support passwd
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))] // RedoxFS does not support passwd
 impl From<&libc::group> for Group {
     fn from(gr: &libc::group) -> Group {
         unsafe {
@@ -3860,7 +3860,7 @@ impl From<&libc::group> for Group {
     }
 }
 
-#[cfg(not(target_os = "redox"))] // RedoxFS does not support passwd
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))] // RedoxFS does not support passwd
 impl Group {
     unsafe fn members(mem: *mut *mut c_char) -> Vec<String> {
         let mut ret = Vec::new();

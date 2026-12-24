@@ -1,11 +1,11 @@
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use divan::{Bencher, black_box};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use uu_tee::uumain;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use uucore::benchmark::{get_bench_args, setup_test_file};
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 #[divan::bench(args = [10_000_000])]
 fn tee_stdin_file(bencher: Bencher, size_bytes: usize) {
     let data = vec![b'a'; size_bytes];

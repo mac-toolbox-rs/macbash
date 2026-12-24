@@ -7,7 +7,7 @@ mod chroot;
 mod exit;
 #[cfg(not(any(
     target_os = "emscripten",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "fuchsia",
     target_os = "horizon",
     target_os = "redox",
@@ -20,11 +20,11 @@ mod id;
 #[cfg(not(any(
     target_os = "aix",
     target_os = "horizon",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "vita"
 )))]
 mod ioctl;
-#[cfg(not(any(target_os = "espidf", target_os = "wasi")))]
+#[cfg(not(any(any(target_os = "espidf", target_os = "macosclassic"), target_os = "wasi")))]
 mod kill;
 #[cfg(linux_kernel)]
 mod pidfd;
@@ -40,7 +40,7 @@ mod priority;
 #[cfg(freebsdlike)]
 mod procctl;
 #[cfg(not(any(
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "fuchsia",
     target_os = "horizon",
     target_os = "redox",
@@ -50,7 +50,7 @@ mod procctl;
 mod rlimit;
 #[cfg(not(any(
     target_os = "emscripten",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "fuchsia",
     target_os = "redox",
     target_os = "vita",
@@ -59,7 +59,7 @@ mod rlimit;
 mod types;
 #[cfg(not(target_os = "wasi"))] // WASI doesn't have umask.
 mod umask;
-#[cfg(not(any(target_os = "espidf", target_os = "vita", target_os = "wasi")))]
+#[cfg(not(any(any(target_os = "espidf", target_os = "macosclassic"), target_os = "vita", target_os = "wasi")))]
 mod wait;
 
 #[cfg(not(target_os = "wasi"))]
@@ -69,7 +69,7 @@ pub use chroot::*;
 pub use exit::*;
 #[cfg(not(any(
     target_os = "emscripten",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "fuchsia",
     target_os = "horizon",
     target_os = "redox",
@@ -81,12 +81,12 @@ pub use fcntl_getlk::*;
 pub use id::*;
 #[cfg(not(any(
     target_os = "aix",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "vita"
 )))]
 pub use ioctl::*;
-#[cfg(not(any(target_os = "espidf", target_os = "wasi")))]
+#[cfg(not(any(any(target_os = "espidf", target_os = "macosclassic"), target_os = "wasi")))]
 pub use kill::*;
 #[cfg(linux_kernel)]
 pub use pidfd::*;
@@ -101,7 +101,7 @@ pub use priority::*;
 #[cfg(freebsdlike)]
 pub use procctl::*;
 #[cfg(not(any(
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "fuchsia",
     target_os = "horizon",
     target_os = "redox",
@@ -111,7 +111,7 @@ pub use procctl::*;
 pub use rlimit::*;
 #[cfg(not(any(
     target_os = "emscripten",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "fuchsia",
     target_os = "horizon",
     target_os = "redox",
@@ -121,5 +121,5 @@ pub use rlimit::*;
 pub use types::*;
 #[cfg(not(target_os = "wasi"))]
 pub use umask::*;
-#[cfg(not(any(target_os = "espidf", target_os = "vita", target_os = "wasi")))]
+#[cfg(not(any(any(target_os = "espidf", target_os = "macosclassic"), target_os = "vita", target_os = "wasi")))]
 pub use wait::*;

@@ -77,7 +77,7 @@ mod let_;
 mod mapfile;
 #[cfg(feature = "builtin.popd")]
 mod popd;
-#[cfg(all(feature = "builtin.printf", any(unix, windows, target_os = "wasi")))]
+#[cfg(all(feature = "builtin.printf", any(all(unix, not(target_os = "macosclassic")), windows, target_os = "wasi")))]
 mod printf;
 #[cfg(feature = "builtin.pushd")]
 mod pushd;
@@ -96,7 +96,7 @@ mod set;
 mod shift;
 #[cfg(feature = "builtin.shopt")]
 mod shopt;
-#[cfg(all(feature = "builtin.suspend", unix))]
+#[cfg(all(feature = "builtin.suspend", all(unix, not(target_os = "macosclassic"))))]
 mod suspend;
 #[cfg(feature = "builtin.test")]
 mod test;
@@ -108,9 +108,9 @@ mod trap;
 mod true_;
 #[cfg(feature = "builtin.type")]
 mod type_;
-#[cfg(all(feature = "builtin.ulimit", unix))]
+#[cfg(all(feature = "builtin.ulimit", all(unix, not(target_os = "macosclassic"))))]
 mod ulimit;
-#[cfg(all(feature = "builtin.umask", unix))]
+#[cfg(all(feature = "builtin.umask", all(unix, not(target_os = "macosclassic"))))]
 mod umask;
 #[cfg(feature = "builtin.unalias")]
 mod unalias;

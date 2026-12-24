@@ -505,3 +505,36 @@ extern "C" {
         value: *mut c_void,
     ) -> c_int;
 }
+
+// Not in the fork of libc: names that nix and rustix expect and this system does not have.
+pub const O_EXLOCK: c_int = 0;
+pub const O_SHLOCK: c_int = 0;
+pub const O_FSYNC: c_int = 0;
+pub const O_PATH: c_int = 0;
+pub const __WNOTHREAD: c_int = 0;
+pub const __WALL: c_int = 0;
+pub const __WCLONE: c_int = 0;
+pub const VDISCARD: usize = 101;
+pub const VEOL2: usize = 102;
+pub const VLNEXT: usize = 103;
+pub const VREPRINT: usize = 104;
+pub const VWERASE: usize = 105;
+pub unsafe fn pthread_sigmask(_h: c_int, _s: *const crate::sigset_t, _o: *mut crate::sigset_t) -> c_int { 0 }
+pub unsafe fn setresuid(_a: crate::uid_t, _b: crate::uid_t, _c: crate::uid_t) -> c_int { 0 }
+pub unsafe fn setresgid(_a: crate::gid_t, _b: crate::gid_t, _c: crate::gid_t) -> c_int { 0 }
+pub unsafe fn getresuid(a: *mut crate::uid_t, b: *mut crate::uid_t, c: *mut crate::uid_t) -> c_int { *a = 0; *b = 0; *c = 0; 0 }
+pub unsafe fn getresgid(a: *mut crate::gid_t, b: *mut crate::gid_t, c: *mut crate::gid_t) -> c_int { *a = 0; *b = 0; *c = 0; 0 }
+pub use self::__mac_errno_location as __errno_location;
+pub const MAP_FAILED: *mut c_void = !0 as *mut c_void;
+pub unsafe fn msync(_a: *mut c_void, _l: size_t, _f: c_int) -> c_int { 0 }
+pub unsafe fn mprotect(_a: *mut c_void, _l: size_t, _p: c_int) -> c_int { 0 }
+pub unsafe fn madvise(_a: *mut c_void, _l: size_t, _p: c_int) -> c_int { 0 }
+pub unsafe fn sem_init(_s: *mut sem_t, _p: c_int, _v: c_uint) -> c_int { 0 }
+pub unsafe fn sem_post(_s: *mut sem_t) -> c_int { 0 }
+pub unsafe fn sem_wait(_s: *mut sem_t) -> c_int { crate::pause() }
+
+pub unsafe fn lutimes(f: *const c_char, t: *const crate::timeval) -> c_int { crate::utimes(f, t) }
+
+pub unsafe fn pthread_atfork(_a: Option<unsafe extern "C" fn()>, _b: Option<unsafe extern "C" fn()>, _c: Option<unsafe extern "C" fn()>) -> c_int { 0 }
+
+pub unsafe fn pthread_condattr_setclock(_a: *mut pthread_condattr_t, _c: crate::clockid_t) -> c_int { 0 }

@@ -304,7 +304,7 @@ fn open(path: &OsString) -> UResult<InputReader> {
     }
     let path_ref = Path::new(path);
     // some platforms cannot catch this as read error. accept additional overhead.
-    #[cfg(any(target_os = "wasi", windows))]
+    #[cfg(any(any(target_os = "wasi", target_os = "macosclassic"), windows))]
     if path_ref.is_dir() {
         return Err(uucore::error::USimpleError::new(
             1,

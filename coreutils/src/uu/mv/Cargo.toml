@@ -37,7 +37,7 @@ uucore = { workspace = true, features = ["fsxattr"] }
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = ["Win32_Storage_FileSystem"] }
 
-[target.'cfg(unix)'.dependencies]
+[target.'cfg(all(unix, not(target_os = "macosclassic")))'.dependencies]
 rustix = { workspace = true, features = ["fs"] }
 
 [[bin]]

@@ -28,7 +28,7 @@ libc_bitflags!(
                   apple_targets,
                   target_os = "freebsd",
                   target_os = "haiku",
-                  target_os = "redox",
+                  any(target_os = "redox", target_os = "macosclassic"),
                   target_os = "netbsd"))]
         WEXITED;
         /// Report the status of selected processes that have continued from a
@@ -40,7 +40,7 @@ libc_bitflags!(
                   apple_targets,
                   target_os = "freebsd",
                   target_os = "haiku",
-                  target_os = "redox",
+                  any(target_os = "redox", target_os = "macosclassic"),
                   target_os = "netbsd"))]
         WSTOPPED;
         /// Don't reap, just poll status.
@@ -48,17 +48,17 @@ libc_bitflags!(
                   apple_targets,
                   target_os = "freebsd",
                   target_os = "haiku",
-                  target_os = "redox",
+                  any(target_os = "redox", target_os = "macosclassic"),
                   target_os = "netbsd"))]
         WNOWAIT;
         /// Don't wait on children of other threads in this group
-        #[cfg(any(linux_android, target_os = "redox"))]
+        #[cfg(any(linux_android, any(target_os = "redox", target_os = "macosclassic")))]
         __WNOTHREAD;
         /// Wait on all children, regardless of type
-        #[cfg(any(linux_android, target_os = "redox"))]
+        #[cfg(any(linux_android, any(target_os = "redox", target_os = "macosclassic")))]
         __WALL;
         /// Wait for "clone" children only.
-        #[cfg(any(linux_android, target_os = "redox"))]
+        #[cfg(any(linux_android, any(target_os = "redox", target_os = "macosclassic")))]
         __WCLONE;
     }
 );

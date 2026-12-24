@@ -58,7 +58,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
     } else {
         let mut options: OpenOptions;
         // Windows and WASI do not report a directory as a read error.
-        #[cfg(any(windows, target_os = "wasi"))]
+        #[cfg(any(windows, any(target_os = "wasi", target_os = "macosclassic")))]
         if std::path::Path::new(input).is_dir() {
             return Err(Error::Read(ReadError::IsDir(input.to_string_lossy().to_string())).into());
         }
@@ -90,7 +90,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
             target_os = "espidf",
             target_os = "haiku",
             target_os = "horizon",
-            target_os = "redox",
+            target_os = "redox", target_os = "macosclassic",
             target_os = "solaris",
             target_os = "vita",
         )))]

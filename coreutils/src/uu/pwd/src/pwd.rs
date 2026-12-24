@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use uucore::format_usage;
 
 use uucore::display::println_verbatim;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use uucore::error::USimpleError;
 use uucore::error::{FromIo, UResult};
 use uucore::show_error;
@@ -27,14 +27,14 @@ fn physical_path() -> io::Result<PathBuf> {
 
     // On Unix, getcwd() must return the physical path:
     // https://pubs.opengroup.org/onlinepubs/9699919799/functions/getcwd.html
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     {
         Ok(path)
     }
 
     // On Windows we have to resolve it.
     // On other systems we also resolve it, just in case.
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     {
         path.canonicalize()
     }
@@ -81,7 +81,7 @@ fn logical_path() -> io::Result<PathBuf> {
             }
 
             // Finally, check if it matches the directory we're in.
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             {
                 use std::fs::metadata;
                 use std::os::unix::fs::MetadataExt;
@@ -93,7 +93,7 @@ fn logical_path() -> io::Result<PathBuf> {
                 }
             }
 
-            #[cfg(not(unix))]
+            #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
             {
                 use std::fs::canonicalize;
                 match (canonicalize(path), canonicalize(".")) {
@@ -130,7 +130,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
         physical_path()
     }
     .or_else(|error| match error.kind() {
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         io::ErrorKind::NotFound => Err(USimpleError::new(
             1,
             translate!("pwd-error-cannot-find-directory-entry"),

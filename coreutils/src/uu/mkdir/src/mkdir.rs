@@ -250,7 +250,7 @@ fn create_dir(path: &Path, is_parent: bool, config: &Config) -> UResult<()> {
 /// ensuring the directory is created atomically with the correct permissions.
 /// This avoids a race condition where the directory briefly exists with
 /// umask-based permissions.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn create_dir_with_mode(path: &Path, mode: u32, shaped_umask: u32) -> std::io::Result<()> {
     use std::os::unix::fs::DirBuilderExt;
 
@@ -259,16 +259,16 @@ fn create_dir_with_mode(path: &Path, mode: u32, shaped_umask: u32) -> std::io::R
     })
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 fn create_dir_with_mode(path: &Path, _mode: u32, _shaped_umask: u32) -> std::io::Result<()> {
     std::fs::create_dir(path)
 }
 
 // Helper function to create a single directory with appropriate permissions
 // `is_parent` argument is not used on windows
-#[cfg_attr(not(unix), allow(unused_variables))]
+#[cfg_attr(not(all(unix, not(target_os = "macosclassic"))), allow(unused_variables))]
 fn create_single_dir(path: &Path, is_parent: bool, config: &Config) -> UResult<()> {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     let (mkdir_mode, shaped_umask) = {
         let umask = mode::get_umask();
         if is_parent {
@@ -288,7 +288,7 @@ fn create_single_dir(path: &Path, is_parent: bool, config: &Config) -> UResult<(
             }
         }
     };
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     let (mkdir_mode, shaped_umask) = (config.mode.unwrap_or(DEFAULT_PERM), 0u32);
 
     // Label the directory at creation, as GNU does; relabelling after leaves a window.

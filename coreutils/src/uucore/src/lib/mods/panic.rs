@@ -49,7 +49,7 @@ pub fn mute_sigpipe_panic() {
 /// checks if the parent process (e.g., `env --default-signal=PIPE`) intended
 /// for SIGPIPE to be set to default by checking the `RUST_SIGPIPE` environment
 /// variable. If set to "default", it restores SIGPIPE to `SIG_DFL`.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn preserve_inherited_sigpipe() {
     // Check if parent specified that SIGPIPE should be default
     if std::env::var_os("RUST_SIGPIPE").is_some_and(|v| v == "default") {

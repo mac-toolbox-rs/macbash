@@ -312,7 +312,7 @@ fn open_input(name: &Path) -> io::Result<File> {
             Ok(()) => {}
             Err(e) if matches!(e.kind(), ErrorKind::IsADirectory | ErrorKind::UnexpectedEof) => {}
             // WASI Preview 1 reports EBADF for an opened directory.
-            #[cfg(all(target_os = "wasi", target_env = "p1"))]
+            #[cfg(all(any(target_os = "wasi", target_os = "macosclassic"), target_env = "p1"))]
             Err(e) if e.raw_os_error() == Some(uucore::libc::EBADF) => {}
             Err(e) => return Err(e),
         }

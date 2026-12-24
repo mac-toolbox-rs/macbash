@@ -8,7 +8,7 @@
 //! Set of functions to manage regular files, special files, and links.
 
 use crate::translate;
-#[cfg(all(unix, not(target_os = "haiku")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "haiku")))]
 pub use libc::{major, makedev, minor};
 use std::collections::VecDeque;
 use std::ffi::{OsStr, OsString};
@@ -17,14 +17,14 @@ use std::hash::Hash;
 use std::io::{Error, ErrorKind, Result as IOResult, Stdin};
 #[cfg(not(windows))]
 use std::os::fd::AsFd;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::fs::MetadataExt;
 #[cfg(windows)]
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 #[cfg(windows)]
 use std::os::windows::io::AsRawHandle;
 use std::path::{Component, MAIN_SEPARATOR, Path, PathBuf};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::sync::OnceLock;
 use std::{env, fs};
 #[cfg(windows)]
@@ -47,7 +47,7 @@ pub const SYMLINK_FOLLOW_LIMIT: usize = 40;
 /// Used to check if the `mode` has its `perm` bit set.
 ///
 /// This macro expands to `mode & perm != 0`.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 #[macro_export]
 macro_rules! has {
     ($mode:expr, $perm:expr) => {
@@ -192,14 +192,14 @@ impl Hash for FileInformation {
 }
 
 /// The device and inode numbers of a file, which together identify it.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
 pub struct FileInfo {
     pub dev: u64,
     pub ino: u64,
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 impl FileInfo {
     /// Create [`FileInfo`] from device and inode numbers
     pub fn new(dev: u64, ino: u64) -> Self {
@@ -217,7 +217,7 @@ impl FileInfo {
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 impl From<&fs::Metadata> for FileInfo {
     fn from(metadata: &fs::Metadata) -> Self {
         Self::new(metadata.dev(), metadata.ino())
@@ -493,7 +493,7 @@ pub fn canonicalize<P: AsRef<Path>>(
 }
 
 /// Display the permissions of a file
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 pub fn display_permissions(metadata: &fs::Metadata, display_file_type: bool) -> String {
     let write = if metadata.permissions().readonly() {
         '-'
@@ -517,7 +517,7 @@ pub fn display_permissions(metadata: &fs::Metadata, display_file_type: bool) -> 
 }
 
 /// Display the permissions of a file
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn display_permissions(metadata: &fs::Metadata, display_file_type: bool) -> String {
     display_permissions_unix(metadata.mode(), display_file_type)
 }
@@ -667,7 +667,7 @@ pub fn infos_refer_to_same_file(
 }
 
 /// The identity of `/`, stat'd once per process (like GNU's `get_root_dev_ino`).
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn root_file_information() -> Option<&'static FileInformation> {
     static ROOT: OnceLock<Option<FileInformation>> = OnceLock::new();
     ROOT.get_or_init(|| FileInformation::from_path(Path::new("/"), true).ok())
@@ -682,14 +682,14 @@ fn root_file_information() -> Option<&'static FileInformation> {
 /// symlink at `path` is about to be followed (only then does a link to `/`
 /// count). Returns `false` if `path` or `/` cannot be stat'd, or off unix.
 pub fn path_is_root_dir<P: AsRef<Path>>(path: P, dereference: bool) -> bool {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     {
         let Some(root) = root_file_information() else {
             return false;
         };
         FileInformation::from_path(path, dereference).is_ok_and(|info| &info == root)
     }
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     {
         let _ = (path, dereference);
         false
@@ -698,7 +698,7 @@ pub fn path_is_root_dir<P: AsRef<Path>>(path: P, dereference: bool) -> bool {
 
 /// Whether `meta`, a stat already taken, describes `/`. Unlike [`path_is_root_dir`],
 /// it does not look the path up again, which a rename could have re-pointed.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn metadata_is_root_dir(meta: &impl MetadataExt) -> bool {
     root_file_information()
         .is_some_and(|root| root.dev() == meta.dev() && root.inode() == meta.ino())
@@ -916,18 +916,18 @@ pub fn are_hardlinks_or_one_way_symlink_to_same_file(source: &Path, target: &Pat
 /// * `path` - A reference to the path to be checked.
 #[cfg(not(windows))]
 pub fn path_ends_with_terminator(path: &Path) -> bool {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     use std::os::unix::ffi::OsStrExt;
-    #[cfg(all(target_os = "wasi", target_env = "p1"))]
-    use std::os::wasi::ffi::OsStrExt;
+    #[cfg(all(any(target_os = "wasi", target_os = "macosclassic"), target_env = "p1"))]
+    use std::os::unix::ffi::OsStrExt;
 
-    #[cfg(all(target_os = "wasi", target_env = "p2"))]
+    #[cfg(all(any(target_os = "wasi", target_os = "macosclassic"), any(target_env = "p2", target_os = "macosclassic")))]
     return path
         .as_os_str()
         .as_encoded_bytes()
         .last()
         .is_some_and(|&byte| byte == b'/');
-    #[cfg(not(all(target_os = "wasi", target_env = "p2")))]
+    #[cfg(not(all(any(target_os = "wasi", target_os = "macosclassic"), any(target_env = "p2", target_os = "macosclassic"))))]
     return path
         .as_os_str()
         .as_bytes()
@@ -955,7 +955,7 @@ pub fn path_ends_with_terminator(path: &Path) -> bool {
 ///
 /// * `bool` - Returns `true` if stdin is a directory, `false` otherwise.
 pub fn is_stdin_directory(stdin: &Stdin) -> bool {
-    #[cfg(any(unix, all(target_os = "wasi", target_env = "p2")))]
+    #[cfg(any(all(unix, not(target_os = "macosclassic")), all(any(target_os = "wasi", target_os = "macosclassic"), any(target_env = "p2", target_os = "macosclassic"))))]
     {
         use mode::{S_IFDIR, S_IFMT};
         if let Ok(stat) = rustix::fs::fstat(stdin) {
@@ -979,7 +979,7 @@ pub fn is_stdin_directory(stdin: &Stdin) -> bool {
     }
 
     // WASI P1: stdin is never a directory
-    #[cfg(all(target_os = "wasi", target_env = "p1"))]
+    #[cfg(all(any(target_os = "wasi", target_os = "macosclassic"), target_env = "p1"))]
     {
         let _ = stdin;
         false
@@ -989,7 +989,7 @@ pub fn is_stdin_directory(stdin: &Stdin) -> bool {
 pub mod sane_blksize {
 
     use std::fs::metadata;
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     use std::os::unix::fs::MetadataExt;
     use std::path::Path;
 
@@ -1013,15 +1013,15 @@ pub mod sane_blksize {
     /// If the metadata contain invalid values a meaningful adaption
     /// of that value is done.
     pub fn sane_blksize_from_metadata(
-        #[cfg(unix)] metadata: &std::fs::Metadata,
-        #[cfg(not(unix))] _: &std::fs::Metadata,
+        #[cfg(all(unix, not(target_os = "macosclassic")))] metadata: &std::fs::Metadata,
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))] _: &std::fs::Metadata,
     ) -> u64 {
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         {
             sane_blksize(metadata.blksize())
         }
 
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
         {
             DEFAULT
         }
@@ -1176,7 +1176,7 @@ pub fn get_filename(file: &Path) -> Option<&str> {
 /// Returns an error if the link cannot be created, if the parent directory
 /// cannot be opened, or if no unique temporary name is available.
 pub fn replace_link(target: &Path, dest: &Path, symbolic: bool) -> IOResult<()> {
-    #[cfg(all(unix, not(target_os = "redox")))]
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
     {
         use rustix::fs::{AtFlags, CWD, Mode, OFlags, openat, renameat, unlinkat};
         use std::ffi::OsStr;
@@ -1237,7 +1237,7 @@ pub fn replace_link(target: &Path, dest: &Path, symbolic: bool) -> IOResult<()> 
             "no unique temporary name available in the destination directory",
         ))
     }
-    #[cfg(any(windows, target_os = "redox", target_os = "wasi"))]
+    #[cfg(any(windows, target_os = "redox", any(target_os = "wasi", target_os = "macosclassic")))]
     {
         // No atomic replace available here; this leaves the window described
         // above, accepted only where the platform offers nothing better.
@@ -1252,7 +1252,7 @@ pub fn replace_link(target: &Path, dest: &Path, symbolic: bool) -> IOResult<()> 
 }
 
 /// `symlinkat`/`linkat` relative to an open directory.
-#[cfg(all(unix, not(target_os = "redox")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
 fn link_at<Fd: AsFd>(target: &Path, dir: Fd, name: &OsStr, symbolic: bool) -> IOResult<()> {
     use rustix::fs::{AtFlags, CWD, linkat, symlinkat};
 
@@ -1264,7 +1264,7 @@ fn link_at<Fd: AsFd>(target: &Path, dir: Fd, name: &OsStr, symbolic: bool) -> IO
     }
 }
 
-#[cfg(any(windows, target_os = "redox", target_os = "wasi"))]
+#[cfg(any(windows, target_os = "redox", any(target_os = "wasi", target_os = "macosclassic")))]
 fn create_link_std(target: &Path, dest: &Path, symbolic: bool) -> IOResult<()> {
     if !symbolic {
         return fs::hard_link(target, dest);
@@ -1281,7 +1281,7 @@ fn create_link_std(target: &Path, dest: &Path, symbolic: bool) -> IOResult<()> {
     {
         std::os::unix::fs::symlink(target, dest)
     }
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
     {
         rustix::fs::symlinkat(target, rustix::fs::CWD, dest).map_err(Into::into)
     }
@@ -1291,11 +1291,11 @@ fn create_link_std(target: &Path, dest: &Path, symbolic: bool) -> IOResult<()> {
 mod tests {
     // Note this useful idiom: importing names from outer (for mod tests) scope.
     use super::*;
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     use std::io::Write;
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     use std::os::unix;
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     use tempfile::{NamedTempFile, tempdir};
 
     // Keep fixtures outside the crate so Cargo's concurrent doctest/build-script
@@ -1305,13 +1305,13 @@ mod tests {
 
     impl ScratchDir {
         fn new(tag: &str) -> Self {
-            #[cfg(not(target_os = "wasi"))]
+            #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
             let path = tempfile::Builder::new()
                 .prefix(&format!("uucore_fs_test_{tag}_"))
                 .tempdir()
                 .unwrap()
                 .keep();
-            #[cfg(target_os = "wasi")]
+            #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
             let path = {
                 use std::sync::atomic::{AtomicU32, Ordering};
                 static COUNTER: AtomicU32 = AtomicU32::new(0);
@@ -1335,7 +1335,7 @@ mod tests {
         }
     }
 
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
     #[test]
     fn test_scratch_dir_uses_temp_directory_and_cleans_up() {
         let first = ScratchDir::new("isolation");
@@ -1487,7 +1487,7 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_is_symlink_loop_no_loop() {
         let temp_dir = tempdir().unwrap();
@@ -1500,7 +1500,7 @@ mod tests {
         assert!(!is_symlink_loop(&symlink_path));
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_is_symlink_loop_direct_loop() {
         let temp_dir = tempdir().unwrap();
@@ -1511,7 +1511,7 @@ mod tests {
         assert!(is_symlink_loop(&symlink_path));
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_is_symlink_loop_indirect_loop() {
         let temp_dir = tempdir().unwrap();
@@ -1524,7 +1524,7 @@ mod tests {
         assert!(is_symlink_loop(&symlink1_path));
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_is_symlink_loop_follow_limit() {
         let temp_dir = tempdir().unwrap();
@@ -1540,7 +1540,7 @@ mod tests {
         assert!(is_symlink_loop(&link(SYMLINK_FOLLOW_LIMIT + 1)));
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_canonicalize_growing_symlink_loop() {
         let temp_dir = tempdir().unwrap();
@@ -1558,7 +1558,7 @@ mod tests {
         }
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_are_hardlinks_to_same_file_same_file() {
         let mut temp_file = NamedTempFile::new().unwrap();
@@ -1570,7 +1570,7 @@ mod tests {
         assert!(are_hardlinks_to_same_file(path1, path2));
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_are_hardlinks_to_same_file_different_files() {
         let mut temp_file1 = NamedTempFile::new().unwrap();
@@ -1585,7 +1585,7 @@ mod tests {
         assert!(!are_hardlinks_to_same_file(path1, path2));
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_are_hardlinks_to_same_file_hard_link() {
         let mut temp_file = NamedTempFile::new().unwrap();
@@ -1723,7 +1723,7 @@ mod tests {
         assert!(info1 == info2);
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_path_is_root_dir() {
         assert!(path_is_root_dir("/", true));
@@ -1742,7 +1742,7 @@ mod tests {
     }
 
     /// A symlink to `/` counts only when the caller would follow it.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_path_is_root_dir_symlink() {
         let dir = tempdir().unwrap();
@@ -1843,7 +1843,7 @@ mod tests {
     // wasip2's symlink creation aborts (rather than returning an error) when the
     // runtime lacks support, which the harness cannot recover from, so the
     // symlink case is limited to Unix and wasip1.
-    #[cfg(any(unix, all(target_os = "wasi", target_env = "p1")))]
+    #[cfg(any(all(unix, not(target_os = "macosclassic")), all(any(target_os = "wasi", target_os = "macosclassic"), target_env = "p1")))]
     #[test]
     fn test_are_hardlinks_or_one_way_symlink_same_file() {
         let dir = ScratchDir::new("symlink");
@@ -1853,9 +1853,9 @@ mod tests {
 
         // The link contents resolve relative to the link's own directory, so
         // point it at the sibling file by name.
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         unix::fs::symlink("file", &link).unwrap();
-        #[cfg(all(target_os = "wasi", target_env = "p1"))]
+        #[cfg(all(any(target_os = "wasi", target_os = "macosclassic"), target_env = "p1"))]
         rustix::fs::symlinkat("file", rustix::fs::CWD, &link).unwrap();
 
         // Source symlink resolves (stat) to the target, matched against the
@@ -1863,7 +1863,7 @@ mod tests {
         assert!(are_hardlinks_or_one_way_symlink_to_same_file(&link, &file));
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_file_info_from_metadata() {
         let dir = tempdir().unwrap();
@@ -1881,7 +1881,7 @@ mod tests {
         assert_ne!(info, FileInfo::from(&fs::metadata(&other).unwrap()));
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_file_information_inode() {
         use std::os::unix::fs::MetadataExt;

@@ -767,7 +767,7 @@ fn open_or_create_subdir(parent_fd: &DirFd, name: &OsStr, mode: u32) -> io::Resu
 /// # Returns
 /// A [`DirFd`] for the final created directory, or the first existing parent if
 /// all directories already exist.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn create_dir_all_safe<G>(
     path: &Path,
     mode: u32,

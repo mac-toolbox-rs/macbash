@@ -37,7 +37,7 @@ uucore = { workspace = true, features = [
   "rustix",
 ] }
 
-[target.'cfg(unix)'.dependencies]
+[target.'cfg(all(unix, not(target_os = "macosclassic")))'.dependencies]
 libc = { workspace = true }
 rustix = { workspace = true, features = ["time"] }
 
@@ -47,7 +47,7 @@ rustix = { workspace = true, features = ["time"] }
 # no environment injection).
 jiff-tzdb = { workspace = true }
 
-[target.'cfg(target_os = "wasi")'.dependencies]
+[target.'cfg(any(target_os = "wasi", target_os = "macosclassic"))'.dependencies]
 libc = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]

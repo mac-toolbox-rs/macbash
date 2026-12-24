@@ -18,7 +18,7 @@ pub fn build_lcase_table() -> ConversionTable {
     // Initialize locale from environment if not already done
     // SAFETY: setlocale is called with a valid C string and is used to initialize
     // the locale for character conversion functions
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
     unsafe {
         libc::setlocale(libc::LC_CTYPE, c"".as_ptr())
     };
@@ -38,7 +38,7 @@ pub fn build_ucase_table() -> ConversionTable {
     // Initialize locale from environment if not already done
     // SAFETY: setlocale is called with a valid C string and is used to initialize
     // the locale for character conversion functions
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
     unsafe {
         libc::setlocale(libc::LC_CTYPE, c"".as_ptr())
     };

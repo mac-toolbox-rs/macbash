@@ -11,7 +11,7 @@ use std::ffi::{OsStr, OsString};
 use std::fs::{File, Metadata};
 use std::io::{self, BufWriter, IsTerminal, Read, Seek, SeekFrom, Write};
 use std::num::TryFromIntError;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::fd::AsFd;
 #[cfg(windows)]
 use std::path::Path;
@@ -442,7 +442,7 @@ fn directory_read_error(input: &mut impl Read) -> String {
         Ok(_) => {}
         Err(e) if e.kind() == io::ErrorKind::IsADirectory => {}
         // WASI Preview 1 can report EBADF when reading a directory descriptor.
-        #[cfg(all(target_os = "wasi", target_env = "p1"))]
+        #[cfg(all(any(target_os = "wasi", target_os = "macosclassic"), target_env = "p1"))]
         Err(e) if e.raw_os_error() == Some(uucore::libc::EBADF) => {}
         Err(e) => return strip_errno(&e),
     }
@@ -513,7 +513,7 @@ fn uu_head(options: &HeadOptions) -> UResult<()> {
             }
             let stdin = io::stdin();
 
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             {
                 let stdin_owned_fd = stdin.as_fd().try_clone_to_owned()?;
                 let mut stdin_file = File::from(stdin_owned_fd);
@@ -530,7 +530,7 @@ fn uu_head(options: &HeadOptions) -> UResult<()> {
                 }
             }
 
-            #[cfg(not(unix))]
+            #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
             {
                 let mut stdin = stdin.lock();
 

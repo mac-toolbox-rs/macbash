@@ -9,15 +9,15 @@ mod error;
 
 use clap::{Arg, ArgAction, Command};
 use memchr::memmem;
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
 use memmap2::Mmap;
 use std::ffi::{OsStr, OsString};
 use std::io::{BufWriter, Read, Write, stdin, stdout};
 use std::{fs::File, path::Path};
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 use uucore::error::UError;
 use uucore::error::UResult;
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 use uucore::error::set_exit_code;
 use uucore::{format_usage, show};
 
@@ -342,12 +342,12 @@ fn tac(filenames: &[OsString], before: bool, regex: bool, separator: &OsStr) -> 
     };
 
     for filename in filenames {
-        #[cfg(not(target_os = "wasi"))]
+        #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
         let mmap;
         let buf;
 
         let data: &[u8] = if filename == "-" {
-            #[cfg(all(unix, not(target_os = "fuchsia")))]
+            #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
             if uucore::signals::stdin_was_closed() {
                 let e: Box<dyn UError> = TacError::ReadError(
                     OsString::from("-"),
@@ -363,7 +363,7 @@ fn tac(filenames: &[OsString], before: bool, regex: bool, separator: &OsStr) -> 
             // would expose `tac < file` to the same truncation SIGBUS as #9748,
             // and the temp file also bounds memory for huge stdin (#10094).
             match buffer_stdin() {
-                #[cfg(not(target_os = "wasi"))]
+                #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
                 Ok(StdinData::Mmap(mmap1)) => {
                     mmap = mmap1;
                     &mmap
@@ -417,7 +417,7 @@ fn tac(filenames: &[OsString], before: bool, regex: bool, separator: &OsStr) -> 
 }
 
 enum StdinData {
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
     Mmap(Mmap),
     Vec(Vec<u8>),
 }
@@ -426,7 +426,7 @@ enum StdinData {
 /// Falls back to reading directly into memory if temp file creation fails.
 fn buffer_stdin() -> std::io::Result<StdinData> {
     // Try to create a temp file (respects TMPDIR)
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
     if let Ok(mut tmp) = tempfile::tempfile() {
         // Temp file created - copy stdin to it, then read back
         uucore::buf_copy::copy_fast(&mut stdin(), &mut tmp)?;

@@ -2,7 +2,7 @@
 //! does when the user hits Ctrl-C during completion -- leaves the shell as it was before
 //! the command started.
 
-#![cfg(unix)]
+#![cfg(all(unix, not(target_os = "macosclassic")))]
 #![cfg(test)]
 #![allow(clippy::panic_in_result_fn)]
 

@@ -5,18 +5,18 @@
 
 // spell-checker:ignore CLOEXEC NONBLOCK RDONLY RUSR unlinkat WRONLY WUSR
 
-#[cfg(not(any(target_os = "redox", target_os = "wasi")))]
+#[cfg(not(any(target_os = "redox", any(target_os = "wasi", target_os = "macosclassic"))))]
 use std::sync::atomic::AtomicBool;
 use std::{
     fs::File,
     path::PathBuf,
     sync::{Arc, LazyLock, Mutex, atomic::Ordering},
 };
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::{fs::Permissions, os::unix::fs::PermissionsExt};
 
 use uucore::error::UResult;
-#[cfg(not(any(target_os = "redox", target_os = "wasi")))]
+#[cfg(not(any(target_os = "redox", any(target_os = "wasi", target_os = "macosclassic"))))]
 use uucore::{error::USimpleError, show_error, translate};
 
 use crate::SortError;
@@ -44,7 +44,7 @@ struct HandlerRegistration {
 static HANDLER_STATE: LazyLock<Arc<Mutex<HandlerRegistration>>> =
     LazyLock::new(|| Arc::new(Mutex::new(HandlerRegistration::default())));
 
-#[cfg(not(any(target_os = "redox", target_os = "wasi")))]
+#[cfg(not(any(target_os = "redox", any(target_os = "wasi", target_os = "macosclassic"))))]
 fn ensure_signal_handler_installed(state: Arc<Mutex<HandlerRegistration>>) -> UResult<()> {
     // This shared state must originate from `HANDLER_STATE` so the handler always sees
     // the current lock/directory pair and can clean up the active temp directory on SIGINT.
@@ -93,7 +93,7 @@ fn ensure_signal_handler_installed(state: Arc<Mutex<HandlerRegistration>>) -> UR
     Ok(())
 }
 
-#[cfg(any(target_os = "redox", target_os = "wasi"))]
+#[cfg(any(target_os = "redox", any(target_os = "wasi", target_os = "macosclassic")))]
 #[allow(clippy::unnecessary_wraps)]
 fn ensure_signal_handler_installed(_state: Arc<Mutex<HandlerRegistration>>) -> UResult<()> {
     Ok(())
@@ -114,7 +114,7 @@ impl TmpDirWrapper {
         builder.prefix("uutils_sort");
         // The chunks hold a copy of the input, so keep them out of reach of other
         // users instead of relying on whatever umask the process inherited.
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         builder.permissions(Permissions::from_mode(0o700));
         let dir = SortTmpDir::new(&mut builder, &self.parent_path).map_err(|_| {
             SortError::TmpFileCreationFailed {
@@ -173,7 +173,7 @@ impl Drop for TmpDirWrapper {
         }
         drop(guard);
 
-        #[cfg(not(any(target_os = "redox", target_os = "wasi")))]
+        #[cfg(not(any(target_os = "redox", any(target_os = "wasi", target_os = "macosclassic"))))]
         if let Some(dir) = &self.dir {
             let _ = dir.remove();
         }
@@ -183,7 +183,7 @@ impl Drop for TmpDirWrapper {
 /// The directory created by [`TmpDirWrapper`], whose files are named `0`, `1`, ...
 /// It is only used through a descriptor checked to be this directory, so once its
 /// path leads elsewhere, sort neither reads nor removes anything there.
-#[cfg(all(unix, not(target_os = "redox")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
 mod imp {
     use rustix::fs::{AtFlags, CWD, Mode, OFlags, openat, unlinkat};
     use std::fs::File;
@@ -312,7 +312,7 @@ mod imp {
 }
 
 /// The directory created by [`TmpDirWrapper`], whose files are named `0`, `1`, ...
-#[cfg(not(all(unix, not(target_os = "redox"))))]
+#[cfg(not(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox"))))]
 mod imp {
     use std::fs::{File, OpenOptions};
     use std::io;
@@ -320,7 +320,7 @@ mod imp {
     use std::os::unix::fs::OpenOptionsExt;
     use std::path::{Path, PathBuf};
     use std::sync::atomic::AtomicUsize;
-    #[cfg(not(any(target_os = "redox", target_os = "wasi")))]
+    #[cfg(not(any(target_os = "redox", any(target_os = "wasi", target_os = "macosclassic"))))]
     use std::sync::atomic::Ordering;
     use tempfile::{Builder, TempDir};
 
@@ -351,7 +351,7 @@ mod imp {
 
         /// Remove the files created in the directory, then the directory itself.
         /// Errors while deleting the files are ignored.
-        #[cfg(not(any(target_os = "redox", target_os = "wasi")))]
+        #[cfg(not(any(target_os = "redox", any(target_os = "wasi", target_os = "macosclassic"))))]
         pub fn remove(&self) -> io::Result<()> {
             for index in 0..self.created.load(Ordering::Relaxed) {
                 let _ = std::fs::remove_file(self.temp_dir.path().join(index.to_string()));
@@ -384,7 +384,7 @@ mod imp {
 use imp::SortTmpDir;
 pub use imp::TmpPath;
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, all(unix, not(target_os = "macosclassic"))))]
 mod tests {
     use super::TmpDirWrapper;
     use std::os::unix::fs::PermissionsExt;

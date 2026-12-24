@@ -5,7 +5,7 @@
 use super::c;
 #[cfg(all(
     feature = "alloc",
-    not(any(windows, target_os = "espidf", target_os = "horizon"))
+    not(any(windows, any(target_os = "espidf", target_os = "macosclassic"), target_os = "horizon"))
 ))]
 use super::fd::IntoRawFd as _;
 use super::fd::{AsRawFd as _, BorrowedFd, FromRawFd as _, LibcFd, OwnedFd, RawFd};
@@ -21,7 +21,7 @@ pub(super) fn c_str(c: &CStr) -> *const c::c_char {
 
 #[cfg(not(any(
     windows,
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "vita",
     target_os = "wasi"
@@ -38,7 +38,7 @@ pub(super) fn borrowed_fd(fd: BorrowedFd<'_>) -> LibcFd {
 
 #[cfg(all(
     feature = "alloc",
-    not(any(windows, target_os = "espidf", target_os = "horizon"))
+    not(any(windows, any(target_os = "espidf", target_os = "macosclassic"), target_os = "horizon"))
 ))]
 #[inline]
 pub(super) fn owned_fd(fd: OwnedFd) -> LibcFd {

@@ -11,10 +11,10 @@ use libc::{c_int, c_uint, size_t, ssize_t};
 ))]
 use std::ffi::CStr;
 use std::ffi::OsString;
-#[cfg(not(any(target_os = "redox", target_os = "solaris")))]
+#[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "solaris")))]
 use std::ops::{Deref, DerefMut};
 use std::os::unix::ffi::OsStringExt;
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 use std::os::unix::io::OwnedFd;
 use std::os::unix::io::RawFd;
 #[cfg(any(
@@ -73,11 +73,11 @@ pub use self::posix_fadvise::{posix_fadvise, PosixFadviseAdvice};
 // 1. `AT_FDCWD` is usable for the whole process life, so it is `'static`.
 // 2. It is not a valid file descriptor, but OS will handle it for us when passed
 //    to `xxat(2)` calls.
-#[cfg(not(target_os = "redox"))] // Redox does not have this
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))] // Redox does not have this
 pub const AT_FDCWD: std::os::fd::BorrowedFd<'static> =
     unsafe { std::os::fd::BorrowedFd::borrow_raw(libc::AT_FDCWD) };
 
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 #[cfg(any(feature = "fs", feature = "process", feature = "user"))]
 libc_bitflags! {
     /// Flags that control how the various *at syscalls behave.
@@ -157,12 +157,12 @@ libc_bitflags!(
         #[cfg(target_os = "freebsd")]
         O_EXEC;
         /// Open with an exclusive file lock.
-        #[cfg(any(bsd, target_os = "redox"))]
+        #[cfg(any(bsd, any(target_os = "redox", target_os = "macosclassic")))]
         O_EXLOCK;
         /// Same as `O_SYNC`.
         #[cfg(any(bsd,
                   all(target_os = "linux", not(target_env = "musl"), not(target_env = "ohos")),
-                  target_os = "redox"))]
+                  any(target_os = "redox", target_os = "macosclassic")))]
         O_FSYNC;
         /// Allow files whose sizes can't be represented in an `off_t` to be opened.
         #[cfg(linux_android)]
@@ -171,10 +171,10 @@ libc_bitflags!(
         #[cfg(linux_android)]
         O_NOATIME;
         /// Don't attach the device as the process' controlling terminal.
-        #[cfg(not(target_os = "redox"))]
+        #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
         O_NOCTTY;
         /// Same as `O_NONBLOCK`.
-        #[cfg(not(any(target_os = "redox", target_os = "haiku", target_os = "cygwin")))]
+        #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku", target_os = "cygwin")))]
         O_NDELAY;
         /// `open()` will fail if the given path is a symbolic link.
         O_NOFOLLOW;
@@ -186,7 +186,7 @@ libc_bitflags!(
         /// Obtain a file descriptor for low-level access.
         ///
         /// The file itself is not opened and other file operations will fail.
-        #[cfg(any(linux_android, target_os = "redox", target_os = "freebsd", target_os = "fuchsia"))]
+        #[cfg(any(linux_android, any(target_os = "redox", target_os = "macosclassic"), target_os = "freebsd", target_os = "fuchsia"))]
         O_PATH;
         /// Only allow reading.
         ///
@@ -213,10 +213,10 @@ libc_bitflags!(
         ))]
         O_SEARCH;
         /// Open with a shared file lock.
-        #[cfg(any(bsd, target_os = "redox"))]
+        #[cfg(any(bsd, any(target_os = "redox", target_os = "macosclassic")))]
         O_SHLOCK;
         /// Implicitly follow each `write()` with an `fsync()`.
-        #[cfg(not(target_os = "redox"))]
+        #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
         O_SYNC;
         /// Create an unnamed temporary file.
         #[cfg(linux_android)]
@@ -270,7 +270,7 @@ pub fn open<P: ?Sized + NixPath>(
 /// [`openat`](https://pubs.opengroup.org/onlinepubs/9699919799/functions/openat.html)
 // The conversion is not identical on all operating systems.
 #[allow(clippy::useless_conversion)]
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 pub fn openat<P: ?Sized + NixPath, Fd: std::os::fd::AsFd>(
     dirfd: Fd,
     path: &P,
@@ -421,7 +421,7 @@ cfg_if::cfg_if! {
 ///
 /// # See Also
 /// [`renameat`](https://pubs.opengroup.org/onlinepubs/9699919799/functions/rename.html)
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 pub fn renameat<P1: ?Sized + NixPath, P2: ?Sized + NixPath, Fd1: std::os::fd::AsFd, Fd2: std::os::fd::AsFd>(
     old_dirfd: Fd1,
     old_path: &P1,
@@ -517,9 +517,9 @@ unsafe fn readlink_maybe_at<P: ?Sized + NixPath>(
 ) -> Result<libc::ssize_t> {
     path.with_nix_path(|cstr| unsafe {
         match dirfd {
-            #[cfg(target_os = "redox")]
+            #[cfg(any(target_os = "redox", target_os = "macosclassic"))]
             Some(_) => unreachable!("redox does not have readlinkat(2)"),
-            #[cfg(not(target_os = "redox"))]
+            #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
             Some(dirfd) => libc::readlinkat(
                 dirfd,
                 cstr.as_ptr(),
@@ -572,7 +572,7 @@ unsafe fn inner_readlink<P: ?Sized + NixPath>(
     // Let's try to ask lstat how many bytes to allocate.
     let mut try_size = {
         let reported_size = match dirfd {
-            #[cfg(target_os = "redox")]
+            #[cfg(any(target_os = "redox", target_os = "macosclassic"))]
             Some(_) => unreachable!("redox does not have readlinkat(2)"),
             #[cfg(any(linux_android, target_os = "freebsd", target_os = "hurd"))]
             Some(dirfd) => {
@@ -596,7 +596,7 @@ unsafe fn inner_readlink<P: ?Sized + NixPath>(
             }
             #[cfg(not(any(
                 linux_android,
-                target_os = "redox",
+                any(target_os = "redox", target_os = "macosclassic"),
                 target_os = "freebsd",
                 target_os = "hurd"
             )))]
@@ -676,7 +676,7 @@ pub fn readlink<P: ?Sized + NixPath>(path: &P) -> Result<OsString> {
 ///
 /// # See Also
 /// * [`readlink`](https://pubs.opengroup.org/onlinepubs/9699919799/functions/readlink.html)
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 pub fn readlinkat<Fd: std::os::fd::AsFd,P: ?Sized + NixPath>(
     dirfd: Fd,
     path: &P,
@@ -727,7 +727,7 @@ feature! {
 #![feature = "fs"]
 
 /// Commands for use with [`fcntl`].
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 #[derive(Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum FcntlArg<'a> {
@@ -835,7 +835,7 @@ pub enum FcntlArg<'a> {
 }
 
 /// Commands for use with [`fcntl`].
-#[cfg(target_os = "redox")]
+#[cfg(any(target_os = "redox", target_os = "macosclassic"))]
 #[derive(Debug, Clone, Copy, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum FcntlArg {
@@ -873,11 +873,11 @@ pub fn fcntl<Fd: std::os::fd::AsFd>(fd: Fd, arg: FcntlArg) -> Result<c_int> {
             F_SETFD(flag) => libc::fcntl(fd, libc::F_SETFD, flag.bits()),
             F_GETFL => libc::fcntl(fd, libc::F_GETFL),
             F_SETFL(flag) => libc::fcntl(fd, libc::F_SETFL, flag.bits()),
-            #[cfg(not(target_os = "redox"))]
+            #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
             F_SETLK(flock) => libc::fcntl(fd, libc::F_SETLK, flock),
-            #[cfg(not(target_os = "redox"))]
+            #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
             F_SETLKW(flock) => libc::fcntl(fd, libc::F_SETLKW, flock),
-            #[cfg(not(target_os = "redox"))]
+            #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
             F_GETLK(flock) => libc::fcntl(fd, libc::F_GETLK, flock),
             #[cfg(linux_android)]
             F_OFD_SETLK(flock) => libc::fcntl(fd, libc::F_OFD_SETLK, flock),
@@ -979,7 +979,7 @@ pub fn fcntl<Fd: std::os::fd::AsFd>(fd: Fd, arg: FcntlArg) -> Result<c_int> {
 }
 
 /// Operations for use with [`Flock::lock`].
-#[cfg(not(any(target_os = "redox", target_os = "solaris")))]
+#[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "solaris")))]
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum FlockArg {
@@ -999,7 +999,7 @@ pub enum FlockArg {
 }
 
 #[allow(missing_docs)]
-#[cfg(not(any(target_os = "redox", target_os = "solaris")))]
+#[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "solaris")))]
 #[deprecated(since = "0.28.0", note = "`fcntl::Flock` should be used instead.")]
 pub fn flock(fd: RawFd, arg: FlockArg) -> Result<()> {
     use self::FlockArg::*;
@@ -1027,17 +1027,17 @@ pub fn flock(fd: RawFd, arg: FlockArg) -> Result<()> {
 ///
 /// # Safety
 /// Types implementing this must not be `Clone`.
-#[cfg(not(any(target_os = "redox", target_os = "solaris")))]
+#[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "solaris")))]
 pub unsafe trait Flockable: std::os::fd::AsRawFd {}
 
 /// Represents an owned flock, which unlocks on drop.
 ///
 /// See [flock(2)](https://linux.die.net/man/2/flock) for details on locking semantics.
-#[cfg(not(any(target_os = "redox", target_os = "solaris")))]
+#[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "solaris")))]
 #[derive(Debug)]
 pub struct Flock<T: Flockable>(T);
 
-#[cfg(not(any(target_os = "redox", target_os = "solaris")))]
+#[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "solaris")))]
 #[allow(clippy::unnecessary_unwrap)] // https://github.com/rust-lang/rust-clippy/issues/15744
 impl<T: Flockable> Drop for Flock<T> {
     fn drop(&mut self) {
@@ -1048,7 +1048,7 @@ impl<T: Flockable> Drop for Flock<T> {
     }
 }
 
-#[cfg(not(any(target_os = "redox", target_os = "solaris")))]
+#[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "solaris")))]
 impl<T: Flockable> Deref for Flock<T> {
     type Target = T;
 
@@ -1056,14 +1056,14 @@ impl<T: Flockable> Deref for Flock<T> {
         &self.0
     }
 }
-#[cfg(not(any(target_os = "redox", target_os = "solaris")))]
+#[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "solaris")))]
 impl<T: Flockable> DerefMut for Flock<T> {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.0
     }
 }
 
-#[cfg(not(any(target_os = "redox", target_os = "solaris")))]
+#[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "solaris")))]
 impl<T: Flockable> Flock<T> {
     /// Obtain a/an flock.
     ///
@@ -1158,11 +1158,11 @@ impl<T: Flockable> Flock<T> {
 }
 
 // Safety: `File` is not [std::clone::Clone].
-#[cfg(not(any(target_os = "redox", target_os = "solaris")))]
+#[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "solaris")))]
 unsafe impl Flockable for std::fs::File {}
 
 // Safety: `OwnedFd` is not [std::clone::Clone].
-#[cfg(not(any(target_os = "redox", target_os = "solaris")))]
+#[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "solaris")))]
 unsafe impl Flockable for OwnedFd {}
 }
 

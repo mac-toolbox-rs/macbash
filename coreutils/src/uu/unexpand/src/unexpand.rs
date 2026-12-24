@@ -288,7 +288,7 @@ pub fn uu_app() -> Command {
 
 fn open(path: &OsString) -> UResult<BufReader<InputReader<File, Stdin>>> {
     // some platforms show different read error
-    #[cfg(any(target_os = "wasi", windows))]
+    #[cfg(any(any(target_os = "wasi", target_os = "macosclassic"), windows))]
     {
         let filename = std::path::Path::new(path);
         if filename.is_dir() {

@@ -20,7 +20,7 @@ fn gethostid() -> c_long {
     {
         return u32::from_ne_bytes(bytes) as c_long;
     }
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     {
         use std::net::{IpAddr, ToSocketAddrs as _};
         let uname = rustix::system::uname();

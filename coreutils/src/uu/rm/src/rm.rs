@@ -5,7 +5,7 @@
 
 // spell-checker:ignore (path) eacces inacc rm-r4 unlinkat fstatat rootlink
 
-#![cfg(any(unix, windows, target_os = "wasi"))]
+#![cfg(any(all(unix, not(target_os = "macosclassic")), windows, any(target_os = "wasi", target_os = "macosclassic")))]
 
 use clap::builder::{PossibleValue, ValueParser};
 use clap::{Arg, ArgAction, Command, parser::ValueSource};
@@ -14,9 +14,9 @@ use std::ffi::{OsStr, OsString};
 use std::fs::{self, Metadata};
 use std::io::{self, IsTerminal, Write, stdin};
 use std::ops::BitOr;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::ffi::OsStrExt;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::fs::PermissionsExt;
 use std::path::MAIN_SEPARATOR;
 use std::path::Path;
@@ -29,7 +29,7 @@ use uucore::translate;
 use uucore::{format_usage, os_str_as_bytes, prompt_yes, show_error};
 
 mod platform;
-#[cfg(all(unix, not(target_os = "redox")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
 use platform::{safe_remove_dir_recursive, safe_remove_empty_dir, safe_remove_file};
 
 #[derive(Debug, thiserror::Error)]
@@ -122,7 +122,7 @@ fn show_permission_denied_error(path: &Path) -> bool {
 
 /// Removes an empty directory. On WASI, trailing separators are dropped first.
 fn remove_dir_path(path: &Path) -> io::Result<()> {
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
     let path = path.components().as_path();
     fs::remove_dir(path)
 }
@@ -652,31 +652,31 @@ fn is_dir_empty(path: &Path) -> bool {
     fs::read_dir(path).is_ok_and(|mut iter| iter.next().is_none())
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn is_readable_metadata(metadata: &Metadata) -> bool {
     let mode = metadata.permissions().mode();
     (mode & 0o400) > 0
 }
 
 /// Whether the given file or directory is readable.
-#[cfg(all(any(not(unix), target_os = "redox"), not(target_os = "wasi")))]
+#[cfg(all(any(not(all(unix, not(target_os = "macosclassic"))), target_os = "redox"), not(any(target_os = "wasi", target_os = "macosclassic"))))]
 fn is_readable(_path: &Path) -> bool {
     true
 }
 
 /// Checks directory readability on WASI, which has no `PermissionsExt`.
-#[cfg(target_os = "wasi")]
+#[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
 fn is_readable(path: &Path) -> bool {
     fs::read_dir(path).is_ok()
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn is_writable_metadata(metadata: &Metadata) -> bool {
     let mode = metadata.permissions().mode();
     (mode & 0o200) > 0
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 fn is_writable_metadata(_metadata: &Metadata) -> bool {
     true
 }
@@ -719,13 +719,13 @@ fn remove_dir_recursive(
     }
 
     // Use secure traversal on Unix (except Redox) for all recursive directory removals
-    #[cfg(all(unix, not(target_os = "redox")))]
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
     {
         safe_remove_dir_recursive(path, options, progress_bar)
     }
 
     // Fallback for non-Unix, Redox, or use fs::remove_dir_all for very long paths
-    #[cfg(any(not(unix), target_os = "redox"))]
+    #[cfg(any(not(all(unix, not(target_os = "macosclassic"))), target_os = "redox"))]
     {
         if path.to_str().is_some_and(|s| s.len() > 1000) {
             match fs::remove_dir_all(path) {
@@ -810,7 +810,7 @@ fn is_root_path(path: &Path) -> bool {
     }
 
     // Platforms without (st_dev, st_ino) keep the name-based test.
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     if let Ok(canonical) = path.canonicalize() {
         return canonical.has_root() && canonical.parent().is_none();
     }
@@ -879,7 +879,7 @@ fn remove_dir(path: &Path, options: &Options, progress_bar: Option<&ProgressBar>
     }
 
     // Use safe traversal on Unix (except Redox) for empty directory removal
-    #[cfg(all(unix, not(target_os = "redox")))]
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
     {
         if let Some(result) = safe_remove_empty_dir(path, options, progress_bar) {
             return result;
@@ -903,7 +903,7 @@ fn remove_file(path: &Path, options: &Options, progress_bar: Option<&ProgressBar
         }
 
         // Use safe traversal on Unix (except Redox) for individual file removal
-        #[cfg(all(unix, not(target_os = "redox")))]
+        #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
         {
             if let Some(result) = safe_remove_file(path, options, progress_bar) {
                 return result;
@@ -1056,7 +1056,7 @@ mod path_tests {
 
 // For directories finding if they are writable or not is a hassle. In Unix we can use the built-in rust crate to check mode bits. But other os don't have something similar afaik
 // Most cases are covered by keep eye out for edge cases
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn handle_writable_directory(path: &Path, options: &Options, metadata: &Metadata) -> bool {
     let stdin_ok = options.__presume_input_tty.unwrap_or(false) || stdin().is_terminal();
     match (
@@ -1096,7 +1096,7 @@ fn handle_writable_directory(path: &Path, options: &Options, metadata: &Metadata
 }
 
 // WASI has no `PermissionsExt`: use a `read_dir` probe, no write-protected prompt.
-#[cfg(target_os = "wasi")]
+#[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
 fn handle_writable_directory(path: &Path, options: &Options, _metadata: &Metadata) -> bool {
     let stdin_ok = options.__presume_input_tty.unwrap_or(false) || stdin().is_terminal();
 
@@ -1116,7 +1116,7 @@ fn handle_writable_directory(path: &Path, options: &Options, _metadata: &Metadat
 }
 
 // I have this here for completeness but it will always return "remove directory {}" because metadata.permissions().readonly() only works for file not directories
-#[cfg(not(any(windows, unix, target_os = "wasi")))]
+#[cfg(not(any(windows, all(unix, not(target_os = "macosclassic")), any(target_os = "wasi", target_os = "macosclassic"))))]
 fn handle_writable_directory(path: &Path, options: &Options, _metadata: &Metadata) -> bool {
     if options.interactive == InteractiveMode::Always {
         prompt_yes!("remove directory {}?", path.quote())
@@ -1147,10 +1147,10 @@ fn clean_trailing_slashes(path: &Path) -> &Path {
                     break;
                 }
             }
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             return Path::new(OsStr::from_bytes(&path_bytes[0..=idx]));
 
-            #[cfg(not(unix))]
+            #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
             // Unwrapping is fine here as os_str_as_bytes() would return an error on non unix
             // systems with non utf-8 characters and thus bypass the if let Ok branch
             return Path::new(std::str::from_utf8(&path_bytes[0..=idx]).unwrap());

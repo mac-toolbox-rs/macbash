@@ -386,17 +386,17 @@ pub fn parse(mode_string: &str, considering_dir: bool, umask: u32) -> Result<u32
     parse_chmod(0, mode_string, considering_dir, umask)
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 static UMASK_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 thread_local! {
     /// The umask set by a [`with_umask`] running on this thread, which holds
     /// `UMASK_LOCK`.
     static HELD_UMASK: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn lock_umask() -> std::sync::MutexGuard<'static, ()> {
     UMASK_LOCK
         .lock()
@@ -409,7 +409,7 @@ pub fn get_umask() -> u32 {
     // some other thread is affected.
     // On modern Linux kernels the current umask could instead be read
     // from /proc/self/status. But that's a lot of work.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     {
         use rustix::fs::Mode;
         use rustix::process::umask;
@@ -433,19 +433,19 @@ pub fn get_umask() -> u32 {
     }
 
     // WASI has no umask; return a typical default (022).
-    #[cfg(not(any(unix, windows)))]
+    #[cfg(not(any(all(unix, not(target_os = "macosclassic")), windows)))]
     {
         0o022
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 struct UmaskGuard {
     previous: rustix::fs::Mode,
     held: Option<u32>,
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 impl UmaskGuard {
     fn set(mask: u32) -> Self {
         // `rustix::fs::RawMode` is u16 on some targets and u32 on others.
@@ -457,7 +457,7 @@ impl UmaskGuard {
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 impl Drop for UmaskGuard {
     fn drop(&mut self) {
         rustix::process::umask(self.previous);
@@ -472,7 +472,7 @@ impl Drop for UmaskGuard {
 /// They nest: inside `operation`, [`get_umask`] returns `mask`, and `with_umask`
 /// can be called again. Other threads wait until `operation` returns, so it
 /// must not wait for one of them.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn with_umask<T>(mask: u32, operation: impl FnOnce() -> T) -> T {
     // Only the outermost call on this thread takes the lock.
     let _lock = HELD_UMASK.get().is_none().then(lock_umask);
@@ -631,14 +631,14 @@ mod tests {
     }
 
     /// Reads the umask without going through the helpers under test.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     fn raw_umask() -> u32 {
         let mask = rustix::process::umask(rustix::fs::Mode::empty());
         rustix::process::umask(mask);
         mask.bits() as u32
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_with_umask_sets_and_restores_mask() {
         let before = super::get_umask();
@@ -646,7 +646,7 @@ mod tests {
         assert_eq!(super::get_umask(), before);
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_with_umask_nests() {
         let before = super::get_umask();

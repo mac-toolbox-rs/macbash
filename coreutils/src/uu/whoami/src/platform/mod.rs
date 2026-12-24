@@ -5,13 +5,13 @@
 
 // spell-checker:ignore (ToDO) getusername
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub use self::unix::get_username;
 
 #[cfg(windows)]
 pub use self::windows::get_username;
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 mod unix;
 
 #[cfg(windows)]

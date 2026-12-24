@@ -223,7 +223,7 @@ pub struct Config {
     pub(crate) size_format: SizeFormat,
     pub(crate) directory: bool,
     pub(crate) time: MetadataTimeField,
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     pub(crate) inode: bool,
     pub(crate) color: Option<LsColors>,
     pub(crate) long: LongFormat,
@@ -979,7 +979,7 @@ impl Config {
             directory: options.get_flag(options::DIRECTORY),
             time,
             color,
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             inode: options.get_flag(options::INODE),
             long,
             alloc_size: options.get_flag(options::size::ALLOCATION_SIZE),
@@ -1012,11 +1012,11 @@ impl Config {
     /// Check if leading info (inode and/or block size) should be displayed
     #[inline]
     pub(crate) fn should_display_leading_info(&self) -> bool {
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         {
             self.inode || self.alloc_size
         }
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
         {
             self.alloc_size
         }

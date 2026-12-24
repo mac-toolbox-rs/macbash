@@ -357,7 +357,7 @@ pub(crate) fn offsetof_sun_path() -> usize {
         #[cfg(any(
             bsd,
             target_os = "aix",
-            target_os = "espidf",
+            any(target_os = "espidf", target_os = "macosclassic"),
             target_os = "haiku",
             target_os = "hurd",
             target_os = "nto",
@@ -367,7 +367,7 @@ pub(crate) fn offsetof_sun_path() -> usize {
         #[cfg(not(any(
             bsd,
             target_os = "aix",
-            target_os = "espidf",
+            any(target_os = "espidf", target_os = "macosclassic"),
             target_os = "haiku",
             target_os = "hurd",
             target_os = "nto",

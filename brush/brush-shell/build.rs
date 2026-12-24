@@ -7,7 +7,7 @@ fn main() {
     println!("cargo::rerun-if-changed=build.rs");
 
     let families = std::env::var("CARGO_CFG_TARGET_FAMILY").unwrap_or_default();
-    let unix = families.split(',').any(|family| family == "unix");
+    let unix = families.split(',').any(|family| family == "unix" && std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macosclassic"));
     let windows = families.split(',').any(|family| family == "windows");
     let feature = |name: &str| std::env::var_os(format!("CARGO_FEATURE_{name}")).is_some();
 

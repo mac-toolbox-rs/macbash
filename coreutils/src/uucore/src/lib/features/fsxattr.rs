@@ -10,13 +10,13 @@
 use itertools::Itertools;
 use rustc_hash::FxHashMap;
 use std::ffi::{OsStr, OsString};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
 /// True if the error is `ENOTSUP` / `EOPNOTSUPP` (same errno on Linux,
 /// distinct on the BSDs).
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn is_xattr_unsupported(err: &std::io::Error) -> bool {
     matches!(
         err.raw_os_error(),
@@ -24,7 +24,7 @@ pub fn is_xattr_unsupported(err: &std::io::Error) -> bool {
     )
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 pub fn is_xattr_unsupported(_err: &std::io::Error) -> bool {
     false
 }
@@ -94,7 +94,7 @@ pub fn copy_xattrs_ignore_unsupported<P: AsRef<Path>>(source: P, dest: P) -> Xat
 /// Copies xattrs between two open file descriptors. Pins both inodes so
 /// list/get/set calls cannot be redirected by a concurrent renamer, unlike
 /// the path-based [`copy_xattrs`], and reports failures the same way.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn copy_xattrs_fd(source: &std::fs::File, dest: &std::fs::File) -> XattrCopyResult {
     use xattr::FileExt;
     Ok(copy_each_xattr(
@@ -106,7 +106,7 @@ pub fn copy_xattrs_fd(source: &std::fs::File, dest: &std::fs::File) -> XattrCopy
 }
 
 /// Like `copy_xattrs`, but skips the security.selinux attribute.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn copy_xattrs_skip_selinux<P: AsRef<Path>>(source: P, dest: P) -> XattrCopyResult {
     Ok(copy_each_xattr(
         xattr::list(&source)?,
@@ -131,7 +131,7 @@ const POSIX_ACL_XATTRS: [&str; 2] = ["system.posix_acl_access", "system.posix_ac
 /// Errors from the underlying xattr calls are silently ignored: filesystems
 /// without ACL/xattr support are common, and GNU cp itself does not surface
 /// failures here when `mode` is the only thing being preserved.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn copy_acls<P: AsRef<Path>>(source: P, dest: P) {
     for name in POSIX_ACL_XATTRS {
         if let Ok(Some(value)) = xattr::get(&source, name) {
@@ -172,7 +172,7 @@ pub fn retrieve_xattrs<P: AsRef<Path>>(source: P) -> std::io::Result<FxHashMap<O
 /// # Returns
 ///
 /// A result containing a map of attribute names to values, or an error.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn retrieve_xattrs_fd(source: &std::fs::File) -> std::io::Result<FxHashMap<OsString, Vec<u8>>> {
     use xattr::FileExt;
     let mut attrs = FxHashMap::default();
@@ -217,7 +217,7 @@ pub fn apply_xattrs<P: AsRef<Path>>(
 /// # Returns
 ///
 /// A result indicating success or failure.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn apply_xattrs_fd(
     dest: &std::fs::File,
     xattrs: FxHashMap<OsString, Vec<u8>>,
@@ -230,7 +230,7 @@ pub fn apply_xattrs_fd(
 }
 
 /// Like [`apply_xattrs_fd`], but maps `ENOTSUP` / `EOPNOTSUPP` to `Ok(())`.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn apply_xattrs_fd_ignore_unsupported(
     dest: &std::fs::File,
     xattrs: FxHashMap<OsString, Vec<u8>>,
@@ -416,10 +416,10 @@ pub fn has_security_cap_acl<P: AsRef<Path>>(file: P, dereference: bool) -> bool 
     };
 
     attrs.is_ok_and(|mut acl| {
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         return acl.contains(OsStr::from_bytes(b"security.capability"));
 
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
         return false;
     })
 }
@@ -504,7 +504,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     fn test_copy_xattrs_fd() {
         let temp_dir = tempdir().unwrap();
         let source_path = temp_dir.path().join("source.txt");

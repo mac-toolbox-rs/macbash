@@ -49,7 +49,7 @@ pub fn path(path: &OsStr, condition: &PathCondition) -> bool {
 }
 
 /// Whether `a` and `b` are the same file, the condition behind `-ef`.
-/// `std::os::wasi`'s dev/ino accessors are unstable, so go through `stat`.
+/// `std::os::unix`'s dev/ino accessors are unstable, so go through `stat`.
 pub fn same_file(a: &OsStr, b: &OsStr) -> bool {
     use rustix::fs::stat;
     match (stat(a), stat(b)) {

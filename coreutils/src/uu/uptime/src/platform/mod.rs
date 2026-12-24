@@ -10,9 +10,9 @@
 //! signatures; on Windows the utmp-file facades degenerate to
 //! identity/`None`.
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 mod unix;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub(crate) use unix::*;
 
 #[cfg(windows)]

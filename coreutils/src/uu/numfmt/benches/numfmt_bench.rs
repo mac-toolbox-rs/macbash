@@ -110,7 +110,7 @@ fn numfmt_round_modes(bencher: Bencher, (round_mode, count): (&str, usize)) {
 }
 
 /// Run `uumain` with `args`, `data` on stdin and the output thrown away.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn bench_with_stdin(bencher: Bencher, data: &[u8], args: Vec<std::ffi::OsString>) {
     use rustix::stdio::{dup2_stdin, dup2_stdout};
 
@@ -136,7 +136,7 @@ fn bench_with_stdin(bencher: Bencher, data: &[u8], args: Vec<std::ffi::OsString>
 }
 
 /// Benchmark SI formatting with the numbers on stdin
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 #[divan::bench]
 fn numfmt_stream_to_si(bencher: Bencher) {
     let data: Vec<u8> = (1..=100_000u64)
@@ -146,7 +146,7 @@ fn numfmt_stream_to_si(bencher: Bencher) {
 }
 
 /// The same, with a precision: formats through the exact float path
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 #[divan::bench]
 fn numfmt_stream_to_si_precision(bencher: Bencher) {
     let data: Vec<u8> = (1..=100_000u64)

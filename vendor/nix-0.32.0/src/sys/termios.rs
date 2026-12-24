@@ -486,9 +486,9 @@ libc_bitflags! {
                   target_os = "nto",
                   solarish))]
         IUCLC;
-        #[cfg(not(target_os = "redox"))]
+        #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
         IXANY;
-        #[cfg(not(any(target_os = "redox", target_os = "haiku")))]
+        #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
         IMAXBEL;
         #[cfg(any(linux_android, apple_targets))]
         IUTF8;
@@ -518,7 +518,7 @@ libc_bitflags! {
                   target_os = "haiku",
                   target_os = "hurd",
                   target_os = "nto",
-                  target_os = "redox",
+                  any(target_os = "redox", target_os = "macosclassic"),
                   solarish,
                   apple_targets))]
         OFILL as tcflag_t;
@@ -642,7 +642,7 @@ libc_bitflags! {
         PARODD;
         HUPCL;
         CLOCAL;
-        #[cfg(not(any(target_os = "redox", target_os = "aix")))]
+        #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "aix")))]
         CRTSCTS;
         #[cfg(linux_android)]
         CBAUD;
@@ -680,29 +680,29 @@ libc_bitflags! {
 libc_bitflags! {
     /// Flags for setting any local modes
     pub struct LocalFlags: tcflag_t {
-        #[cfg(not(target_os = "redox"))]
+        #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
         ECHOKE;
         ECHOE;
         ECHOK;
         ECHO;
         ECHONL;
-        #[cfg(not(any(target_os = "redox", target_os = "cygwin")))]
+        #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "cygwin")))]
         ECHOPRT;
-        #[cfg(not(target_os = "redox"))]
+        #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
         ECHOCTL;
         ISIG;
         ICANON;
         #[cfg(bsd)]
         ALTWERASE;
         IEXTEN;
-        #[cfg(not(any(target_os = "redox", target_os = "haiku", target_os = "aix", target_os = "cygwin")))]
+        #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku", target_os = "aix", target_os = "cygwin")))]
         EXTPROC;
         TOSTOP;
-        #[cfg(not(target_os = "redox"))]
+        #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
         FLUSHO;
         #[cfg(bsd)]
         NOKERNINFO;
-        #[cfg(not(any(target_os = "redox", target_os = "cygwin")))]
+        #[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "cygwin")))]
         PENDIN;
         NOFLSH;
         #[cfg(any(linux_android,

@@ -186,7 +186,22 @@ pub fn run() {
     //
     // Parse args.
     //
-    let args: Vec<_> = std::env::args().collect();
+    let mut args: Vec<_> = std::env::args().collect();
+    // The Finder gives no arguments: start as a login shell in the console window.
+    #[cfg(target_os = "macosclassic")]
+    if args.len() < 2 {
+        // The settings that a login gives on Unix. Home is the program's own folder, which is
+        // the current one when the Finder starts it.
+        let home = std::env::current_dir().map_or_else(|_| "/Work".into(), |d| d.to_string_lossy().into_owned());
+        let tmp = format!("{home}/tmp");
+        let _ = std::fs::create_dir_all(&tmp);
+        let bin = format!("{home}/bin");
+        let rc = format!("{home}/brushrc");
+        for (k, v) in [("HOME", home.as_str()), ("TMPDIR", &tmp), ("TERM", "dumb"), ("NO_COLOR", "1"), ("PATH", &bin), ("USER", "mac")] {
+            unsafe { std::env::set_var(k, v) };
+        }
+        args = ["brush", "--noprofile", "--no-config", "--rcfile", &rc, "-i"].map(String::from).to_vec();
+    }
 
     let parsed_args = match CommandLineArgs::parse_shell_args(args.iter().cloned()) {
         Ok(parsed_args) => parsed_args,
@@ -207,9 +222,9 @@ pub fn run() {
     //
     // Run.
     //
-    #[cfg(any(unix, windows))]
+    #[cfg(any(all(unix, not(target_os = "macosclassic")), windows))]
     let mut builder = tokio::runtime::Builder::new_multi_thread();
-    #[cfg(not(any(unix, windows)))]
+    #[cfg(not(any(all(unix, not(target_os = "macosclassic")), windows)))]
     let mut builder = tokio::runtime::Builder::new_current_thread();
 
     let Ok(runtime) = builder.enable_all().build() else {
@@ -712,7 +727,7 @@ pub(crate) fn get_event_config() -> Arc<tokio::sync::Mutex<Option<events::TraceE
 }
 
 fn try_reset_terminal_to_defaults() -> Result<(), std::io::Error> {
-    #[cfg(any(unix, windows))]
+    #[cfg(any(all(unix, not(target_os = "macosclassic")), windows))]
     {
         // Reset the console.
         let exec_result = crossterm::execute!(

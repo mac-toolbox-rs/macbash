@@ -9,7 +9,7 @@ use libc::{self, c_ulong};
 
 use crate::{errno::Errno, NixPath, Result};
 
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 libc_bitflags!(
     /// File system mount Flags
     #[derive(Default)]
@@ -115,7 +115,7 @@ impl Statvfs {
     }
 
     /// Get the mount flags
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     pub fn flags(&self) -> FsFlags {
         FsFlags::from_bits_truncate(self.0.f_flag)
     }

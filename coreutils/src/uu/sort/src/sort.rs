@@ -28,7 +28,7 @@ use ext_sort::ext_sort;
 use foldhash::fast::FoldHasher;
 use foldhash::{HashMap, SharedSeed};
 use rand::{RngExt as _, rng};
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
 use rayon::slice::ParallelSliceMut;
 use std::cmp::Ordering;
 use std::env;
@@ -1520,7 +1520,7 @@ fn make_sort_mode_arg(mode: &'static str, short: char, help: String) -> Arg {
         .action(ArgAction::SetTrue)
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn get_rlimit() -> UResult<usize> {
     use rlimit::{Resource, getrlimit};
 
@@ -1531,12 +1531,12 @@ fn get_rlimit() -> UResult<usize> {
         .map_err(|_| UUsageError::new(2, translate!("sort-failed-fetch-rlimit")))
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub(crate) fn fd_soft_limit() -> Option<usize> {
     get_rlimit().ok()
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 pub(crate) fn fd_soft_limit() -> Option<usize> {
     None
 }
@@ -1551,7 +1551,7 @@ fn max_merge_batch_size() -> Option<usize> {
     fd_soft_limit().map(|limit| limit.saturating_sub(RESERVED_STDIO))
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub(crate) fn current_open_fd_count() -> Option<usize> {
     fn count_dir(path: &str) -> Option<usize> {
         let entries = std::fs::read_dir(path).ok()?;
@@ -1583,7 +1583,7 @@ pub(crate) fn current_open_fd_count() -> Option<usize> {
     Some(count)
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 pub(crate) fn current_open_fd_count() -> Option<usize> {
     None
 }
@@ -1857,12 +1857,12 @@ fn default_merge_batch_size() -> usize {
     }
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 fn locale_failed_to_set() -> bool {
     env::var_os("LC_ALL").as_deref() == Some(OsStr::new("missing"))
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn locale_failed_to_set() -> bool {
     unsafe { libc::setlocale(libc::LC_COLLATE, c"".as_ptr()).is_null() }
 }
@@ -2249,11 +2249,11 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
         None => std::thread::available_parallelism().map_or(1, |n| n.get() as u64),
     };
     // WASI doesn't support threads, so the value is only validated there
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
     let _ = rayon::ThreadPoolBuilder::new()
         .num_threads(threads as usize)
         .build_global();
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
     let _ = threads;
 
     if let Some(size_str) = matches.get_one::<String>(options::BUF_SIZE) {
@@ -2278,11 +2278,11 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
             // WASI does not support std::env::temp_dir() — it panics with
             // "no filesystem on wasm". Use /tmp as a nominal fallback;
             // the WASI ext_sort path never actually creates temp files.
-            #[cfg(target_os = "wasi")]
+            #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
             {
                 PathBuf::from("/tmp")
             }
-            #[cfg(not(target_os = "wasi"))]
+            #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
             {
                 env::temp_dir()
             }
@@ -2767,14 +2767,14 @@ fn sort_by<'a>(unsorted: &mut Vec<Line<'a>>, settings: &GlobalSettings, line_dat
     // WASI does not support threads, so use non-parallel sort to avoid
     // rayon's thread pool which triggers an unreachable trap.
     if settings.stable || settings.unique {
-        #[cfg(not(target_os = "wasi"))]
+        #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
         unsorted.par_sort_by(cmp);
-        #[cfg(target_os = "wasi")]
+        #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
         unsorted.sort_by(cmp);
     } else {
-        #[cfg(not(target_os = "wasi"))]
+        #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
         unsorted.par_sort_unstable_by(cmp);
-        #[cfg(target_os = "wasi")]
+        #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
         unsorted.sort_unstable_by(cmp);
     }
 }
@@ -3390,14 +3390,14 @@ fn check_inputs(files: &[OsString]) -> UResult<()> {
     Ok(())
 }
 
-#[cfg(all(unix, not(target_os = "redox")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
 fn check_readable(path: &Path) -> std::io::Result<()> {
     use rustix::fs::{Access, access};
 
     access(path, Access::READ_OK).map_err(|e| std::io::Error::from_raw_os_error(e.raw_os_error()))
 }
 
-#[cfg(any(not(unix), target_os = "redox"))]
+#[cfg(any(not(all(unix, not(target_os = "macosclassic"))), target_os = "redox"))]
 fn check_readable(path: &Path) -> std::io::Result<()> {
     // No `rustix::fs::access` here, so open the file and close it right away.
     File::open(path)?;

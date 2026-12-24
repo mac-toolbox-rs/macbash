@@ -102,7 +102,7 @@ mod os {
         netbsdlike,                 // NetBSD since 6.0 OpenBSD since 5.7
         target_os = "hurd",         // Since glibc 2.28
         target_os = "illumos",      // Since ???
-        target_os = "redox",        // Since 1-july-2020
+        any(target_os = "redox", target_os = "macosclassic"),        // Since 1-july-2020
         target_os = "cygwin",
 ))]
 mod os {

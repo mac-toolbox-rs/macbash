@@ -7,9 +7,9 @@
 //! the [`send_signal`] facade, provided by both submodules with an identical
 //! signature. The shared control flow stays in `kill.rs`.
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 mod unix;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub(crate) use unix::*;
 
 #[cfg(windows)]

@@ -71,6 +71,7 @@ extern "C" {
         ),
         link_name = "__error"
     )]
+    #[cfg_attr(target_os = "macosclassic", link_name = "__mac_errno_location")]
     #[cfg_attr(
         any(
             target_os = "openbsd",

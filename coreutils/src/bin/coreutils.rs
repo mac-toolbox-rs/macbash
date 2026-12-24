@@ -173,10 +173,10 @@ fn main() -> ExitCode {
         // `exit` remaps the code for WASI's `proc_exit`; preview 2 also maps
         // every nonzero `ExitCode` returned from main to 1, so WASI always
         // has to go through `exit` rather than return.
-        #[cfg(target_os = "wasi")]
+        #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
         exit(code);
         // ExitCode only holds a u8; larger codes (Windows) go through exit.
-        #[cfg(not(target_os = "wasi"))]
+        #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
         return u8::try_from(code).map_or_else(|_| exit(code), ExitCode::from);
     }
     // GNU just fails, but busybox tests needs usage

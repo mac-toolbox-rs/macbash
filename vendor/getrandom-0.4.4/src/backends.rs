@@ -51,7 +51,7 @@ cfg_if! {
         pub use use_file::*;
     } else if #[cfg(any(
         target_os = "openbsd",
-        target_os = "vita",
+        any(target_os = "vita", target_os = "macosclassic"),
         target_os = "emscripten",
     ))] {
         mod getentropy;

@@ -122,6 +122,9 @@ impl crate::openfiles::Stream for NullStream {
     reason = "matches the signature of the platforms that open an OS file"
 )]
 pub(crate) fn open_null() -> Result<crate::openfiles::OpenFile, crate::error::Error> {
+    #[cfg(target_os = "macosclassic")]
+    return Ok(std::fs::File::options().read(true).write(true).open("/dev/null")?.into());
+    #[cfg(not(target_os = "macosclassic"))]
     Ok(crate::openfiles::OpenFile::Stream(Box::new(NullStream)))
 }
 
@@ -129,7 +132,7 @@ pub(crate) fn open_null() -> Result<crate::openfiles::OpenFile, crate::error::Er
 pub(crate) fn try_open_special_open_file(
     path: &std::path::Path,
 ) -> Option<Result<crate::openfiles::OpenFile, std::io::Error>> {
-    if path == std::path::Path::new("/dev/null") {
+    if cfg!(not(target_os = "macosclassic")) && path == std::path::Path::new("/dev/null") {
         Some(Ok(crate::openfiles::OpenFile::Stream(Box::new(NullStream))))
     } else {
         None

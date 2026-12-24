@@ -283,7 +283,7 @@ impl Settings {
             match pid_str.parse() {
                 Ok(pid) => {
                     // NOTE: on unix platform::Pid is i32, on windows platform::Pid is u32
-                    #[cfg(unix)]
+                    #[cfg(all(unix, not(target_os = "macosclassic")))]
                     if pid < 0 {
                         // NOTE: tail only accepts an unsigned pid
                         return Err(USimpleError::new(
@@ -500,11 +500,11 @@ pub fn parse_args(args: impl uucore::Args) -> UResult<Settings> {
 pub fn uu_app() -> Command {
     #[cfg(target_os = "linux")]
     let polling_help = translate!("tail-help-polling-linux");
-    #[cfg(all(unix, not(target_os = "linux")))]
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "linux")))]
     let polling_help = translate!("tail-help-polling-unix");
     #[cfg(windows)]
     let polling_help = translate!("tail-help-polling-windows");
-    #[cfg(not(any(unix, windows)))]
+    #[cfg(not(any(all(unix, not(target_os = "macosclassic")), windows)))]
     let polling_help = translate!("tail-help-polling-unix");
 
     Command::new("tail")

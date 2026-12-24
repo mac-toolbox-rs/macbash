@@ -8,9 +8,9 @@
 
 use core::ops::RangeInclusive;
 use std::cell::LazyCell;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::fmt::Display;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
 #[cfg(windows)]
 use std::os::windows::fs::MetadataExt;
@@ -27,11 +27,11 @@ use std::{
 
 use ansi_width::ansi_width;
 use glob::MatchOptions;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use rustc_hash::FxHashMap;
 use term_grid::{DEFAULT_SEPARATOR_SIZE, Direction, Filling, Grid, GridOptions};
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use uucore::entries;
 #[cfg(any(
     target_os = "freebsd",
@@ -41,7 +41,7 @@ use uucore::entries;
     target_os = "netbsd"
 ))]
 use uucore::fsxattr::has_acl;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use uucore::libc::{dev_t, major, minor};
 use uucore::{
     error::UResult,
@@ -75,16 +75,16 @@ pub(crate) struct LongFormat {
 }
 
 pub(crate) struct PaddingCollection {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     pub(crate) inode: usize,
     pub(crate) link_count: usize,
     pub(crate) uname: usize,
     pub(crate) group: usize,
     pub(crate) context: usize,
     pub(crate) size: usize,
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     pub(crate) major: usize,
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     pub(crate) minor: usize,
     pub(crate) block_size: usize,
     /// Width of the permissions field. [`PERMISSIONS_WIDTH`] by default
@@ -263,9 +263,9 @@ fn display_dir_entry_size(
             }
             SizeOrDeviceId::Size(size) => (size.chars().count(), 0usize, 0usize),
         };
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         let nlink_len = digits(md.nlink());
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
         let nlink_len = display_symlink_count(md).len();
         (
             nlink_len,
@@ -280,7 +280,7 @@ fn display_dir_entry_size(
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn digits(num: u64) -> usize {
     (num.checked_ilog10().unwrap_or(0) + 1) as usize
 }
@@ -577,7 +577,7 @@ fn display_additional_leading_info(
     config: &Config,
     out: &mut impl Write,
 ) -> UResult<()> {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     {
         if config.inode {
             let inode = padding.inode;
@@ -610,7 +610,7 @@ fn display_additional_leading_info(
 
 // Currently getpwuid is `linux` target only. If it's broken state.out into
 // a posix-compliant attribute this can be updated...
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub(crate) fn display_uname<'a>(
     metadata: &Metadata,
     config: &Config,
@@ -627,7 +627,7 @@ pub(crate) fn display_uname<'a>(
     })
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub(crate) fn display_group<'a>(
     metadata: &Metadata,
     config: &Config,
@@ -643,7 +643,7 @@ pub(crate) fn display_group<'a>(
     })
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 fn display_uname(_metadata: &Metadata, config: &Config, _uid_cache: &mut ()) -> &'static str {
     // No uid to report on this platform; with `-n` fall back to "0" so the
     // output still looks numeric, matching the intent of --numeric-uid-gid.
@@ -654,7 +654,7 @@ fn display_uname(_metadata: &Metadata, config: &Config, _uid_cache: &mut ()) -> 
     }
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 fn display_group(_metadata: &Metadata, config: &Config, _gid_cache: &mut ()) -> &'static str {
     if config.long.numeric_uid_gid {
         return "0";
@@ -684,7 +684,7 @@ pub(crate) fn display_date(
 }
 
 fn display_len_or_rdev(metadata: &Metadata, config: &Config) -> SizeOrDeviceId {
-    #[cfg(all(unix, not(target_os = "illumos")))]
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "illumos")))]
     {
         let ft = metadata.file_type();
         if ft.is_char_device() || ft.is_block_device() {
@@ -1051,9 +1051,9 @@ fn display_item_long(
                 state.display_buf.push(b' ');
                 state.display_buf.extend_pad_left(
                     &major,
-                    #[cfg(not(unix))]
+                    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
                     0usize,
-                    #[cfg(unix)]
+                    #[cfg(all(unix, not(target_os = "macosclassic")))]
                     padding.major.max(
                         padding
                             .size
@@ -1063,9 +1063,9 @@ fn display_item_long(
                 state.display_buf.extend(b", ");
                 state.display_buf.extend_pad_left(
                     &minor,
-                    #[cfg(not(unix))]
+                    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
                     0usize,
-                    #[cfg(unix)]
+                    #[cfg(all(unix, not(target_os = "macosclassic")))]
                     padding.minor,
                 );
             }
@@ -1106,7 +1106,7 @@ fn display_item_long(
         write_os_str(&mut state.display_buf, &displayed_item)?;
         state.display_buf.push(config.line_ending as u8);
     } else {
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         let leading_char = {
             if let Some(ft) = item.file_type() {
                 if ft.is_char_device() {
@@ -1126,7 +1126,7 @@ fn display_item_long(
                 '-'
             }
         };
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
         let leading_char = {
             if let Some(ft) = item.file_type() {
                 if ft.is_symlink() {
@@ -1232,7 +1232,7 @@ fn classify_file(path: &PathData) -> Option<char> {
     } else if file_type.is_symlink() {
         Some('@')
     } else {
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         {
             if file_type.is_socket() {
                 Some('=')
@@ -1246,7 +1246,7 @@ fn classify_file(path: &PathData) -> Option<char> {
                 None
             }
         }
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
         None
     }
 }
@@ -1254,9 +1254,9 @@ fn classify_file(path: &PathData) -> Option<char> {
 fn create_hyperlink(name: &OsStr, path: &PathData) -> OsString {
     // The `hostname` crate does not support WASI (no OS-level hostname API),
     // so we use an empty string for hyperlinks on WASI.
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
     static HOSTNAME: LazyLock<OsString> = LazyLock::new(|| hostname::get().unwrap_or_default());
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
     static HOSTNAME: LazyLock<OsString> = LazyLock::new(OsString::new);
 
     // OSC 8 hyperlink format: \x1b]8;;URL\x1b\\TEXT\x1b]8;;\x1b\\
@@ -1325,17 +1325,17 @@ fn update_dired_for_item(
     );
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn display_symlink_count(metadata: &Metadata) -> String {
     metadata.nlink().to_string()
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn display_inode(metadata: &Metadata) -> impl Display {
     metadata.ino().to_string()
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 fn display_symlink_count(_metadata: &Metadata) -> String {
     // Currently not sure of how to get this on Windows, so I'm punting.
     // Git Bash looks like it may do the same thing.
@@ -1348,23 +1348,23 @@ fn calculate_padding_collection(
     state: &mut ListState,
 ) -> PaddingCollection {
     let mut padding_collections = PaddingCollection {
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         inode: 1,
         link_count: 1,
         uname: 1,
         group: 1,
         context: 1,
         size: 1,
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         major: 1,
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         minor: 1,
         block_size: 1,
         permissions: PERMISSIONS_WIDTH,
     };
 
     for item in items {
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         if config.inode {
             let inode_len = if let Some(md) = item.metadata() {
                 digits(md.ino())
@@ -1385,13 +1385,13 @@ fn calculate_padding_collection(
 
         // On unix, only compute these for Long format.
         // On non-unix, compute unconditionally to trigger errors for dangling symlinks.
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         if config.format != Format::Long {
             continue;
         }
 
         let context_len = item.security_context(config).len();
-        #[cfg_attr(not(unix), allow(unused_variables))]
+        #[cfg_attr(not(all(unix, not(target_os = "macosclassic"))), allow(unused_variables))]
         let (link_count_len, uname_len, group_len, size_len, major_len, minor_len) =
             display_dir_entry_size(item, config, state);
         padding_collections.link_count = link_count_len.max(padding_collections.link_count);
@@ -1401,12 +1401,12 @@ fn calculate_padding_collection(
             padding_collections.context = context_len.max(padding_collections.context);
         }
 
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
         {
             padding_collections.size = size_len.max(padding_collections.size);
         }
 
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         {
             // If any item has an ACL or non-trivial security context, widen
             // the permissions column by one to reserve space for the `+`/`.`

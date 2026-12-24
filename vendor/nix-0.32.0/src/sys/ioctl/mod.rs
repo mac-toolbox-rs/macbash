@@ -230,7 +230,7 @@ use cfg_if::cfg_if;
 #[cfg(any(
     linux_android,
     target_os = "fuchsia",
-    target_os = "redox",
+    any(target_os = "redox", target_os = "macosclassic"),
     target_os = "cygwin"
 ))]
 #[macro_use]
@@ -239,7 +239,7 @@ mod linux;
 #[cfg(any(
     linux_android,
     target_os = "fuchsia",
-    target_os = "redox",
+    any(target_os = "redox", target_os = "macosclassic"),
     target_os = "cygwin"
 ))]
 pub use self::linux::*;

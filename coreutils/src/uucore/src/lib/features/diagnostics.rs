@@ -1090,7 +1090,7 @@ mod tests {
         assert_eq!(&snap.text[snap.span_at(0).unwrap()], "'two words'");
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn spans_follow_the_quoted_form_of_invalid_utf8() {
         let snap = Snapshot::from_bytes(&[&b"qu\x91x"[..], b"-eq", b"7"]);
@@ -1108,7 +1108,7 @@ mod tests {
         assert_eq!(snap.index_of(OsStr::new("4")), Some(2));
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn invalid_utf8_arguments_can_still_be_found() {
         use std::os::unix::ffi::OsStrExt;

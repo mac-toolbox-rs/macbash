@@ -760,7 +760,7 @@ mod tests {
     //
     // `-t` needs `poll_for_input`, which only the unix backend implements; elsewhere it
     // reports `Unsupported`, so there's no timeout to observe.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[tokio::test]
     async fn test_read_times_out_mid_sequence_without_losing_the_partial_bytes() {
         let (rx, mut tx) = std::io::pipe().unwrap();

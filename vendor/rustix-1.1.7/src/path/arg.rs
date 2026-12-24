@@ -1002,7 +1002,7 @@ where
         #[cfg(all(
             libc,
             not(any(
-                target_os = "espidf",
+                any(target_os = "espidf", target_os = "macosclassic"),
                 target_os = "horizon",
                 target_os = "hurd",
                 target_os = "vita",
@@ -1013,7 +1013,7 @@ where
         #[cfg(linux_raw)]
         const LARGE_PATH_BUFFER_SIZE: usize = linux_raw_sys::general::PATH_MAX as usize;
         #[cfg(any(
-            target_os = "espidf",
+            any(target_os = "espidf", target_os = "macosclassic"),
             target_os = "horizon",
             target_os = "hurd",
             target_os = "vita",

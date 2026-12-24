@@ -25,7 +25,7 @@ uucore = { workspace = true, features = [
   "signals",
 ] }
 
-[target.'cfg(unix)'.dependencies]
+[target.'cfg(all(unix, not(target_os = "macosclassic")))'.dependencies]
 nix = { workspace = true, features = ["process", "signal"] }
 
 [features]

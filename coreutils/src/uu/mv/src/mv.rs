@@ -8,7 +8,7 @@
 // spell-checker:ignore renamer fsetxattr
 
 mod error;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 mod hardlink;
 
 use clap::builder::ValueParser;
@@ -29,15 +29,15 @@ use std::env;
 use std::ffi::OsString;
 use std::fs;
 use std::io::{self, IsTerminal};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 #[cfg(windows)]
 use std::os::windows;
 use std::path::{Path, PathBuf, absolute};
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use crate::hardlink::{
     HardlinkGroupScanner, HardlinkOptions, HardlinkTracker, create_hardlink_context,
     with_optional_hardlink_context,
@@ -45,7 +45,7 @@ use crate::hardlink::{
 use uucore::backup_control::{self, backup_would_destroy_source};
 use uucore::display::Quotable;
 use uucore::error::{FromIo, UError, UResult, USimpleError, UUsageError, set_exit_code};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use uucore::fs::display_permissions_unix;
 use uucore::fs::{
     MissingHandling, ResolveMode, are_hardlinks_or_one_way_symlink_to_same_file,
@@ -59,7 +59,7 @@ use uucore::fs::{
     target_os = "netbsd"
 ))]
 use uucore::fsxattr;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use uucore::safe_copy::preserved_mode;
 #[cfg(all(feature = "selinux", any(target_os = "linux", target_os = "android")))]
 use uucore::selinux::set_selinux_security_context;
@@ -417,7 +417,7 @@ fn determine_overwrite_mode(matches: &ArgMatches) -> OverwriteMode {
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn scan_hardlinks(files: &[PathBuf], options: &Options) -> (HardlinkTracker, HardlinkGroupScanner) {
     let hardlink_options = HardlinkOptions {
         verbose: options.verbose || options.debug,
@@ -764,7 +764,7 @@ fn move_files_into_dir(files: &[PathBuf], target_dir: &Path, options: &Options) 
     let mut moved_destinations: FxHashSet<PathBuf> =
         FxHashSet::with_capacity_and_hasher(files.len(), rustc_hash::FxBuildHasher);
     // Create hardlink tracking context
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     let (mut hardlink_tracker, hardlink_scanner) = scan_hardlinks(files, options);
 
     if !target_dir.is_dir() {
@@ -830,9 +830,9 @@ fn move_files_into_dir(files: &[PathBuf], target_dir: &Path, options: &Options) 
             continue;
         }
 
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         let hardlink_params = (Some(&mut hardlink_tracker), Some(&hardlink_scanner));
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
         let hardlink_params = (None, None);
 
         match rename(
@@ -917,10 +917,10 @@ fn rename(
     to: &Path,
     opts: &Options,
     display_manager: Option<&MultiProgress>,
-    #[cfg(unix)] hardlink_tracker: Option<&mut HardlinkTracker>,
-    #[cfg(unix)] hardlink_scanner: Option<&HardlinkGroupScanner>,
-    #[cfg(not(unix))] _hardlink_tracker: Option<()>,
-    #[cfg(not(unix))] _hardlink_scanner: Option<()>,
+    #[cfg(all(unix, not(target_os = "macosclassic")))] hardlink_tracker: Option<&mut HardlinkTracker>,
+    #[cfg(all(unix, not(target_os = "macosclassic")))] hardlink_scanner: Option<&HardlinkGroupScanner>,
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))] _hardlink_tracker: Option<()>,
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))] _hardlink_scanner: Option<()>,
 ) -> io::Result<()> {
     let mut backup_path = None;
 
@@ -975,7 +975,7 @@ fn rename(
         }
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     {
         rename_with_fallback(
             from,
@@ -987,7 +987,7 @@ fn rename(
             hardlink_scanner,
         )?;
     }
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     {
         rename_with_fallback(
             from,
@@ -1028,12 +1028,12 @@ fn is_directory_not_empty_error(err: &io::Error) -> bool {
     err.kind() == io::ErrorKind::DirectoryNotEmpty
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn is_fifo(filetype: fs::FileType) -> bool {
     filetype.is_fifo()
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 fn is_fifo(_filetype: fs::FileType) -> bool {
     false
 }
@@ -1064,10 +1064,10 @@ fn rename_with_fallback(
     display_manager: Option<&MultiProgress>,
     verbose: bool,
     no_copy: bool,
-    #[cfg(unix)] hardlink_tracker: Option<&mut HardlinkTracker>,
-    #[cfg(unix)] hardlink_scanner: Option<&HardlinkGroupScanner>,
-    #[cfg(not(unix))] _hardlink_tracker: Option<()>,
-    #[cfg(not(unix))] _hardlink_scanner: Option<()>,
+    #[cfg(all(unix, not(target_os = "macosclassic")))] hardlink_tracker: Option<&mut HardlinkTracker>,
+    #[cfg(all(unix, not(target_os = "macosclassic")))] hardlink_scanner: Option<&HardlinkGroupScanner>,
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))] _hardlink_tracker: Option<()>,
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))] _hardlink_scanner: Option<()>,
 ) -> io::Result<()> {
     fs::rename(from, to).or_else(|err| {
         // We will only copy if:
@@ -1087,7 +1087,7 @@ fn rename_with_fallback(
         if file_type.is_symlink() {
             rename_symlink_fallback(from, to)
         } else if file_type.is_dir() {
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             {
                 with_optional_hardlink_context(
                     hardlink_tracker,
@@ -1106,14 +1106,14 @@ fn rename_with_fallback(
                     },
                 )
             }
-            #[cfg(not(unix))]
+            #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
             {
                 rename_dir_fallback(from, to, display_manager, verbose)
             }
         } else if is_fifo(file_type) {
             rename_fifo_fallback(from, to)
         } else {
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             {
                 with_optional_hardlink_context(
                     hardlink_tracker,
@@ -1123,7 +1123,7 @@ fn rename_with_fallback(
                     |tracker, scanner| rename_file_fallback(from, to, Some(tracker), Some(scanner)),
                 )
             }
-            #[cfg(not(unix))]
+            #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
             {
                 rename_file_fallback(from, to)
             }
@@ -1132,7 +1132,7 @@ fn rename_with_fallback(
 }
 
 /// Replace the destination with a new pipe with the same name as the source.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn rename_fifo_fallback(from: &Path, to: &Path) -> io::Result<()> {
     if to.try_exists()? {
         fs::remove_file(to)?;
@@ -1144,7 +1144,7 @@ fn rename_fifo_fallback(from: &Path, to: &Path) -> io::Result<()> {
     fs::remove_file(from)
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 #[expect(
     clippy::unnecessary_wraps,
     reason = "fn sig must match on all platforms"
@@ -1155,7 +1155,7 @@ fn rename_fifo_fallback(_from: &Path, _to: &Path) -> io::Result<()> {
 
 /// Move the given symlink to the given destination. On Windows, dangling
 /// symlinks return an error.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn rename_symlink_fallback(from: &Path, to: &Path) -> io::Result<()> {
     // Reading the link changes its access time.
     #[cfg(not(target_os = "redox"))]
@@ -1212,7 +1212,7 @@ fn rename_symlink_fallback(from: &Path, to: &Path) -> io::Result<()> {
     }
 }
 
-#[cfg(target_os = "wasi")]
+#[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
 fn rename_symlink_fallback(_from: &Path, _to: &Path) -> io::Result<()> {
     Err(io::Error::other(translate!("mv-error-no-symlink-support")))
 }
@@ -1222,8 +1222,8 @@ fn rename_dir_fallback(
     to: &Path,
     display_manager: Option<&MultiProgress>,
     verbose: bool,
-    #[cfg(unix)] hardlink_tracker: Option<&mut HardlinkTracker>,
-    #[cfg(unix)] hardlink_scanner: Option<&HardlinkGroupScanner>,
+    #[cfg(all(unix, not(target_os = "macosclassic")))] hardlink_tracker: Option<&mut HardlinkTracker>,
+    #[cfg(all(unix, not(target_os = "macosclassic")))] hardlink_scanner: Option<&HardlinkGroupScanner>,
 ) -> io::Result<()> {
     // We remove the destination directory if it exists to match the
     // behavior of `fs::rename`.
@@ -1265,16 +1265,16 @@ fn rename_dir_fallback(
     };
 
     // Moving the symlinks out of `from` changes its times, so read them first.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     let from_meta = from.symlink_metadata()?;
 
     // Use directory copying (with or without hardlink support)
     let result = copy_dir_contents(
         from,
         to,
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         hardlink_tracker,
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         hardlink_scanner,
         verbose,
         progress_bar.as_ref(),
@@ -1303,7 +1303,7 @@ fn rename_dir_fallback(
     result?;
 
     // As for subdirectories, the mode and times go on last.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     if let (Ok(src), Ok(dst)) = (open_dir_nofollow(from), open_dir_nofollow(to)) {
         copy_dir_mode(&src, &dst);
         preserve_times(&from_meta, &dst);
@@ -1325,9 +1325,9 @@ fn rename_dir_fallback(
 /// contents are copied, and until then, or for good if the copy fails, the
 /// umask-based 0755 would expose entries that a 0700 source kept hidden.
 fn create_dir_fail_closed(path: &Path) -> io::Result<()> {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     let created = unix::fs::DirBuilderExt::mode(&mut fs::DirBuilder::new(), 0o700).create(path);
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     let created = fs::create_dir(path);
     created.map_err(|e| {
         if e.kind() == io::ErrorKind::AlreadyExists {
@@ -1362,8 +1362,8 @@ fn get_dir_size(path: &Path) -> io::Result<u64> {
 fn copy_dir_contents(
     from: &Path,
     to: &Path,
-    #[cfg(unix)] hardlink_tracker: Option<&mut HardlinkTracker>,
-    #[cfg(unix)] hardlink_scanner: Option<&HardlinkGroupScanner>,
+    #[cfg(all(unix, not(target_os = "macosclassic")))] hardlink_tracker: Option<&mut HardlinkTracker>,
+    #[cfg(all(unix, not(target_os = "macosclassic")))] hardlink_scanner: Option<&HardlinkGroupScanner>,
     verbose: bool,
     progress_bar: Option<&ProgressBar>,
     display_manager: Option<&MultiProgress>,
@@ -1371,7 +1371,7 @@ fn copy_dir_contents(
     // Create the destination directory
     create_dir_fail_closed(to)?;
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     {
         // Preserve ownership (uid/gid) of the top-level directory
         let _ = preserve_ownership(from, to);
@@ -1388,7 +1388,7 @@ fn copy_dir_contents(
             )?;
         }
     }
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     {
         copy_dir_contents_recursive(from, to, verbose, progress_bar, display_manager)?;
     }
@@ -1399,8 +1399,8 @@ fn copy_dir_contents(
 fn copy_dir_contents_recursive(
     from_dir: &Path,
     to_dir: &Path,
-    #[cfg(unix)] hardlink_tracker: &mut HardlinkTracker,
-    #[cfg(unix)] hardlink_scanner: &HardlinkGroupScanner,
+    #[cfg(all(unix, not(target_os = "macosclassic")))] hardlink_tracker: &mut HardlinkTracker,
+    #[cfg(all(unix, not(target_os = "macosclassic")))] hardlink_scanner: &HardlinkGroupScanner,
     verbose: bool,
     progress_bar: Option<&ProgressBar>,
     display_manager: Option<&MultiProgress>,
@@ -1434,7 +1434,7 @@ fn copy_dir_contents_recursive(
         if from_path.is_symlink() {
             // Handle symlinks first, before checking is_dir() which follows symlinks.
             // This prevents symlinks to directories from being expanded into full copies.
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             {
                 copy_file_with_hardlinks_helper(
                     &from_path,
@@ -1443,7 +1443,7 @@ fn copy_dir_contents_recursive(
                     hardlink_scanner,
                 )?;
             }
-            #[cfg(not(unix))]
+            #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
             {
                 rename_symlink_fallback(&from_path, &to_path)?;
             }
@@ -1451,12 +1451,12 @@ fn copy_dir_contents_recursive(
             print_verbose(&from_path, &to_path);
         } else if from_path.is_dir() {
             // Recursively copy subdirectory (only real directories, not symlinks)
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             let from_meta = from_path.symlink_metadata()?;
             create_dir_fail_closed(&to_path)?;
 
             // Preserve ownership (uid/gid) of the subdirectory
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             let _ = preserve_ownership(&from_path, &to_path);
 
             print_verbose(&from_path, &to_path);
@@ -1464,20 +1464,20 @@ fn copy_dir_contents_recursive(
             copy_dir_contents_recursive(
                 &from_path,
                 &to_path,
-                #[cfg(unix)]
+                #[cfg(all(unix, not(target_os = "macosclassic")))]
                 hardlink_tracker,
-                #[cfg(unix)]
+                #[cfg(all(unix, not(target_os = "macosclassic")))]
                 hardlink_scanner,
                 verbose,
                 progress_bar,
                 display_manager,
             )?;
 
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             copy_subdir_attributes(&from_path, &from_meta, &to_path);
         } else {
             // Copy file with or without hardlink support based on platform
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             {
                 copy_file_with_hardlinks_helper(
                     &from_path,
@@ -1486,7 +1486,7 @@ fn copy_dir_contents_recursive(
                     hardlink_scanner,
                 )?;
             }
-            #[cfg(not(unix))]
+            #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
             {
                 // Symlinks are already handled above, so this is always a regular file
                 fs::copy(&from_path, &to_path)?;
@@ -1513,7 +1513,7 @@ fn copy_dir_contents_recursive(
 /// default ACL nor a read-only mode applies to the entries created in it.
 /// Both directories are opened without following symlinks, and the xattrs and
 /// mode go through those fds, so a path swapped for a symlink is not followed.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn copy_subdir_attributes(from: &Path, from_meta: &fs::Metadata, to: &Path) {
     let (Ok(src), Ok(dst)) = (open_dir_nofollow(from), open_dir_nofollow(to)) else {
         return;
@@ -1535,7 +1535,7 @@ fn copy_subdir_attributes(from: &Path, from_meta: &fs::Metadata, to: &Path) {
 }
 
 /// Give `dest` the access and modification times in `source`, if possible.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn preserve_times(source: &fs::Metadata, dest: &fs::File) {
     if let (Ok(accessed), Ok(modified)) = (source.accessed(), source.modified()) {
         let times = fs::FileTimes::new()
@@ -1546,7 +1546,7 @@ fn preserve_times(source: &fs::Metadata, dest: &fs::File) {
 }
 
 /// Like [`preserve_times`], for a symlink or a FIFO, which cannot be opened.
-#[cfg(all(unix, not(target_os = "redox")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
 fn preserve_times_by_path(source: &fs::Metadata, dest: &Path) {
     use rustix::fs::{AtFlags, CWD, Timespec, Timestamps, utimensat};
     use std::os::unix::fs::MetadataExt;
@@ -1568,7 +1568,7 @@ fn preserve_times_by_path(source: &fs::Metadata, dest: &Path) {
 ///
 /// Call it after the ACL is set: while a directory has an ACL, the group bits
 /// of its mode are the ACL mask, and chmod sets the mask from them.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn copy_dir_mode(src: &fs::File, dst: &fs::File) {
     use std::os::unix::fs::MetadataExt;
 
@@ -1580,7 +1580,7 @@ fn copy_dir_mode(src: &fs::File, dst: &fs::File) {
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn open_dir_nofollow(path: &Path) -> io::Result<fs::File> {
     use rustix::fs::{Mode, OFlags, open};
 
@@ -1588,7 +1588,7 @@ fn open_dir_nofollow(path: &Path) -> io::Result<fs::File> {
     Ok(open(path, flags, Mode::empty())?.into())
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn copy_file_with_hardlinks_helper(
     from: &Path,
     to: &Path,
@@ -1629,7 +1629,7 @@ fn copy_file_with_hardlinks_helper(
 /// Open src/dst with `O_NOFOLLOW` and keep the fds alive across copy, chown,
 /// xattr, and chmod so a concurrent path-swap can't redirect any step to a
 /// different inode.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn copy_regular_file(from: &Path, to: &Path) -> io::Result<()> {
     use std::os::unix::fs::MetadataExt;
     use uucore::safe_copy::{create_dest_restrictive, open_source};
@@ -1666,8 +1666,8 @@ fn copy_regular_file(from: &Path, to: &Path) -> io::Result<()> {
 fn rename_file_fallback(
     from: &Path,
     to: &Path,
-    #[cfg(unix)] hardlink_tracker: Option<&mut HardlinkTracker>,
-    #[cfg(unix)] hardlink_scanner: Option<&HardlinkGroupScanner>,
+    #[cfg(all(unix, not(target_os = "macosclassic")))] hardlink_tracker: Option<&mut HardlinkTracker>,
+    #[cfg(all(unix, not(target_os = "macosclassic")))] hardlink_scanner: Option<&HardlinkGroupScanner>,
 ) -> io::Result<()> {
     // Remove existing target file if it exists
     if to.is_symlink() {
@@ -1681,7 +1681,7 @@ fn rename_file_fallback(
     }
 
     // Check if this file is part of a hardlink group and if so, create a hardlink instead of copying
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     {
         if let (Some(tracker), Some(scanner)) = (hardlink_tracker, hardlink_scanner) {
             use crate::hardlink::HardlinkOptions;
@@ -1697,11 +1697,11 @@ fn rename_file_fallback(
         }
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     copy_regular_file(from, to)
         .map_err(|err| io::Error::new(err.kind(), translate!("mv-error-permission-denied")))?;
 
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     {
         fs::copy(from, to)
             .map_err(|err| io::Error::new(err.kind(), translate!("mv-error-permission-denied")))?;
@@ -1771,7 +1771,7 @@ fn show_xattr_failures(to: Option<&Path>, failed: Vec<(OsString, io::Error)>) {
 /// Callers that re-apply the source mode must strip setuid/setgid when this is
 /// false: those bits on a file that changed hands grant the new owner's
 /// identity, not the original one's, which is why GNU drops them.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn preserve_ownership(from: &Path, to: &Path) -> io::Result<bool> {
     use std::os::unix::fs::MetadataExt;
 
@@ -1814,7 +1814,7 @@ fn is_empty_dir(path: &Path) -> bool {
 }
 
 /// Check if file is writable, returning the mode for potential reuse.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn is_writable(path: &Path) -> (bool, Option<u32>) {
     if let Ok(metadata) = path.symlink_metadata() {
         let mode = metadata.permissions().mode();
@@ -1826,7 +1826,7 @@ fn is_writable(path: &Path) -> (bool, Option<u32>) {
 }
 
 /// Check if file is writable.
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 fn is_writable(path: &Path) -> (bool, Option<u32>) {
     if let Ok(metadata) = path.symlink_metadata() {
         (!metadata.permissions().readonly(), None)
@@ -1835,7 +1835,7 @@ fn is_writable(path: &Path) -> (bool, Option<u32>) {
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn get_interactive_prompt(to: &Path, cached_mode: Option<u32>) -> String {
     // Use cached mode if available, otherwise fetch it
     let mode = cached_mode.or_else(|| to.symlink_metadata().ok().map(|m| m.permissions().mode()));
@@ -1851,7 +1851,7 @@ fn get_interactive_prompt(to: &Path, cached_mode: Option<u32>) -> String {
     translate!("mv-prompt-overwrite", "target" => to.quote())
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 fn get_interactive_prompt(to: &Path, _cached_mode: Option<u32>) -> String {
     translate!("mv-prompt-overwrite", "target" => to.quote())
 }

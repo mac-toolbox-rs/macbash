@@ -15,7 +15,7 @@ use std::fs::{File, metadata};
 use std::io::{self, BufWriter, ErrorKind, IsTerminal, Read, Write};
 #[cfg(not(windows))]
 use std::os::fd::AsFd;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::fs::FileTypeExt;
 use uucore::error::{UResult, strip_errno};
 use uucore::quoting_style::locale_aware_shell_escape;
@@ -89,7 +89,7 @@ enum CatError {
     },
     #[error("{}", translate!("cat-error-is-directory"))]
     IsDirectory,
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[error("{}", translate!("cat-error-no-such-device-or-address"))]
     NoSuchDeviceOrAddress,
     #[error("{}", translate!("cat-error-input-file-is-output-file"))]
@@ -195,13 +195,13 @@ enum InputType {
     File,
     StdIn,
     SymLink,
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     BlockDevice,
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     CharacterDevice,
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     Fifo,
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     Socket,
 }
 
@@ -386,7 +386,7 @@ fn cat_path(path: &OsString, options: &OutputOptions, state: &mut OutputState) -
             cat_handle(&mut handle, options, state)
         }
         InputType::Directory => Err(CatError::IsDirectory),
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         InputType::Socket => Err(CatError::NoSuchDeviceOrAddress),
         _ => {
             let file = File::open(path)?;
@@ -465,13 +465,13 @@ fn get_input_type(path: &OsString) -> CatResult<InputType> {
         }
     };
     match ft {
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         ft if ft.is_block_device() => Ok(InputType::BlockDevice),
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         ft if ft.is_char_device() => Ok(InputType::CharacterDevice),
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         ft if ft.is_fifo() => Ok(InputType::Fifo),
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         ft if ft.is_socket() => Ok(InputType::Socket),
         ft if ft.is_dir() => Ok(InputType::Directory),
         ft if ft.is_file() => Ok(InputType::File),

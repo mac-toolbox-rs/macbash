@@ -5,7 +5,7 @@
 
 //! Base16 output and Base58 conversion benchmarks.
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 mod benches {
     use divan::{Bencher, black_box};
     use std::ffi::OsStr;

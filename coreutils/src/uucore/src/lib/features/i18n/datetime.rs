@@ -211,7 +211,7 @@ pub fn get_locale_months() -> Option<&'static [Vec<u8>; 12]> {
 
 /// Unix implementation using `nl_langinfo` for exact match with `locale abmon` output.
 #[cfg(all(
-    unix,
+    all(unix, not(target_os = "macosclassic")),
     not(target_os = "android"),
     not(target_os = "cygwin"),
     not(target_os = "redox")
@@ -267,7 +267,7 @@ fn get_locale_months_inner() -> Option<[Vec<u8>; 12]> {
 
 /// Non-Unix fallback using ICU `DateTimeFormatter`.
 #[cfg(any(
-    not(unix),
+    not(all(unix, not(target_os = "macosclassic"))),
     target_os = "android",
     target_os = "cygwin",
     target_os = "redox"

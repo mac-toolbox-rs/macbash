@@ -13,7 +13,7 @@ use std::ffi::{OsStr, OsString};
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, BufWriter, Stdin, Write, stdin, stdout};
 use std::num::IntErrorKind;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::ffi::OsStrExt;
 use uucore::diagnostics::OptionValue;
 use uucore::display::Quotable;
@@ -730,7 +730,7 @@ fn parse_separator(value_os: &OsString) -> UResult<SepSetting> {
         return Ok(SepSetting::Line);
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     {
         let value = value_os.as_bytes();
         if value.len() == 1 {
@@ -739,9 +739,9 @@ fn parse_separator(value_os: &OsString) -> UResult<SepSetting> {
     }
 
     let Some(value) = value_os.to_str() else {
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         return Err(USimpleError::new(1, translate!("join-error-non-utf8-tab")));
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
         return Err(USimpleError::new(
             1,
             translate!("join-error-unprintable-separators"),

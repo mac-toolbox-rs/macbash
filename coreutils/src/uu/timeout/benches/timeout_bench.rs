@@ -23,7 +23,7 @@ fn self_exe() -> String {
 /// bench process gets one too. `timeout` keeps SIGTERM blocked, so the signal
 /// stays pending and the next iteration would see it straight away and stop
 /// before its timer fires. Setting the action to `SIG_IGN` drops it.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn discard_pending_sigterm() {
     // SAFETY: plain libc calls; the previous action is restored straight away.
     unsafe {
@@ -32,11 +32,11 @@ fn discard_pending_sigterm() {
     }
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 fn discard_pending_sigterm() {}
 
 /// Benchmark the fast path where the command exits immediately.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 #[divan::bench]
 fn timeout_quick_exit(bencher: Bencher) {
     let args = get_bench_args(["0.02", "true"]);

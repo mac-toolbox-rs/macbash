@@ -114,7 +114,7 @@ impl<'a> BufferedOutput<'a> {
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 #[cfg(test)]
 mod tests {
     use crate::bufferedoutput::BufferedOutput;

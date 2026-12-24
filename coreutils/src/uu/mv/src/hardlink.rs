@@ -218,7 +218,7 @@ impl HardlinkGroupScanner {
         Ok(())
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     pub fn scan_files(
         &mut self,
         files: &[PathBuf],
@@ -229,7 +229,7 @@ impl HardlinkGroupScanner {
         Ok(())
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     pub fn stats(&self) -> ScannerStats {
         ScannerStats {
             total_groups: 0,
@@ -238,7 +238,7 @@ impl HardlinkGroupScanner {
     }
 
     /// Get statistics about scanned hardlinks
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     pub fn stats(&self) -> ScannerStats {
         let total_groups = self.hardlink_groups.len();
         let total_files = self.hardlink_groups.values().map(Vec::len).sum();

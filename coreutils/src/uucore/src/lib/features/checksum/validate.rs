@@ -697,7 +697,7 @@ fn get_file_to_check(
 /// Returns a reader to the list of checksums
 fn get_input_file(filename: &OsStr) -> UResult<Box<dyn Read>> {
     let file = File::open(filename).map_err(|e| match e.kind() {
-        #[cfg(any(target_os = "wasi", windows))]
+        #[cfg(any(any(target_os = "wasi", target_os = "macosclassic"), windows))]
         io::ErrorKind::NotFound => io::Error::other(format!(
             "{}: {}",
             filename.maybe_quote(),
@@ -706,7 +706,7 @@ fn get_input_file(filename: &OsStr) -> UResult<Box<dyn Read>> {
         _ => io::Error::other(format!("{}: {}", filename.maybe_quote(), strip_errno(&e))),
     })?;
     // some platforms shows different read error
-    #[cfg(any(target_os = "wasi", windows))]
+    #[cfg(any(any(target_os = "wasi", target_os = "macosclassic"), windows))]
     if file.metadata().is_ok_and(|m| m.is_dir()) {
         return Err(io::Error::other(
             translate_text!("error-is-a-directory", "file" => filename.maybe_quote()),
@@ -1569,7 +1569,7 @@ mod tests {
                 b"filename: FAILED open or read\n",
             ),
             // A non-UTF-8 OsString cannot be built from bytes on Windows.
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             (
                 #[allow(clippy::unwrap_used, reason = "deterministic unwrap does not fail")]
                 os_str_from_bytes(b"funky\xffname").unwrap().to_os_string(),

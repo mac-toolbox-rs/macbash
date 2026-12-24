@@ -176,7 +176,7 @@ fn for_each_stdin_chunk(mut process: impl FnMut(&[u8]) -> UResult<()>) -> UResul
     let mut len = read_chunk(&mut input, &mut buf)?;
     // Some Unix filesystems allow reading raw directory entries. Check after
     // the first read so its error takes precedence and no entries reach stdout.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     if uucore::fs::is_stdin_directory(&std::io::stdin()) {
         return Err(read_error(ErrorKind::IsADirectory.into()));
     }

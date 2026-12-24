@@ -440,7 +440,7 @@ fn create_english_bundle_from_embedded(
 /// Create a bundle from embedded locale files for any locale on WASI.
 /// Resources are cached per key, so it can be called for multiple locales
 /// in the same process.
-#[cfg(target_os = "wasi")]
+#[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
 fn create_wasi_bundle_from_embedded(
     locale: &LanguageIdentifier,
     util_name: &str,
@@ -697,7 +697,7 @@ pub fn setup_localization(p: &str) -> Result<(), LocalizationError> {
         let default_locale = LanguageIdentifier::from_str(DEFAULT_LOCALE)
             .expect("Default locale should always be valid");
 
-        #[cfg(target_os = "wasi")]
+        #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
         let localizer = {
             let english_bundle = create_wasi_bundle_from_embedded(&default_locale, p)?;
             if locale == default_locale {
@@ -709,7 +709,7 @@ pub fn setup_localization(p: &str) -> Result<(), LocalizationError> {
             }
         };
 
-        #[cfg(not(target_os = "wasi"))]
+        #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
         let localizer = {
             let english_bundle = create_english_bundle_from_embedded(&default_locale, p)?;
             Localizer::new(english_bundle)
@@ -928,7 +928,7 @@ mod tests {
         assert!(get_embedded_locale("uucore/en-US.ftl").is_some());
         assert_eq!(
             get_embedded_locale("uucore/fr-FR.ftl").is_some(),
-            cfg!(target_os = "wasi") || french
+            cfg!(any(target_os = "wasi", target_os = "macosclassic")) || french
         );
     }
 

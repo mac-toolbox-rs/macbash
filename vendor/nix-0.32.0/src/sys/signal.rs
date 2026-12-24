@@ -14,7 +14,7 @@ use std::str::FromStr;
     target_os = "fuchsia",
     target_os = "hurd",
     target_os = "openbsd",
-    target_os = "redox"
+    any(target_os = "redox", target_os = "macosclassic")
 )))]
 #[cfg(any(feature = "aio", feature = "signal"))]
 pub use self::sigevent::*;
@@ -105,11 +105,11 @@ libc_enum! {
         SIGSYS,
         #[cfg(not(any(linux_android, target_os = "emscripten",
                       target_os = "fuchsia",
-                      target_os = "redox", target_os = "haiku")))]
+                      any(target_os = "redox", target_os = "macosclassic"), target_os = "haiku")))]
         /// Emulator trap
         SIGEMT,
         #[cfg(not(any(linux_android, target_os = "emscripten",
-                      target_os = "fuchsia", target_os = "redox",
+                      target_os = "fuchsia", any(target_os = "redox", target_os = "macosclassic"),
                       target_os = "haiku", target_os = "aix",
                       target_os = "solaris", target_os = "cygwin")))]
         /// Information request
@@ -179,7 +179,7 @@ impl FromStr for Signal {
                 linux_android,
                 target_os = "emscripten",
                 target_os = "fuchsia",
-                target_os = "redox",
+                any(target_os = "redox", target_os = "macosclassic"),
                 target_os = "haiku"
             )))]
             "SIGEMT" => Signal::SIGEMT,
@@ -187,7 +187,7 @@ impl FromStr for Signal {
                 linux_android,
                 target_os = "emscripten",
                 target_os = "fuchsia",
-                target_os = "redox",
+                any(target_os = "redox", target_os = "macosclassic"),
                 target_os = "aix",
                 target_os = "haiku",
                 target_os = "solaris",
@@ -265,7 +265,7 @@ impl Signal {
                 linux_android,
                 target_os = "emscripten",
                 target_os = "fuchsia",
-                target_os = "redox",
+                any(target_os = "redox", target_os = "macosclassic"),
                 target_os = "haiku"
             )))]
             Signal::SIGEMT => "SIGEMT",
@@ -273,7 +273,7 @@ impl Signal {
                 linux_android,
                 target_os = "emscripten",
                 target_os = "fuchsia",
-                target_os = "redox",
+                any(target_os = "redox", target_os = "macosclassic"),
                 target_os = "aix",
                 target_os = "haiku",
                 target_os = "solaris",
@@ -301,7 +301,7 @@ impl fmt::Display for Signal {
 #[cfg(feature = "signal")]
 pub use self::Signal::*;
 
-#[cfg(target_os = "redox")]
+#[cfg(any(target_os = "redox", target_os = "macosclassic"))]
 #[cfg(feature = "signal")]
 const SIGNALS: [Signal; 29] = [
     SIGHUP, SIGINT, SIGQUIT, SIGILL, SIGTRAP, SIGABRT, SIGBUS, SIGFPE, SIGKILL,
@@ -374,7 +374,7 @@ const SIGNALS: [Signal; 30] = [
     target_os = "fuchsia",
     target_os = "emscripten",
     target_os = "aix",
-    target_os = "redox",
+    any(target_os = "redox", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "solaris",
     target_os = "cygwin"
@@ -583,7 +583,7 @@ impl SigSet {
 
     /// Suspends execution of the calling thread until one of the signals in the
     /// signal mask becomes pending, and returns the accepted signal.
-    #[cfg(not(target_os = "redox"))] // RedoxFS does not yet support sigwait
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))] // RedoxFS does not yet support sigwait
     pub fn wait(&self) -> Result<Signal> {
         use std::convert::TryFrom;
 
@@ -791,7 +791,7 @@ pub enum SigHandler {
     Handler(extern "C" fn(libc::c_int)),
     /// Use the given signal-catching function, which takes in the signal, information about how
     /// the signal was generated, and a pointer to the threads `ucontext_t`.
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     SigAction(extern "C" fn(libc::c_int, *mut libc::siginfo_t, *mut libc::c_void))
 }
 
@@ -843,7 +843,7 @@ impl SigAction {
                     SigHandler::SigDfl => libc::SIG_DFL,
                     SigHandler::SigIgn => libc::SIG_IGN,
                     SigHandler::Handler(f) => f as *const extern "C" fn(libc::c_int) as usize,
-                    #[cfg(not(target_os = "redox"))]
+                    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
                     SigHandler::SigAction(f) => f as *const extern "C" fn(libc::c_int, *mut libc::siginfo_t, *mut libc::c_void) as usize,
                 };
             }
@@ -854,7 +854,7 @@ impl SigAction {
             let p = s.as_mut_ptr();
             install_sig(p, handler);
             (*p).sa_flags = match handler {
-                #[cfg(not(target_os = "redox"))]
+                #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
                 SigHandler::SigAction(_) => (flags | SaFlags::SA_SIGINFO).bits(),
                 _ => (flags - SaFlags::SA_SIGINFO).bits(),
             };
@@ -880,7 +880,7 @@ impl SigAction {
         match self.sigaction.sa_sigaction {
             libc::SIG_DFL => SigHandler::SigDfl,
             libc::SIG_IGN => SigHandler::SigIgn,
-            #[cfg(not(target_os = "redox"))]
+            #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
             p if self.flags().contains(SaFlags::SA_SIGINFO) =>
                 SigHandler::SigAction(
                 // Safe for one of two reasons:
@@ -993,7 +993,7 @@ pub unsafe fn signal(signal: Signal, handler: SigHandler) -> Result<SigHandler> 
         SigHandler::SigDfl => unsafe { libc::signal(signal, libc::SIG_DFL) },
         SigHandler::SigIgn => unsafe { libc::signal(signal, libc::SIG_IGN) },
         SigHandler::Handler(handler) => unsafe { libc::signal(signal, handler as libc::sighandler_t) },
-        #[cfg(not(target_os = "redox"))]
+        #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
         SigHandler::SigAction(_) => return Err(Errno::ENOTSUP),
     };
     Errno::result(res).map(|oldhandler| {
@@ -1142,7 +1142,7 @@ pub type type_of_thread_id = libc::pid_t;
 // sigval is actually a union of a int and a void*.  But it's never really used
 // as a pointer, because neither libc nor the kernel ever dereference it.  nix
 // therefore presents it as an intptr_t, which is how kevent uses it.
-#[cfg(not(any(target_os = "fuchsia", target_os = "hurd", target_os = "openbsd", target_os = "redox")))]
+#[cfg(not(any(target_os = "fuchsia", target_os = "hurd", target_os = "openbsd", any(target_os = "redox", target_os = "macosclassic"))))]
 #[derive(Clone, Copy, Debug)]
 pub enum SigevNotify<'fd> {
     /// No notification will be delivered
@@ -1205,7 +1205,7 @@ pub enum SigevNotify<'fd> {
     target_os = "fuchsia",
     target_os = "hurd",
     target_os = "openbsd",
-    target_os = "redox"
+    any(target_os = "redox", target_os = "macosclassic")
 )))]
 mod sigevent {
     feature! {

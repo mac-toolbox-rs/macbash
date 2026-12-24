@@ -7,7 +7,7 @@ use crate::backend;
 use crate::backend::c;
 use crate::ffi::CStr;
 #[cfg(not(any(
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "emscripten",
     target_os = "horizon",
     target_os = "vita"
@@ -159,7 +159,7 @@ pub fn sysinfo() -> Sysinfo {
 /// [Linux]: https://man7.org/linux/man-pages/man2/sethostname.2.html
 #[cfg(not(any(
     target_os = "emscripten",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "redox",
     target_os = "vita",
@@ -181,7 +181,7 @@ pub fn sethostname(name: &[u8]) -> io::Result<()> {
 #[cfg(not(any(
     target_os = "cygwin",
     target_os = "emscripten",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "illumos",

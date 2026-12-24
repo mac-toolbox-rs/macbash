@@ -12,7 +12,7 @@ fn main() {
     let families = std::env::var("CARGO_CFG_TARGET_FAMILY").unwrap_or_default();
     let supported = families
         .split(',')
-        .any(|family| family == "unix" || family == "windows");
+        .any(|family| family == "unix" && std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macosclassic") || family == "windows");
     if supported && std::env::var_os("CARGO_FEATURE_REEDLINE").is_some() {
         println!("cargo::rustc-cfg=reedline_backend");
     }

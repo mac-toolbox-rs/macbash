@@ -113,7 +113,7 @@ default-features = false
 version = "0.2.176"
 default-features = false
 
-[target.'cfg(any(target_os = "openbsd", target_os = "vita", target_os = "emscripten"))'.dependencies.libc]
+[target.'cfg(any(target_os = "openbsd", any(target_os = "vita", target_os = "macosclassic"), target_os = "emscripten"))'.dependencies.libc]
 version = "0.2.176"
 default-features = false
 

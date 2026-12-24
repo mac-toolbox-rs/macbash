@@ -271,7 +271,7 @@ impl Observer {
                 match input.kind() {
                     InputKind::Stdin => (),
                     InputKind::File(path) => {
-                        #[cfg(all(unix, not(target_os = "linux")))]
+                        #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "linux")))]
                         if !path.is_file() {
                             continue;
                         }

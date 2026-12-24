@@ -74,10 +74,10 @@ impl UError for CsplitError {
 
 #[cfg(test)]
 mod tests {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     use super::CsplitError;
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn io_error_display_is_clean() {
         // GNU does not print "IO error:" nor the raw "(os error N)" suffix.

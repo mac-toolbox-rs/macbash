@@ -11,9 +11,9 @@ use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::fmt::Display;
 use std::fs::{self, Metadata, OpenOptions, Permissions};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf, StripPrefixError};
 use std::{fmt, io};
@@ -30,7 +30,7 @@ use uucore::translate;
 use clap::{Arg, ArgAction, ArgMatches, Command, builder::ValueParser, value_parser};
 use filetime::FileTime;
 use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use nix::sys::stat::{Mode, SFlag, dev_t, mknod as nix_mknod, mode_t};
 
 use platform::copy_on_write;
@@ -257,7 +257,7 @@ pub enum CopyMode {
 /// difficult to achieve in clap, especially with `--no-preserve`.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub struct Attributes {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     pub ownership: Preserve,
     pub mode: Preserve,
     pub timestamps: Preserve,
@@ -549,7 +549,7 @@ mod options {
     pub const VERBOSE: &str = "verbose";
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 static PRESERVABLE_ATTRIBUTES: &[&str] = &[
     "mode",
     "ownership",
@@ -560,11 +560,11 @@ static PRESERVABLE_ATTRIBUTES: &[&str] = &[
     "all",
 ];
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 static PRESERVABLE_ATTRIBUTES: &[&str] =
     &["mode", "timestamps", "context", "links", "xattr", "all"];
 
-const PRESERVE_DEFAULT_VALUES: &str = if cfg!(unix) {
+const PRESERVE_DEFAULT_VALUES: &str = if cfg!(all(unix, not(target_os = "macosclassic"))) {
     "mode,ownership,timestamp"
 } else {
     "mode,timestamp"
@@ -945,7 +945,7 @@ impl CopyMode {
 
 impl Attributes {
     pub const ALL: Self = Self {
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         ownership: Preserve::Yes { required: true },
         mode: Preserve::Yes { required: true },
         timestamps: Preserve::Yes { required: true },
@@ -964,7 +964,7 @@ impl Attributes {
     };
 
     pub const NONE: Self = Self {
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         ownership: Preserve::No { explicit: false },
         mode: Preserve::No { explicit: false },
         timestamps: Preserve::No { explicit: false },
@@ -978,7 +978,7 @@ impl Attributes {
     // capability / SELinux labels into copies and fails hard on filesystems
     // without xattr support. See issue #9704.
     pub const DEFAULT: Self = Self {
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         ownership: Preserve::Yes { required: true },
         mode: Preserve::Yes { required: true },
         timestamps: Preserve::Yes { required: true },
@@ -992,7 +992,7 @@ impl Attributes {
 
     pub fn union(self, other: &Self) -> Self {
         Self {
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             ownership: self.ownership.max(other.ownership),
             context: self.context.max(other.context),
             timestamps: self.timestamps.max(other.timestamps),
@@ -1013,7 +1013,7 @@ impl Attributes {
             }
         }
         Self {
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             ownership: update_preserve_field(self.ownership, other.ownership),
             mode: update_preserve_field(self.mode, other.mode),
             timestamps: update_preserve_field(self.timestamps, other.timestamps),
@@ -1046,7 +1046,7 @@ impl Attributes {
         let mut new = Self::NONE;
         let attribute = match value.as_ref() {
             "mode" => &mut new.mode,
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             "ownership" => &mut new.ownership,
             "timestamps" => &mut new.timestamps,
             "context" => &mut new.context,
@@ -1116,7 +1116,7 @@ impl Options {
     #[allow(clippy::cognitive_complexity)]
     fn from_matches(matches: &ArgMatches) -> CopyResult<Self> {
         let not_implemented_opts = vec![
-            #[cfg(not(any(windows, unix)))]
+            #[cfg(not(any(windows, all(unix, not(target_os = "macosclassic")))))]
             options::ONE_FILE_SYSTEM,
         ];
 
@@ -1363,7 +1363,7 @@ impl Options {
         }
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     fn preserve_mode(&self) -> (bool, bool) {
         match self.attributes.mode {
             Preserve::No { explicit } => {
@@ -1445,9 +1445,9 @@ fn parse_path_args(
 /// Check if an error is ENOTSUP/EOPNOTSUPP (operation not supported).
 /// This is used to suppress xattr errors on filesystems that don't support them.
 fn is_enotsup_error(error: &CpError) -> bool {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     const EOPNOTSUPP: i32 = libc::EOPNOTSUPP;
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     const EOPNOTSUPP: i32 = 95;
 
     match error {
@@ -1460,7 +1460,7 @@ fn is_enotsup_error(error: &CpError) -> bool {
             // unsupported combination of flags), so `fs::set_permissions` and
             // friends always fail with ENOSYS there. Treat that the same as
             // EOPNOTSUPP for optional preservation.
-            #[cfg(target_os = "wasi")]
+            #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
             if raw == Some(libc::ENOSYS) {
                 return true;
             }
@@ -1665,7 +1665,7 @@ fn copy_source(
     let source_path = Path::new(&source);
     // WASI resolves an empty path to the preopened directory instead of
     // failing with ENOENT, so report the failed stat here.
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
     if source_path.as_os_str().is_empty() {
         return Err(translate!("cp-error-cannot-stat", "source" => source.quote()).into());
     }
@@ -1722,7 +1722,7 @@ fn copy_source(
 // This fix adds yet another metadata read.
 // Should this metadata be read once and then reused throughout the execution?
 // https://github.com/uutils/coreutils/issues/6658
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn file_mode_for_interactive_overwrite(path: &Path) -> Option<(String, String)> {
     use libc::{S_IWUSR, mode_t};
 
@@ -1750,7 +1750,7 @@ fn file_mode_for_interactive_overwrite(path: &Path) -> Option<(String, String)> 
     }
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 fn file_mode_for_interactive_overwrite(_: &Path) -> Option<(String, String)> {
     None
 }
@@ -1804,9 +1804,9 @@ impl OverwriteMode {
 /// to its unimplemented generic wasm one). `Metadata::accessed`/`modified`
 /// are stable and WASI-backed, so use those instead there.
 // On non-wasi targets this can never fail, but the wasi branch below can.
-#[cfg_attr(not(target_os = "wasi"), allow(clippy::unnecessary_wraps))]
+#[cfg_attr(not(any(target_os = "wasi", target_os = "macosclassic")), allow(clippy::unnecessary_wraps))]
 fn source_times(source_metadata: &Metadata, context: &str) -> CopyResult<(FileTime, FileTime)> {
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
     {
         Ok((
             FileTime::from(
@@ -1821,7 +1821,7 @@ fn source_times(source_metadata: &Metadata, context: &str) -> CopyResult<(FileTi
             ),
         ))
     }
-    #[cfg(not(target_os = "wasi"))]
+    #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
     {
         let _ = context;
         Ok((
@@ -1937,7 +1937,7 @@ fn copy_extended_attrs(source: &Path, dest: &Path, skip_selinux: bool) -> CopyRe
 /// errors are expected for unprivileged users (EPERM/EACCES), for IDs that are
 /// not mapped in a user namespace (EINVAL) and on filesystems without
 /// ownership support (ENOTSUP/EOPNOTSUPP), so those stay silent.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn is_chown_error_fatal(error: &CpError) -> bool {
     // `is_enotsup_error` covers EOPNOTSUPP; ENOTSUP differs from it on some
     // platforms (e.g. macOS), so it is listed here too.
@@ -1985,13 +1985,13 @@ pub(crate) fn copy_attributes(
     // mode preservation below must strip setuid/setgid so the destination
     // does not give the copying user elevated privileges via the copy.
     // Matches GNU cp. See issue #9750.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     let ownership_preserved = std::cell::Cell::new(true);
 
     // Ownership must be changed first to avoid interfering with mode change.
     // A failure is reported only after the mode is applied, so the destination
     // never keeps looser permissions than the source.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     let ownership_result = handle_preserve(attributes.ownership, || -> CopyResult<()> {
         use std::os::unix::fs::lchown;
 
@@ -2023,7 +2023,7 @@ pub(crate) fn copy_attributes(
         // do nothing, since every symbolic link has the same
         // permissions.
         if !dest.is_symlink() {
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             let source_perms = {
                 use std::os::unix::fs::PermissionsExt;
                 let mut perms = source_metadata.permissions();
@@ -2039,7 +2039,7 @@ pub(crate) fn copy_attributes(
                 }
                 perms
             };
-            #[cfg(not(unix))]
+            #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
             let source_perms = source_metadata.permissions();
 
             fs::set_permissions(dest, source_perms)
@@ -2067,7 +2067,7 @@ pub(crate) fn copy_attributes(
         Ok(())
     })?;
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     ownership_result?;
 
     handle_preserve(attributes.timestamps, || -> CopyResult<()> {
@@ -2077,7 +2077,7 @@ pub(crate) fn copy_attributes(
         // socket cannot be opened at all. For symlinks and these special files
         // use the path-based, no-follow variant, which sets the times via
         // utimensat without opening.
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         let no_open = {
             let ft = source_metadata.file_type();
             dest.is_symlink()
@@ -2086,7 +2086,7 @@ pub(crate) fn copy_attributes(
                 || ft.is_char_device()
                 || ft.is_block_device()
         };
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
         let no_open = dest.is_symlink();
         if no_open {
             filetime::set_symlink_file_times(dest, atime, mtime)?;
@@ -2153,7 +2153,7 @@ pub(crate) fn copy_attributes(
             //
             // so we simply do nothing here.
             //
-            // TODO Silently ignore failures in the `#[cfg(unix)]`
+            // TODO Silently ignore failures in the `#[cfg(all(unix, not(target_os = "macosclassic")))]`
             // block instead of terminating immediately on errors.
         }
 
@@ -2168,9 +2168,9 @@ fn symlink_file(
     dest: &Path,
     symlinked_files: &mut HashSet<FileInformation>,
 ) -> CopyResult<()> {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     let res = std::os::unix::fs::symlink(source, dest);
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
     // <https://doc.rust-lang.org/std/os/wasi/fs/fn.symlink_path.html> is nightly API
     let res = rustix::fs::symlink(source, dest).map_err(io::Error::from);
     #[cfg(windows)]
@@ -2505,7 +2505,7 @@ pub(crate) fn create_parent_dirs<'a>(
     result
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn parent_dir_builder(options: &Options) -> fs::DirBuilder {
     use std::os::unix::fs::DirBuilderExt;
     let mut builder = fs::DirBuilder::new();
@@ -2517,7 +2517,7 @@ fn parent_dir_builder(options: &Options) -> fs::DirBuilder {
     builder
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 fn parent_dir_builder(_options: &Options) -> fs::DirBuilder {
     fs::DirBuilder::new()
 }
@@ -2731,7 +2731,7 @@ fn calculate_dest_permissions(
     if let Some(metadata) = dest_metadata {
         metadata.permissions()
     } else {
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         {
             let mut permissions = source_metadata.permissions();
             let mode = handle_no_preserve_mode(options, permissions.mode());
@@ -2743,7 +2743,7 @@ fn calculate_dest_permissions(
             permissions.set_mode(mode);
             permissions
         }
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
         {
             source_metadata.permissions()
         }
@@ -3046,7 +3046,7 @@ fn copy_file(
             // read-only source), making the truncating open fail. Restore
             // owner write long enough to truncate, then put the intended
             // permissions back.
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             if let Ok(metadata) = fs::symlink_metadata(dest) {
                 let mode = metadata.permissions().mode();
                 if fs::set_permissions(dest, Permissions::from_mode(mode | 0o200)).is_ok() {
@@ -3081,19 +3081,19 @@ fn copy_file(
 }
 
 fn is_stream(metadata: &Metadata) -> bool {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     {
         let file_type = metadata.file_type();
         file_type.is_fifo() || file_type.is_char_device() || file_type.is_block_device()
     }
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     {
         let _ = metadata;
         false
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn handle_no_preserve_mode(options: &Options, org_mode: u32) -> u32 {
     let (is_preserve_mode, is_explicit_no_preserve_mode) = options.preserve_mode();
     if !is_preserve_mode {
@@ -3150,7 +3150,7 @@ fn copy_helper(
     context: &str,
     source_metadata: &Metadata,
     symlinked_files: &mut HashSet<FileInformation>,
-    #[cfg_attr(not(unix), allow(unused_variables))] source_in_command_line: bool,
+    #[cfg_attr(not(all(unix, not(target_os = "macosclassic"))), allow(unused_variables))] source_in_command_line: bool,
     created_parent_dirs: &mut HashSet<PathBuf>,
 ) -> CopyResult<()> {
     if options.parents {
@@ -3167,7 +3167,7 @@ fn copy_helper(
     // Library callers can select AttrOnly without setting the CLI flag.
     // Conversely, -u --attributes-only selects Update and sets the flag.
     let attributes_only = options.attributes_only || options.copy_mode == CopyMode::AttrOnly;
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     if attributes_only || (options.recursive && !options.copy_contents) {
         let ft = source_metadata.file_type();
         if ft.is_socket() {
@@ -3205,7 +3205,7 @@ fn copy_helper(
         // TOCTOU window described in issue #10017. In deref mode cp
         // intentionally follows symlinks, matching GNU cp's behavior of
         // applying O_NOFOLLOW here only with `-P`.
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         let nofollow = !options.dereference(source_in_command_line);
         let copy_debug = copy_on_write(
             source,
@@ -3213,9 +3213,9 @@ fn copy_helper(
             options.reflink_mode,
             options.sparse_mode,
             context,
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             is_stream(source_metadata),
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             nofollow,
         )?;
 
@@ -3230,7 +3230,7 @@ fn copy_helper(
 
 // "Copies" a FIFO by creating a new one. This workaround is because Rust's
 // built-in fs::copy does not handle FIFOs (see rust-lang/rust/issues/79390).
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn copy_fifo(dest: &Path, overwrite: OverwriteMode, debug: bool) -> CopyResult<()> {
     if dest.exists() {
         overwrite.verify(dest, debug)?;
@@ -3241,7 +3241,7 @@ fn copy_fifo(dest: &Path, overwrite: OverwriteMode, debug: bool) -> CopyResult<(
         .map_err(|_| translate!("cp-error-cannot-create-fifo", "path" => dest.quote()).into())
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn copy_socket(dest: &Path, overwrite: OverwriteMode, debug: bool) -> CopyResult<()> {
     if dest.exists() {
         overwrite.verify(dest, debug)?;
@@ -3252,7 +3252,7 @@ fn copy_socket(dest: &Path, overwrite: OverwriteMode, debug: bool) -> CopyResult
     Ok(())
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn copy_node(
     dest: &Path,
     source_metadata: &Metadata,
@@ -3407,7 +3407,7 @@ mod tests {
         assert_eq!(actual, expected);
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_is_chown_error_fatal() {
         use crate::{CpError, is_chown_error_fatal};
@@ -3435,7 +3435,7 @@ mod tests {
                 ..Attributes::ALL
             }),
             Attributes {
-                #[cfg(unix)]
+                #[cfg(all(unix, not(target_os = "macosclassic")))]
                 ownership: Preserve::No { explicit: true },
                 mode: Preserve::No { explicit: true },
                 timestamps: Preserve::No { explicit: true },
@@ -3464,7 +3464,7 @@ mod tests {
                 ..Attributes::ALL
             }),
             Attributes {
-                #[cfg(unix)]
+                #[cfg(all(unix, not(target_os = "macosclassic")))]
                 ownership: Preserve::No { explicit: true },
                 mode: Preserve::No { explicit: true },
                 timestamps: Preserve::No { explicit: true },

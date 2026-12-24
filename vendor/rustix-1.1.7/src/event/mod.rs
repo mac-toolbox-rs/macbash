@@ -6,7 +6,7 @@ pub mod epoll;
     linux_kernel,
     target_os = "freebsd",
     target_os = "illumos",
-    target_os = "espidf"
+    any(target_os = "espidf", target_os = "macosclassic")
 ))]
 mod eventfd;
 #[cfg(bsd)]
@@ -24,7 +24,7 @@ pub use crate::timespec::{Nsecs, Secs, Timespec};
     linux_kernel,
     target_os = "freebsd",
     target_os = "illumos",
-    target_os = "espidf"
+    any(target_os = "espidf", target_os = "macosclassic")
 ))]
 pub use eventfd::{eventfd, EventfdFlags};
 #[cfg(not(any(windows, target_os = "redox", target_os = "wasi")))]

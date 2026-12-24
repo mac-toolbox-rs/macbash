@@ -52,7 +52,7 @@ macro_rules! cfg_nl_langinfo {
     (else $($item:item)*) => {
         $(
             #[cfg(any(
-                not(unix),
+                not(all(unix, not(target_os = "macosclassic"))),
                 target_os = "android",
                 target_os = "cygwin",
                 target_os = "redox"
@@ -63,7 +63,7 @@ macro_rules! cfg_nl_langinfo {
     ($($item:item)*) => {
         $(
             #[cfg(all(
-                unix,
+                all(unix, not(target_os = "macosclassic")),
                 not(target_os = "android"),
                 not(target_os = "cygwin"),
                 not(target_os = "redox")

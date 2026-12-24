@@ -187,7 +187,7 @@ mod types;
 // versions of libc and not others.
 #[cfg(any(
     all(linux_raw, feature = "use-libc-auxv"),
-    all(libc, not(any(windows, target_os = "espidf", target_os = "wasi")))
+    all(libc, not(any(windows, any(target_os = "espidf", target_os = "macosclassic"), target_os = "wasi")))
 ))]
 #[macro_use]
 mod weak;
@@ -231,7 +231,7 @@ pub mod io_uring;
 pub mod ioctl;
 #[cfg(not(any(
     windows,
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "vita",
     target_os = "wasi"
@@ -247,7 +247,7 @@ pub mod mount;
 #[cfg(feature = "net")]
 #[cfg_attr(docsrs, doc(cfg(feature = "net")))]
 pub mod net;
-#[cfg(not(any(windows, target_os = "espidf")))]
+#[cfg(not(any(windows, any(target_os = "espidf", target_os = "macosclassic"))))]
 #[cfg(feature = "param")]
 #[cfg_attr(docsrs, doc(cfg(feature = "param")))]
 pub mod param;
@@ -278,7 +278,7 @@ pub mod rand;
 #[cfg(not(any(
     windows,
     target_os = "android",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "vita",
     target_os = "wasi"
@@ -302,7 +302,7 @@ pub mod termios;
 #[cfg(feature = "thread")]
 #[cfg_attr(docsrs, doc(cfg(feature = "thread")))]
 pub mod thread;
-#[cfg(not(any(windows, target_os = "espidf")))]
+#[cfg(not(any(windows, any(target_os = "espidf", target_os = "macosclassic"))))]
 #[cfg(feature = "time")]
 #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
 pub mod time;
@@ -361,7 +361,7 @@ pub(crate) mod fs;
 pub(crate) mod path;
 
 // Private modules used by multiple public modules.
-#[cfg(not(any(windows, target_os = "espidf")))]
+#[cfg(not(any(windows, any(target_os = "espidf", target_os = "macosclassic"))))]
 #[cfg(any(feature = "thread", feature = "time"))]
 mod clockid;
 #[cfg(linux_kernel)]
@@ -380,7 +380,7 @@ mod pid;
 #[cfg(any(feature = "process", feature = "thread"))]
 #[cfg(linux_kernel)]
 mod prctl;
-#[cfg(not(any(windows, target_os = "espidf", target_os = "wasi")))]
+#[cfg(not(any(windows, any(target_os = "espidf", target_os = "macosclassic"), target_os = "wasi")))]
 #[cfg(any(
     feature = "io_uring",
     feature = "process",

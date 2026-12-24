@@ -5,7 +5,7 @@
 
 // spell-checker:ignore (ToDO) Chmoder cmode fmode fperm fref ugoa RFILE RFILE's fchmod
 
-#![cfg(unix)]
+#![cfg(all(unix, not(target_os = "macosclassic")))]
 
 use clap::{Arg, ArgAction, Command};
 use std::cell::OnceCell;

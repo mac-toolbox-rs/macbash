@@ -481,7 +481,7 @@ fn print_str(s: &str, flags: Flags, width: usize, precision: Precision) {
 /// * `width` - The width of the field for the printed string.
 /// * `precision` - How many digits of precision, if any.
 fn print_os_str(s: &OsString, flags: Flags, width: usize, precision: Precision) {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     {
         use std::os::unix::ffi::OsStrExt;
 
@@ -493,7 +493,7 @@ fn print_os_str(s: &OsString, flags: Flags, width: usize, precision: Precision) 
             print_str(&fallback_string, flags, width, precision);
         }
     }
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     {
         let lossy_string = s.to_string_lossy();
         print_str(&lossy_string, flags, width, precision);
@@ -1356,7 +1356,7 @@ impl Stater {
     fn do_stat(&self, file: &OsStr, stdin_is_fifo: bool) -> UResult<i32> {
         let display_name = file.to_string_lossy();
         let quoted_name = || quote_file_name(file, QuotingStyle::SHELL_ESCAPE_ALWAYS);
-        let file = if cfg!(unix) && display_name == "-" {
+        let file = if cfg!(all(unix, not(target_os = "macosclassic"))) && display_name == "-" {
             if self.show_fs {
                 show_error!("{}", StatError::StdinFilesystemMode);
                 return Ok(1);

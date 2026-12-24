@@ -126,7 +126,7 @@ impl Debug for UTSName {
         // The domainname field is not part of the POSIX standard but a GNU extension. Therefore
         // BSD-like platforms and solaris/illumos are missing the domainname field.
         #[cfg(not(any(
-            target_vendor = "apple",
+            target_vendor = "apple", target_os = "macosclassic",
             target_os = "aix",
             target_os = "illumos",
             target_os = "solaris",
@@ -163,7 +163,7 @@ impl PartialEq for UTSName {
         // The domainname field is not part of the POSIX standard but a GNU extension. Therefore
         // BSD-like platforms and solaris/illumos are missing the domainname field.
         #[cfg(not(any(
-            target_vendor = "apple",
+            target_vendor = "apple", target_os = "macosclassic",
             target_os = "aix",
             target_os = "illumos",
             target_os = "solaris",

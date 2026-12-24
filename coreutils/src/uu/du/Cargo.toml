@@ -31,7 +31,7 @@ uucore = { workspace = true, features = [
   "time",
 ] }
 
-[target.'cfg(all(unix, not(target_os = "redox")))'.dependencies]
+[target.'cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))'.dependencies]
 uucore = { workspace = true, features = ["safe-traversal"] }
 
 [target.'cfg(windows)'.dependencies]

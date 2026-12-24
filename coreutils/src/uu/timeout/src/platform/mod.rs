@@ -10,9 +10,9 @@
 //! state travels through the opaque `SpawnState` returned by `post_spawn`
 //! (a job object on Windows, empty on unix).
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 mod unix;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub(crate) use unix::*;
 
 #[cfg(windows)]

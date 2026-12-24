@@ -29,7 +29,7 @@ impl ClockId {
     }
 
     /// Returns resolution of the clock id
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     pub fn res(self) -> Result<TimeSpec> {
         clock_getres(self)
     }
@@ -44,7 +44,7 @@ impl ClockId {
         target_os = "ios",
         target_os = "tvos",
         target_os = "watchos",
-        target_os = "redox",
+        any(target_os = "redox", target_os = "macosclassic"),
         target_os = "hermit"
     )))]
     pub fn set_time(self, timespec: TimeSpec) -> Result<()> {
@@ -101,7 +101,7 @@ impl ClockId {
         netbsdlike,
         target_os = "emscripten",
         target_os = "fuchsia",
-        target_os = "redox",
+        any(target_os = "redox", target_os = "macosclassic"),
     ))]
     /// Returns the execution time of the calling process.
     pub const CLOCK_PROCESS_CPUTIME_ID: ClockId =
@@ -197,7 +197,7 @@ impl std::fmt::Display for ClockId {
 
 /// Get the resolution of the specified clock, (see
 /// [clock_getres(2)](https://pubs.opengroup.org/onlinepubs/7908799/xsh/clock_getres.html)).
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 pub fn clock_getres(clock_id: ClockId) -> Result<TimeSpec> {
     let mut c_time: MaybeUninit<libc::timespec> = MaybeUninit::uninit();
     let ret =
@@ -224,7 +224,7 @@ pub fn clock_gettime(clock_id: ClockId) -> Result<TimeSpec> {
     target_os = "ios",
     target_os = "tvos",
     target_os = "watchos",
-    target_os = "redox",
+    any(target_os = "redox", target_os = "macosclassic"),
     target_os = "hermit"
 )))]
 pub fn clock_settime(clock_id: ClockId, timespec: TimeSpec) -> Result<()> {

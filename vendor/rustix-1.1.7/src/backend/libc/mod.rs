@@ -114,7 +114,7 @@ pub(crate) mod io;
 pub(crate) mod io_uring;
 #[cfg(not(any(
     windows,
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "vita",
     target_os = "wasi"
@@ -127,7 +127,7 @@ pub(crate) mod mount;
 #[cfg(not(target_os = "wasi"))]
 #[cfg(feature = "net")]
 pub(crate) mod net;
-#[cfg(not(any(windows, target_os = "espidf")))]
+#[cfg(not(any(windows, any(target_os = "espidf", target_os = "macosclassic"))))]
 #[cfg(any(
     feature = "param",
     feature = "runtime",
@@ -158,7 +158,7 @@ pub(crate) mod termios;
 #[cfg(not(windows))]
 #[cfg(feature = "thread")]
 pub(crate) mod thread;
-#[cfg(not(any(windows, target_os = "espidf")))]
+#[cfg(not(any(windows, any(target_os = "espidf", target_os = "macosclassic"))))]
 #[cfg(feature = "time")]
 pub(crate) mod time;
 
@@ -191,7 +191,7 @@ pub(crate) mod prctl;
 #[cfg(not(any(
     windows,
     target_os = "android",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "vita",
     target_os = "wasi"
@@ -213,7 +213,7 @@ const MAX_IOV: usize = c::UIO_MAXIOV as usize;
     linux_kernel,
     windows,
     target_os = "emscripten",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "nto",
     target_os = "horizon",
 )))]

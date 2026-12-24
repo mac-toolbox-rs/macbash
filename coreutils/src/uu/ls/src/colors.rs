@@ -10,7 +10,7 @@ use std::borrow::Cow;
 use std::env;
 use std::ffi::OsString;
 use std::fs::{self, Metadata};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
 
 /// ANSI CSI (Control Sequence Introducer)
@@ -20,7 +20,7 @@ const ANSI_RESET: &str = "\x1b[0m";
 const ANSI_CLEAR_EOL: &str = "\x1b[K";
 const EMPTY_STYLE: &str = "\x1b[m";
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 mod mode {
     // Unix file mode bits
     pub const SETUID: u32 = 0o4000;
@@ -415,7 +415,7 @@ impl<'a> StyleManager<'a> {
         None
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     fn indicator_for_file(&self, path: &PathData) -> Option<Indicator> {
         if self.needs_file_metadata()
             && let Some(metadata) = path.metadata()
@@ -442,7 +442,7 @@ impl<'a> StyleManager<'a> {
         }
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     fn indicator_for_file(&self, _path: &PathData) -> Option<Indicator> {
         if self.has_indicator_style(Indicator::RegularFile) {
             Some(Indicator::RegularFile)
@@ -451,7 +451,7 @@ impl<'a> StyleManager<'a> {
         }
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     fn indicator_for_directory(&self, path: &PathData) -> Option<Indicator> {
         if self.needs_dir_metadata()
             && let Some(metadata) = path.metadata()
@@ -479,7 +479,7 @@ impl<'a> StyleManager<'a> {
         }
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     fn indicator_for_directory(&self, _path: &PathData) -> Option<Indicator> {
         if self.has_indicator_style(Indicator::Directory) {
             Some(Indicator::Directory)
@@ -488,7 +488,7 @@ impl<'a> StyleManager<'a> {
         }
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     fn indicator_for_special_file(&self, file_type: fs::FileType) -> Option<Indicator> {
         if file_type.is_fifo() && self.has_indicator_style(Indicator::FIFO) {
             return Some(Indicator::FIFO);
@@ -505,12 +505,12 @@ impl<'a> StyleManager<'a> {
         None
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     fn indicator_for_special_file(&self, _file_type: fs::FileType) -> Option<Indicator> {
         None
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     fn needs_file_metadata(&self) -> bool {
         self.has_indicator_style(Indicator::Setuid)
             || self.has_indicator_style(Indicator::Setgid)
@@ -518,7 +518,7 @@ impl<'a> StyleManager<'a> {
             || self.has_indicator_style(Indicator::MultipleHardLinks)
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     fn needs_dir_metadata(&self) -> bool {
         self.has_indicator_style(Indicator::StickyAndOtherWritable)
             || self.has_indicator_style(Indicator::OtherWritable)

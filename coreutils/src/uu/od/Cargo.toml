@@ -26,7 +26,7 @@ uucore = { workspace = true, features = [
   "quoting-style",
 ] }
 
-[target.'cfg(any(unix, target_os = "wasi"))'.dependencies]
+[target.'cfg(any(all(unix, not(target_os = "macosclassic")), any(target_os = "wasi", target_os = "macosclassic")))'.dependencies]
 rustix = { workspace = true, features = ["stdio"] }
 
 [dev-dependencies]

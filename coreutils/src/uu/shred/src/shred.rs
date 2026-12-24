@@ -6,7 +6,7 @@
 // spell-checker:ignore (words) wipesync prefill
 
 use clap::{Arg, ArgAction, Command};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use libc::S_IWUSR;
 use rand::{RngExt as _, rngs::StdRng, seq::SliceRandom};
 use std::cell::RefCell;
@@ -616,19 +616,19 @@ fn create_standard_pass_sequence(num_passes: usize) -> Vec<PassType> {
     sequence
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn is_fifo(metadata: &fs::Metadata) -> bool {
     use std::os::unix::fs::FileTypeExt;
     metadata.file_type().is_fifo()
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 fn is_fifo(_metadata: &fs::Metadata) -> bool {
     false
 }
 
 /// A character or block device, which shred does not overwrite yet.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn is_special_file(metadata: &fs::Metadata) -> bool {
     use std::os::unix::fs::FileTypeExt;
     let file_type = metadata.file_type();
@@ -636,7 +636,7 @@ fn is_special_file(metadata: &fs::Metadata) -> bool {
 }
 
 /// Anything but a regular file: `std` cannot tell the kinds apart here.
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 fn is_special_file(metadata: &fs::Metadata) -> bool {
     !metadata.is_file()
 }
@@ -657,7 +657,7 @@ fn wipe_file(
     wipe_options: &WipeOptions,
     random_source: Option<&RefCell<File>>,
 ) -> UResult<()> {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 
     let WipeOptions {
@@ -674,15 +674,15 @@ fn wipe_file(
 
     // Keep the command-line operand for diagnostics; use the resolved path
     // only for filesystem operations.
-    let is_stdout = cfg!(unix) && path_str == "-";
+    let is_stdout = cfg!(all(unix, not(target_os = "macosclassic"))) && path_str == "-";
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     let path = if is_stdout {
         Path::new("/dev/fd/1")
     } else {
         display_path
     };
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     let path = display_path;
 
     // On OpenBSD, /dev/fd/1 is a character device rather than a symlink.
@@ -746,7 +746,7 @@ fn wipe_file(
             // one that says what is wrong with the file, so prefer it.
             let mut open_options = OpenOptions::new();
             open_options.write(true);
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             open_options.custom_flags(libc::O_NONBLOCK);
             let err = open_options.open(path).err().unwrap_or(err);
             return Err(err).map_err_context(
@@ -758,7 +758,7 @@ fn wipe_file(
     // If force is true, set file permissions to not-readonly.
     if force && !is_stdout {
         let mut perms = metadata.permissions();
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         #[allow(clippy::useless_conversion, clippy::unnecessary_cast)]
         {
             // NOTE: set_readonly(false) makes the file world-writable on Unix.
@@ -767,7 +767,7 @@ fn wipe_file(
                 perms.set_mode(S_IWUSR as u32);
             }
         }
-        #[cfg(not(unix))]
+        #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
         // TODO: Remove the following once https://github.com/rust-lang/rust-clippy/issues/10477 is resolved.
         #[allow(clippy::permissions_set_readonly_false)]
         perms.set_readonly(false);

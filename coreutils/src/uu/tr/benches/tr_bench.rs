@@ -12,7 +12,7 @@
 //! so the translated output does not flood the harness's terminal.
 //! Both fds are restored after each benchmark.
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 mod benches {
     use divan::{Bencher, black_box};
     use uu_tr::uumain;

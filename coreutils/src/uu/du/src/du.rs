@@ -30,7 +30,7 @@ use uucore::fsext::{MetadataTimeField, metadata_get_time};
 use uucore::i18n::decimal::locale_grouping_separator;
 use uucore::i18n::{UEncoding, get_numeric_locale};
 use uucore::line_ending::LineEnding;
-#[cfg(all(unix, not(target_os = "redox")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
 use uucore::safe_traversal::{DirFd, SymlinkBehavior};
 use uucore::translate;
 
@@ -186,7 +186,7 @@ impl Stat {
     }
 
     /// Create a Stat using safe traversal methods with `DirFd` for the root directory
-    #[cfg(all(unix, not(target_os = "redox")))]
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
     fn new_from_dirfd(
         dir_fd: &DirFd,
         full_path: &Path,
@@ -376,7 +376,7 @@ fn suffix_from_parsed_block_size(s: &str) -> Option<String> {
     })
 }
 
-#[cfg(all(unix, not(target_os = "redox")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
 fn time_from_raw_stat(
     entry_stat: &uucore::safe_traversal::Metadata,
     time: MetadataTimeField,
@@ -389,7 +389,7 @@ fn time_from_raw_stat(
     }
 }
 
-#[cfg(all(unix, not(target_os = "redox")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
 // Implement safe_du on Unix (except Redox which lacks full stat support)
 // This is done for TOCTOU safety
 fn safe_du(
@@ -1321,9 +1321,9 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
         }
 
         // Determine which traversal method to use
-        #[cfg(all(unix, not(target_os = "redox")))]
+        #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
         let use_safe_traversal = traversal_options.dereference != Deref::All;
-        #[cfg(not(all(unix, not(target_os = "redox"))))]
+        #[cfg(not(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox"))))]
         let use_safe_traversal = false;
 
         // Pre-populate seen_inodes with the starting directory to detect cycles
@@ -1338,7 +1338,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
 
         if use_safe_traversal {
             // Use safe traversal (Unix except Redox, when not using -L)
-            #[cfg(all(unix, not(target_os = "redox")))]
+            #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
             {
                 match safe_du(
                     &path,
@@ -1394,9 +1394,9 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
                     }))
                     .map_err(|e| USimpleError::new(1, e.to_string()))?;
             } else {
-                #[cfg(unix)]
+                #[cfg(all(unix, not(target_os = "macosclassic")))]
                 let error_msg = translate!("du-error-cannot-access", "path" => path.quote());
-                #[cfg(not(unix))]
+                #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
                 let error_msg =
                     translate!("du-error-cannot-access-no-such-file", "path" => path.quote());
 

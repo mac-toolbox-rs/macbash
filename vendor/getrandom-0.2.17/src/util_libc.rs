@@ -21,9 +21,10 @@ cfg_if! {
         use libc::_errnop as errno_location;
     } else if #[cfg(target_os = "nto")] {
         use libc::__get_errno_ptr as errno_location;
-    } else if #[cfg(any(all(target_os = "horizon", target_arch = "arm"), target_os = "vita"))] {
+    } else if #[cfg(any(all(target_os = "horizon", target_arch = "arm"), any(target_os = "vita", target_os = "macosclassic")))] {
         extern "C" {
             // Not provided by libc: https://github.com/rust-lang/libc/issues/1995
+            #[cfg_attr(target_os = "macosclassic", link_name = "__mac_errno_location")]
             fn __errno() -> *mut libc::c_int;
         }
         use __errno as errno_location;

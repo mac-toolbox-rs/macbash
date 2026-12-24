@@ -701,7 +701,7 @@ fn with_fields(
     Ok((wanted.as_c_str() != current).then_some(wanted))
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub(crate) fn os_str_to_c_string(s: &OsStr) -> Result<CString> {
     use std::os::unix::ffi::OsStrExt;
 

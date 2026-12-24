@@ -111,7 +111,7 @@ pub use libc;
 mod macros;
 
 // Public crates
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 feature! {
     #![feature = "dir"]
     pub mod dir;
@@ -138,7 +138,7 @@ feature! {
               target_os = "hurd"))]
     #[deny(missing_docs)]
     pub mod ifaddrs;
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     #[deny(missing_docs)]
     pub mod net;
 }
@@ -164,7 +164,7 @@ feature! {
     #![feature = "poll"]
     pub mod poll;
 }
-#[cfg(not(any(target_os = "redox", target_os = "fuchsia")))]
+#[cfg(not(any(any(target_os = "redox", target_os = "macosclassic"), target_os = "fuchsia")))]
 feature! {
     #![feature = "term"]
     #[deny(missing_docs)]

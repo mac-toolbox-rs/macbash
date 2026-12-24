@@ -4,12 +4,12 @@
 // file that was distributed with this source code.
 
 #[cfg(all(
-    unix,
+    all(unix, not(target_os = "macosclassic")),
     not(any(target_vendor = "apple", target_os = "linux", target_os = "android"))
 ))]
 mod other_unix;
 #[cfg(all(
-    unix,
+    all(unix, not(target_os = "macosclassic")),
     not(any(target_vendor = "apple", target_os = "linux", target_os = "android"))
 ))]
 pub(crate) use self::other_unix::copy_on_write;
@@ -29,7 +29,7 @@ mod windows;
 #[cfg(windows)]
 pub(crate) use self::windows::copy_on_write;
 
-#[cfg(not(any(unix, windows)))]
+#[cfg(not(any(all(unix, not(target_os = "macosclassic")), windows)))]
 mod other;
-#[cfg(not(any(unix, windows)))]
+#[cfg(not(any(all(unix, not(target_os = "macosclassic")), windows)))]
 pub(crate) use self::other::copy_on_write;

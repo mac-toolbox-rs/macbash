@@ -33,7 +33,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
     match exec(&buffer) {
         Ok(()) => Ok(()),
         // On Windows and WASI, silently handle broken pipe since there's no SIGPIPE
-        #[cfg(any(windows, target_os = "wasi"))]
+        #[cfg(any(windows, any(target_os = "wasi", target_os = "macosclassic")))]
         Err(err) if err.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
         Err(err) => Err(USimpleError::new(
             1,

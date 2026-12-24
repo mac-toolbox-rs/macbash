@@ -5,7 +5,7 @@
 
 // spell-checker:ignore (ToDO) SIGHUP cproc vprocmgr homeout
 
-#![cfg(any(unix, windows))]
+#![cfg(any(all(unix, not(target_os = "macosclassic")), windows))]
 
 use clap::{Arg, ArgAction, Command};
 use std::env;
@@ -19,7 +19,7 @@ use uucore::error::{UError, UResult, set_exit_code, strip_errno};
 use uucore::translate;
 use uucore::{format_usage, show_error};
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 #[path = "platform/unix.rs"]
 mod platform;
 #[cfg(windows)]

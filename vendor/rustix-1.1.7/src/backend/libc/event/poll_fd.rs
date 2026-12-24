@@ -43,7 +43,7 @@ bitflags! {
         /// `POLLHUP`
         const HUP = c::POLLHUP;
         /// `POLLNVAL`
-        #[cfg(not(target_os = "espidf"))]
+        #[cfg(not(any(target_os = "espidf", target_os = "macosclassic")))]
         const NVAL = c::POLLNVAL;
         /// `POLLRDHUP`
         #[cfg(any(

@@ -31,7 +31,7 @@ mod numberparse;
 use crate::error::SeqError;
 use crate::number::PreciseNumber;
 
-#[cfg(all(unix, not(target_os = "fuchsia")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
 use uucore::signals;
 use uucore::translate;
 
@@ -285,7 +285,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
             // unless SIGPIPE was explicitly ignored, in which case it should fail.
             let err = err.map_err_context(|| "write error".into());
             uucore::show_error!("{err}");
-            #[cfg(all(unix, not(target_os = "fuchsia")))]
+            #[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "fuchsia")))]
             if signals::sigpipe_was_ignored() {
                 uucore::error::set_exit_code(1);
             }

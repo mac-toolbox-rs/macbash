@@ -14,7 +14,7 @@ mod windows;
 const LINUX_MTAB: &str = "/etc/mtab";
 #[cfg(any(target_os = "linux", target_os = "android", target_os = "cygwin"))]
 const LINUX_MOUNTINFO: &str = "/proc/self/mountinfo";
-#[cfg(all(unix, not(any(target_os = "aix", target_os = "redox"))))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(any(target_os = "aix", target_os = "redox"))))]
 static MOUNT_OPT_BIND: &str = "bind";
 
 #[cfg(any(
@@ -25,33 +25,33 @@ static MOUNT_OPT_BIND: &str = "bind";
 ))]
 use crate::os_str_from_bytes;
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::ffi::OsStr;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::ffi::OsStrExt;
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use core::ffi::CStr;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use libc::{
     S_IFBLK, S_IFCHR, S_IFDIR, S_IFIFO, S_IFLNK, S_IFMT, S_IFREG, S_IFSOCK, mode_t, strerror,
 };
 use std::borrow::Cow;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::ffi::CString;
 use std::ffi::OsString;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::io::Error as IOError;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::mem;
 use std::time::SystemTime;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::time::UNIX_EPOCH;
 
 use std::fs::Metadata;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::fs::MetadataExt;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::time::Duration;
 
 #[cfg(any(
@@ -116,7 +116,7 @@ impl From<&str> for MetadataTimeField {
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 #[expect(
     clippy::unnecessary_wraps,
     reason = "fn sig must match on all platforms"
@@ -138,7 +138,7 @@ fn metadata_get_change_time(md: &Metadata) -> Option<SystemTime> {
     Some(st)
 }
 
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 fn metadata_get_change_time(_md: &Metadata) -> Option<SystemTime> {
     // ctime isn't exposed by std Metadata outside unix
     None
@@ -289,7 +289,7 @@ impl From<StatFs> for MountInfo {
     }
 }
 
-#[cfg(all(unix, not(any(target_os = "aix", target_os = "redox"))))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(any(target_os = "aix", target_os = "redox"))))]
 fn is_dummy_filesystem(fs_type: &str, mount_option: &str) -> bool {
     // spell-checker:disable
     match fs_type {
@@ -312,7 +312,7 @@ fn is_dummy_filesystem(fs_type: &str, mount_option: &str) -> bool {
     // spell-checker:enable
 }
 
-#[cfg(all(unix, not(any(target_os = "aix", target_os = "redox"))))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(any(target_os = "aix", target_os = "redox"))))]
 fn is_remote_filesystem(dev_name: &str, fs_type: &str) -> bool {
     // Network mount types from nfs(5), mount.cifs(8), mount_smbfs(8), and
     // the Linux filesystem guides for AFS, Ceph and Coda. The source may
@@ -333,7 +333,7 @@ fn parse_dev_id(field: &[u8]) -> Option<String> {
     Some((dev as i32).to_string())
 }
 
-#[cfg(all(unix, not(any(target_os = "aix", target_os = "redox"))))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(any(target_os = "aix", target_os = "redox"))))]
 fn mount_dev_id(mount_dir: &OsStr) -> String {
     use std::os::unix::fs::MetadataExt;
 
@@ -379,7 +379,7 @@ use std::slice;
         target_os = "redox",
         target_os = "illumos",
         target_os = "solaris",
-        target_os = "wasi"
+        any(target_os = "wasi", target_os = "macosclassic")
     ),
     expect(clippy::unnecessary_wraps)
 )]
@@ -426,7 +426,7 @@ pub fn read_fs_list() -> UResult<Vec<MountInfo>> {
         target_os = "redox",
         target_os = "illumos",
         target_os = "solaris",
-        target_os = "wasi"
+        any(target_os = "wasi", target_os = "macosclassic")
     ))]
     {
         // No method to read mounts on these platforms
@@ -446,7 +446,7 @@ pub struct FsUsage {
 }
 
 impl FsUsage {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[allow(clippy::unnecessary_cast)]
     pub fn new(statvfs: StatFs) -> Self {
         {
@@ -506,7 +506,7 @@ impl FsUsage {
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub trait FsMeta {
     fn fs_type(&self) -> i64;
     fn io_size(&self) -> u64;
@@ -520,7 +520,7 @@ pub trait FsMeta {
     fn namelen(&self) -> u64;
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 impl FsMeta for StatFs {
     /// The block size the `f_blocks`, `f_bfree` and `f_bavail` counts are
     /// expressed in.
@@ -764,11 +764,11 @@ impl FsMeta for StatFs {
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn statfs(path: &OsStr) -> Result<StatFs, String> {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     let p = path.as_bytes();
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     let p = path.into_string().unwrap();
 
     match CString::new(p) {
@@ -790,7 +790,7 @@ pub fn statfs(path: &OsStr) -> Result<StatFs, String> {
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 pub fn pretty_filetype(mode: mode_t, size: u64) -> String {
     match mode & S_IFMT {
         S_IFREG => {
@@ -938,7 +938,7 @@ mod tests {
     use super::*;
 
     #[test]
-    #[cfg(all(unix, not(any(target_os = "aix", target_os = "redox"))))]
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(any(target_os = "aix", target_os = "redox"))))]
     fn test_remote_filesystem_device_names() {
         assert!(is_remote_filesystem("none", "afs"));
         assert!(is_remote_filesystem("client@.cephfs=/", "ceph"));
@@ -949,7 +949,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     fn test_file_type() {
         assert_eq!("block special file", pretty_filetype(S_IFBLK, 0));
         assert_eq!("character special file", pretty_filetype(S_IFCHR, 0));
@@ -1176,7 +1176,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(all(unix, not(any(target_os = "aix", target_os = "redox"))))]
+    #[cfg(all(all(unix, not(target_os = "macosclassic")), not(any(target_os = "aix", target_os = "redox"))))]
     // spell-checker:ignore (word) binfmt
     fn test_binfmt_misc_is_dummy() {
         use super::is_dummy_filesystem;

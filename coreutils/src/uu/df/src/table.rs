@@ -529,7 +529,7 @@ mod tests {
         assert_eq!(cell.width, 16);
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_mount_point_preserves_non_utf8_bytes() {
         use std::os::unix::ffi::OsStringExt;
@@ -1107,7 +1107,7 @@ mod tests {
         );
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn test_table_column_width_non_unicode() {
         init();

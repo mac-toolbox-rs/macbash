@@ -228,7 +228,7 @@ fn process_file(
             target_os = "dragonfly",
             target_os = "freebsd",
             target_os = "netbsd",
-            all(target_os = "wasi", target_env = "p1")
+            all(any(target_os = "wasi", target_os = "macosclassic"), target_env = "p1")
         ))]
         if f.metadata().is_ok_and(|m| m.is_dir()) {
             show!(USimpleError::new(
@@ -594,7 +594,7 @@ mod tests {
         assert_eq!(extract_width(&matches).ok(), Some(Some(3)));
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     #[test]
     fn preserve_equals_before_non_utf8_prefix() {
         use super::preserve_prefix_equals;

@@ -7,38 +7,38 @@
 
 mod diagnostics;
 pub(crate) mod error;
-#[cfg(not(any(windows, target_os = "wasi")))]
+#[cfg(not(any(windows, any(target_os = "wasi", target_os = "macosclassic"))))]
 mod faccessat;
 mod parser;
 
-#[cfg(any(windows, target_os = "wasi"))]
+#[cfg(any(windows, any(target_os = "wasi", target_os = "macosclassic")))]
 mod platform;
 
-#[cfg(not(any(windows, target_os = "wasi")))]
+#[cfg(not(any(windows, any(target_os = "wasi", target_os = "macosclassic"))))]
 use crate::faccessat::effective_access;
 use clap::Command;
 use error::{ParseError, ParseErrorKind, ParseResult};
 use parser::{BinaryOp, Evaluator, Operand, UnaryOp, evaluate};
 #[cfg(windows)]
 use platform::fd_is_terminal;
-#[cfg(target_os = "wasi")]
+#[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
 use platform::path;
-#[cfg(not(any(windows, target_os = "wasi")))]
+#[cfg(not(any(windows, any(target_os = "wasi", target_os = "macosclassic"))))]
 use rustix::fs::Access;
-#[cfg(not(any(windows, target_os = "wasi")))]
+#[cfg(not(any(windows, any(target_os = "wasi", target_os = "macosclassic"))))]
 use rustix::process::{getegid, geteuid};
 use std::cmp::Ordering;
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::mem::size_of;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::fs::MetadataExt;
 use uucore::display::Quotable;
 use uucore::error::{UResult, USimpleError};
 use uucore::format_usage;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use uucore::fs::FileInfo;
-#[cfg(not(any(windows, target_os = "wasi")))]
+#[cfg(not(any(windows, any(target_os = "wasi", target_os = "macosclassic"))))]
 use uucore::fs::mode::{S_ISGID, S_ISUID, S_ISVTX};
 use uucore::i18n::collator::{init_locale_collation, locale_cmp};
 use uucore::translate;
@@ -327,9 +327,9 @@ fn files(a: &OsStr, b: &OsStr, op: &OsStr) -> ParseResult<bool> {
     let f_b = fs::metadata(b);
 
     let result = match (op.to_str(), f_a, f_b) {
-        #[cfg(unix)]
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         (Some("-ef"), Ok(f_a), Ok(f_b)) => FileInfo::from(&f_a) == FileInfo::from(&f_b),
-        #[cfg(any(windows, target_os = "wasi"))]
+        #[cfg(any(windows, any(target_os = "wasi", target_os = "macosclassic")))]
         (Some("-ef"), Ok(_), Ok(_)) => platform::same_file(a, b),
         (Some("-nt"), Ok(f_a), Ok(f_b)) => f_a.modified().unwrap() > f_b.modified().unwrap(),
         (Some("-nt"), Ok(_), _) => true,
@@ -410,7 +410,7 @@ pub(crate) fn modified_since_read(metadata: &fs::Metadata) -> bool {
     )
 }
 
-#[cfg(not(any(windows, target_os = "wasi")))]
+#[cfg(not(any(windows, any(target_os = "wasi", target_os = "macosclassic"))))]
 fn path(path: &OsStr, condition: &PathCondition) -> bool {
     use std::os::unix::fs::FileTypeExt;
 
@@ -496,7 +496,7 @@ fn path(path: &OsStr, condition: &PathCondition) -> bool {
 
 // Every test here needs a temporary file, and a WASI guest only sees the
 // directories it was granted, so there is no temporary directory to use.
-#[cfg(all(test, not(target_os = "wasi")))]
+#[cfg(all(test, not(any(target_os = "wasi", target_os = "macosclassic"))))]
 mod tests {
     use super::*;
     use std::{ffi::OsStr, time::UNIX_EPOCH};

@@ -35,18 +35,18 @@ mod options {
 const POSIX_PATH_MAX: usize = 256;
 const POSIX_NAME_MAX: usize = 14;
 
-#[cfg(all(unix, not(target_os = "redox")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
 const PATH_MAX: usize = libc::PATH_MAX as usize;
-#[cfg(all(unix, not(target_os = "redox")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
 const FILENAME_MAX: usize = libc::FILENAME_MAX as usize;
 #[cfg(target_os = "redox")]
 const PATH_MAX: usize = 4096;
 #[cfg(target_os = "redox")]
 const FILENAME_MAX: usize = 255;
 // for Windows. But don't deny wasm
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 const PATH_MAX: usize = 260;
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 const FILENAME_MAX: usize = 255;
 
 #[uucore::main(no_signals)]
@@ -201,7 +201,7 @@ fn check_default(path: &[String]) -> bool {
         // Some systems accept an empty file name as the current directory.
         // Preserve that behavior except on WASI, where a preopen makes
         // symlink_metadata("") succeed for an invalid empty path.
-        if cfg!(target_os = "wasi") || fs::symlink_metadata(&joined_path).is_err() {
+        if cfg!(any(target_os = "wasi", target_os = "macosclassic")) || fs::symlink_metadata(&joined_path).is_err() {
             show_error!("{}", translate!("pathchk-error-empty-path-not-found"));
             return false;
         }

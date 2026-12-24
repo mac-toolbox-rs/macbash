@@ -16,7 +16,7 @@ path = "src/chgrp.rs"
 test = false
 doctest = false
 
-[target.'cfg(unix)'.dependencies]
+[target.'cfg(all(unix, not(target_os = "macosclassic")))'.dependencies]
 clap = { workspace = true }
 fluent = { workspace = true }
 thiserror = { workspace = true }

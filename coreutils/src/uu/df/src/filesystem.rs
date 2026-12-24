@@ -12,9 +12,9 @@
 //! information on amount of space available and amount of space used.
 
 use std::ffi::OsString;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::fs::FileTypeExt;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::path::Path;
 
 use uucore::fsext::{FsUsage, MountInfo};
@@ -73,7 +73,7 @@ pub(crate) enum FsError {
 ///
 /// * [`Path::canonicalize`]
 /// * [`MountInfo::mount_dir`]
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn mount_info_from_path<P>(
     mounts: &[MountInfo],
     path: P,
@@ -158,7 +158,7 @@ impl Filesystem {
     /// * [`Path::canonicalize`]
     /// * [`MountInfo::mount_dir`]
     ///
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     pub(crate) fn from_path<P>(mounts: &[MountInfo], path: P) -> Result<Self, FsError>
     where
         P: AsRef<Path>,
@@ -176,7 +176,7 @@ impl Filesystem {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, all(unix, not(target_os = "macosclassic"))))]
 mod tests {
 
     mod mount_info_from_path {

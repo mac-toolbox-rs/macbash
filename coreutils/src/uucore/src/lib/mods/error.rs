@@ -437,7 +437,7 @@ impl Display for UIoError {
                 // prints "Operation not permitted" for EPERM (e.g. touch on a
                 // writable file owned by someone else) and "Permission denied"
                 // for EACCES. Prefer the errno when available (#15020).
-                #[cfg(unix)]
+                #[cfg(all(unix, not(target_os = "macosclassic")))]
                 PermissionDenied if self.inner.raw_os_error() == Some(libc::EPERM as _) => {
                     "Operation not permitted"
                 }
@@ -497,7 +497,7 @@ impl Display for UIoError {
 /// use std::io::{Error, ErrorKind};
 /// use uucore::error::strip_errno;
 ///
-/// #[cfg(unix)]
+/// #[cfg(all(unix, not(target_os = "macosclassic")))]
 /// {
 ///     let err = Error::from_raw_os_error(2);
 ///     assert_eq!(strip_errno(&err), "No such file or directory");
@@ -576,7 +576,7 @@ impl From<std::io::Error> for Box<dyn UError> {
 /// // prints "fix me please!: Permission denied"
 /// println!("{}", uio_result.unwrap_err());
 /// ```
-#[cfg(all(feature = "nix", unix))]
+#[cfg(all(feature = "nix", all(unix, not(target_os = "macosclassic"))))]
 impl<T> FromIo<UResult<T>> for Result<T, nix::Error> {
     fn map_err_context(self, context: impl FnOnce() -> String) -> UResult<T> {
         self.map_err(|e| {
@@ -588,7 +588,7 @@ impl<T> FromIo<UResult<T>> for Result<T, nix::Error> {
     }
 }
 
-#[cfg(all(feature = "nix", unix))]
+#[cfg(all(feature = "nix", all(unix, not(target_os = "macosclassic"))))]
 impl<T> FromIo<UResult<T>> for nix::Error {
     fn map_err_context(self, context: impl FnOnce() -> String) -> UResult<T> {
         Err(Box::new(UIoError {
@@ -598,7 +598,7 @@ impl<T> FromIo<UResult<T>> for nix::Error {
     }
 }
 
-#[cfg(all(feature = "nix", unix))]
+#[cfg(all(feature = "nix", all(unix, not(target_os = "macosclassic"))))]
 impl From<nix::Error> for UIoError {
     fn from(f: nix::Error) -> Self {
         Self {
@@ -608,7 +608,7 @@ impl From<nix::Error> for UIoError {
     }
 }
 
-#[cfg(all(feature = "nix", unix))]
+#[cfg(all(feature = "nix", all(unix, not(target_os = "macosclassic"))))]
 impl From<nix::Error> for Box<dyn UError> {
     fn from(f: nix::Error) -> Self {
         let u_error: UIoError = f.into();
@@ -830,7 +830,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(all(feature = "nix", unix))]
+    #[cfg(all(feature = "nix", all(unix, not(target_os = "macosclassic"))))]
     fn test_nix_error_conversion() {
         use super::{FromIo, UIoError};
         use nix::errno::Errno;

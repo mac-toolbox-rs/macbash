@@ -29,7 +29,7 @@ cfg_if! {
             unsafe { libc::__errno() }
         }
     } else if #[cfg(any(target_os = "linux",
-                        target_os = "redox",
+                        any(target_os = "redox", target_os = "macosclassic"),
                         target_os = "dragonfly",
                         target_os = "fuchsia",
                         target_os = "hurd",
@@ -686,7 +686,7 @@ fn desc(errno: Errno) -> &'static str {
             linux_android,
             target_os = "fuchsia",
             target_os = "netbsd",
-            target_os = "redox",
+            any(target_os = "redox", target_os = "macosclassic"),
             target_os = "emscripten",
             target_os = "cygwin",
         ))]
@@ -845,7 +845,7 @@ fn desc(errno: Errno) -> &'static str {
         #[cfg(any(
             freebsdlike,
             target_os = "hurd",
-            target_os = "redox",
+            any(target_os = "redox", target_os = "macosclassic"),
             target_os = "cygwin"
         ))]
         EMULTIHOP => "Multihop attempted",
@@ -853,7 +853,7 @@ fn desc(errno: Errno) -> &'static str {
         #[cfg(any(
             freebsdlike,
             target_os = "hurd",
-            target_os = "redox",
+            any(target_os = "redox", target_os = "macosclassic"),
             target_os = "cygwin"
         ))]
         ENOLINK => "Link has been severed",
@@ -867,14 +867,14 @@ fn desc(errno: Errno) -> &'static str {
         #[cfg(any(bsd, target_os = "hurd"))]
         ENEEDAUTH => "Need authenticator",
 
-        #[cfg(any(bsd, target_os = "redox", solarish))]
+        #[cfg(any(bsd, any(target_os = "redox", target_os = "macosclassic"), solarish))]
         EOVERFLOW => "Value too large to be stored in data type",
 
         #[cfg(any(
             freebsdlike,
             apple_targets,
             target_os = "netbsd",
-            target_os = "redox",
+            any(target_os = "redox", target_os = "macosclassic"),
             target_os = "haiku",
             target_os = "hurd"
         ))]
@@ -885,7 +885,7 @@ fn desc(errno: Errno) -> &'static str {
 
         #[cfg(any(
             bsd,
-            target_os = "redox",
+            any(target_os = "redox", target_os = "macosclassic"),
             target_os = "haiku",
             target_os = "hurd"
         ))]
@@ -895,7 +895,7 @@ fn desc(errno: Errno) -> &'static str {
             bsd,
             target_os = "haiku",
             target_os = "hurd",
-            target_os = "redox"
+            any(target_os = "redox", target_os = "macosclassic")
         ))]
         EPROTO => "Protocol error",
 
@@ -932,14 +932,14 @@ fn desc(errno: Errno) -> &'static str {
             bsd,
             target_os = "aix",
             target_os = "hurd",
-            target_os = "redox"
+            any(target_os = "redox", target_os = "macosclassic")
         ))]
         EUSERS => "Too many users",
 
         #[cfg(any(
             bsd,
             solarish,
-            target_os = "redox",
+            any(target_os = "redox", target_os = "macosclassic"),
             target_os = "aix",
             target_os = "haiku",
             target_os = "hurd"
@@ -949,13 +949,13 @@ fn desc(errno: Errno) -> &'static str {
         #[cfg(any(
             bsd,
             solarish,
-            target_os = "redox",
+            any(target_os = "redox", target_os = "macosclassic"),
             target_os = "aix",
             target_os = "haiku"
         ))]
         ESTALE => "Stale NFS file handle",
 
-        #[cfg(any(bsd, target_os = "aix", target_os = "redox"))]
+        #[cfg(any(bsd, target_os = "aix", any(target_os = "redox", target_os = "macosclassic")))]
         EREMOTE => "Too many levels of remote in path",
 
         #[cfg(any(bsd, target_os = "hurd"))]
@@ -983,7 +983,7 @@ fn desc(errno: Errno) -> &'static str {
             bsd,
             target_os = "aix",
             target_os = "hurd",
-            target_os = "redox"
+            any(target_os = "redox", target_os = "macosclassic")
         ))]
         ECANCELED => "Operation canceled",
 
@@ -1012,7 +1012,7 @@ fn desc(errno: Errno) -> &'static str {
             apple_targets,
             target_os = "aix",
             target_os = "netbsd",
-            target_os = "redox"
+            any(target_os = "redox", target_os = "macosclassic")
         ))]
         ENODATA => "No message available on STREAM",
 
@@ -1023,7 +1023,7 @@ fn desc(errno: Errno) -> &'static str {
             apple_targets,
             target_os = "aix",
             target_os = "netbsd",
-            target_os = "redox"
+            any(target_os = "redox", target_os = "macosclassic")
         ))]
         ENOSR => "No STREAM resources",
 
@@ -1031,7 +1031,7 @@ fn desc(errno: Errno) -> &'static str {
             apple_targets,
             target_os = "aix",
             target_os = "netbsd",
-            target_os = "redox"
+            any(target_os = "redox", target_os = "macosclassic")
         ))]
         ENOSTR => "Not a STREAM",
 
@@ -1039,7 +1039,7 @@ fn desc(errno: Errno) -> &'static str {
             apple_targets,
             target_os = "aix",
             target_os = "netbsd",
-            target_os = "redox"
+            any(target_os = "redox", target_os = "macosclassic")
         ))]
         ETIME => "STREAM ioctl timeout",
 
@@ -2497,7 +2497,7 @@ mod consts {
     }
 }
 
-#[cfg(target_os = "redox")]
+#[cfg(any(target_os = "redox", target_os = "macosclassic"))]
 mod consts {
     #[derive(Clone, Copy, Debug, Eq, PartialEq)]
     #[repr(i32)]

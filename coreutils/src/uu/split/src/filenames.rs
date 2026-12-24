@@ -532,7 +532,7 @@ mod tests {
         assert!(FixedWidthNumber::new(16, 3, 0x1000).is_err());
     }
     #[test]
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     fn test_filename_iterator_preserves_non_utf8_bytes() {
         use std::ffi::OsStr;
         use std::os::unix::ffi::{OsStrExt, OsStringExt};

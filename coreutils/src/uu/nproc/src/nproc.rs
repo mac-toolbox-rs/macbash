@@ -98,10 +98,10 @@ pub fn uu_app() -> Command {
 fn num_cpus_all() -> usize {
     // sysconf returns (hardcoded?) 2 if /proc and /sys are masked, and sched_getaffinity syscall was blocked by strace.
     // So fallback to available_parallelism at here is not useful
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     return unsafe { libc::sysconf(libc::_SC_NPROCESSORS_CONF) } as usize;
     // not sure what we can do for non-unix...
-    #[cfg(not(unix))]
+    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
     available_parallelism()
 }
 

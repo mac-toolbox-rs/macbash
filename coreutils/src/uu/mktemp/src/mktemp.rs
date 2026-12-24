@@ -513,7 +513,7 @@ fn dry_exec(tmpdir: &Path, prefix: &OsStr, rand: usize, suffix: &OsStr) -> PathB
 /// If the temporary directory could not be written to disk or if the
 /// given directory `dir` does not exist.
 fn make_temp_dir(dir: &Path, prefix: &OsStr, rand: usize, suffix: &OsStr) -> UResult<PathBuf> {
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     use std::os::unix::fs::PermissionsExt;
 
     let mut builder = Builder::new();
@@ -523,7 +523,7 @@ fn make_temp_dir(dir: &Path, prefix: &OsStr, rand: usize, suffix: &OsStr) -> URe
     // The directory is created with these permission at creation time, using mkdir(3) syscall.
     // This is not relevant on Windows systems. See: https://docs.rs/tempfile/latest/tempfile/#security
     // `fs` is not imported on Windows anyways.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     builder.permissions(fs::Permissions::from_mode(0o700));
 
     match builder.tempdir_in(dir) {
@@ -602,11 +602,11 @@ fn get_tmpdir_env_or_default() -> PathBuf {
         Some(val) if val.is_empty() => PathBuf::from(FALLBACK_TMPDIR),
         // WASI's `std::env::temp_dir()` unconditionally panics,
         // so read `TMPDIR` directly.
-        #[cfg(target_os = "wasi")]
+        #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
         Some(val) => PathBuf::from(val),
-        #[cfg(target_os = "wasi")]
+        #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
         None => PathBuf::from(FALLBACK_TMPDIR),
-        #[cfg(not(target_os = "wasi"))]
+        #[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
         _ => env::temp_dir(),
     }
 }

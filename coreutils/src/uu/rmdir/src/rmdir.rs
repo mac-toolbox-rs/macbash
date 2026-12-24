@@ -59,7 +59,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
             // - It has a trailing slash
             // - It's a symlink
             // - It either points to a directory or dangles
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             {
                 use std::ffi::OsStr;
                 use std::os::unix::ffi::OsStrExt;
@@ -140,7 +140,7 @@ fn remove_single<'a>(
     remove_dir(path).map_err(|error| Error { error, path })
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn strip_trailing_slashes_from_path(path: &[u8]) -> &[u8] {
     let mut end = path.len();
     while end > 0 && path[end - 1] == b'/' {

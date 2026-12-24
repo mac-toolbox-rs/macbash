@@ -7,14 +7,14 @@ mod constants;
 mod copy_file_range;
 #[cfg(all(
     feature = "alloc",
-    not(any(target_os = "espidf", target_os = "horizon"))
+    not(any(any(target_os = "espidf", target_os = "macosclassic"), target_os = "horizon"))
 ))]
 mod dir;
 #[cfg(not(any(
     apple,
     netbsdlike,
     target_os = "dragonfly",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "redox",
@@ -37,7 +37,7 @@ pub mod inotify;
 #[cfg(linux_kernel)]
 mod ioctl;
 #[cfg(not(any(
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "vita",
@@ -58,7 +58,7 @@ mod special;
 #[cfg(linux_kernel)]
 mod statx;
 #[cfg(not(any(
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "redox",
     target_os = "vita",
@@ -75,14 +75,14 @@ pub use constants::*;
 pub use copy_file_range::copy_file_range;
 #[cfg(all(
     feature = "alloc",
-    not(any(target_os = "espidf", target_os = "horizon"))
+    not(any(any(target_os = "espidf", target_os = "macosclassic"), target_os = "horizon"))
 ))]
 pub use dir::{Dir, DirEntry};
 #[cfg(not(any(
     apple,
     netbsdlike,
     target_os = "dragonfly",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "redox",
@@ -103,7 +103,7 @@ pub use id::*;
 #[cfg(linux_kernel)]
 pub use ioctl::*;
 #[cfg(not(any(
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "vita",
@@ -124,7 +124,7 @@ pub use special::*;
 #[cfg(linux_kernel)]
 pub use statx::*;
 #[cfg(not(any(
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "horizon",
     target_os = "redox",
     target_os = "vita",

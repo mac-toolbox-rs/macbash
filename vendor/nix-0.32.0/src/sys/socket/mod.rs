@@ -4,18 +4,18 @@
 #[cfg(any(target_os = "freebsd", linux_android))]
 #[cfg(feature = "uio")]
 use crate::sys::time::TimeSpec;
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 #[cfg(feature = "uio")]
 use crate::sys::time::TimeVal;
 use crate::{errno::Errno, Result};
 use cfg_if::cfg_if;
 use libc::{self, c_int, size_t, socklen_t};
-#[cfg(all(feature = "uio", not(target_os = "redox")))]
+#[cfg(all(feature = "uio", not(any(target_os = "redox", target_os = "macosclassic"))))]
 use libc::{
     c_void, iovec, CMSG_DATA, CMSG_FIRSTHDR, CMSG_LEN, CMSG_NXTHDR, CMSG_SPACE,
     MSG_CTRUNC,
 };
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 use std::io::{IoSlice, IoSliceMut};
 #[cfg(feature = "net")]
 use std::net;
@@ -43,7 +43,7 @@ pub use self::addr::{AddressFamily, UnixAddr};
     solarish,
     target_os = "haiku",
     target_os = "hurd",
-    target_os = "redox",
+    any(target_os = "redox", target_os = "macosclassic"),
     target_os = "cygwin",
 )))]
 #[cfg(feature = "net")]
@@ -53,7 +53,7 @@ pub use self::addr::{LinkAddr, SockaddrIn, SockaddrIn6};
     solarish,
     target_os = "haiku",
     target_os = "hurd",
-    target_os = "redox",
+    any(target_os = "redox", target_os = "macosclassic"),
     target_os = "cygwin",
 ))]
 #[cfg(feature = "net")]
@@ -70,7 +70,7 @@ pub use crate::sys::socket::addr::sys_control::SysControlAddr;
 #[cfg(any(linux_android, apple_targets))]
 pub use crate::sys::socket::addr::vsock::VsockAddr;
 
-#[cfg(all(feature = "uio", not(target_os = "redox")))]
+#[cfg(all(feature = "uio", not(any(target_os = "redox", target_os = "macosclassic"))))]
 pub use libc::{cmsghdr, msghdr};
 pub use libc::{sa_family_t, sockaddr, sockaddr_storage, sockaddr_un};
 #[cfg(feature = "net")]
@@ -98,11 +98,11 @@ pub enum SockType {
     /// entire packet with each input system call.
     SeqPacket = libc::SOCK_SEQPACKET,
     /// Provides raw network protocol access.
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     Raw = libc::SOCK_RAW,
     /// Provides a reliable datagram layer that does not
     /// guarantee ordering.
-    #[cfg(not(any(target_os = "haiku", target_os = "redox")))]
+    #[cfg(not(any(target_os = "haiku", any(target_os = "redox", target_os = "macosclassic"))))]
     Rdm = libc::SOCK_RDM,
 }
 // The TryFrom impl could've been derived using libc_enum!.  But for
@@ -116,9 +116,9 @@ impl TryFrom<i32> for SockType {
             libc::SOCK_STREAM => Ok(Self::Stream),
             libc::SOCK_DGRAM => Ok(Self::Datagram),
             libc::SOCK_SEQPACKET => Ok(Self::SeqPacket),
-            #[cfg(not(target_os = "redox"))]
+            #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
             libc::SOCK_RAW => Ok(Self::Raw),
-            #[cfg(not(any(target_os = "haiku", target_os = "redox")))]
+            #[cfg(not(any(target_os = "haiku", any(target_os = "redox", target_os = "macosclassic"))))]
             libc::SOCK_RDM => Ok(Self::Rdm),
             _ => Err(Errno::EINVAL),
         }
@@ -643,7 +643,7 @@ impl Ipv6MembershipRequest {
 }
 }
 
-#[cfg(not(target_os = "redox"))]
+#[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
 feature! {
 #![feature = "uio"]
 

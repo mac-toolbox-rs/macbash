@@ -316,7 +316,7 @@ impl<'a> Input<'a> {
     }
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 fn is_stdin_small_file() -> bool {
     matches!(
         rustix::fs::fstat(io::stdin()),
@@ -326,7 +326,7 @@ fn is_stdin_small_file() -> bool {
 
 /// Windows presents a piped stdin as a "normal file" with a length equal to however many bytes
 /// have been buffered at the time it's checked. To be safe, we must never assume it's a file.
-#[cfg(not(unix))]
+#[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 fn is_stdin_small_file() -> bool {
     false
 }
@@ -905,14 +905,14 @@ fn files0_iter<'a>(
                 Ok(p) if p == STDIN_REPR.as_bytes() => Ok(Input::Stdin(StdinKind::Explicit)),
                 Ok(p) => {
                     // On Unix systems, OsStrings are just strings of bytes, not necessarily UTF-8.
-                    #[cfg(unix)]
+                    #[cfg(all(unix, not(target_os = "macosclassic")))]
                     {
                         use std::os::unix::ffi::OsStringExt;
                         Ok(Input::Path(PathBuf::from(OsString::from_vec(p)).into()))
                     }
 
                     // ...Windows does not, we must go through Strings.
-                    #[cfg(not(unix))]
+                    #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
                     {
                         let s = String::from_utf8(p).map_err(io::Error::other)?;
                         Ok(Input::Path(PathBuf::from(s).into()))

@@ -7,7 +7,7 @@ use crate::{backend, io};
 #[cfg(not(any(
     solarish,
     windows,
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "redox",
@@ -35,7 +35,7 @@ pub use backend::pipe::types::{IoSliceRaw, SpliceFlags};
 #[cfg(not(any(
     solarish,
     windows,
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "hurd",
@@ -101,7 +101,7 @@ pub fn pipe() -> io::Result<(OwnedFd, OwnedFd)> {
 #[cfg(not(any(
     apple,
     target_os = "aix",
-    target_os = "espidf",
+    any(target_os = "espidf", target_os = "macosclassic"),
     target_os = "haiku",
     target_os = "horizon",
     target_os = "nto"

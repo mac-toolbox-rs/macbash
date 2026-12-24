@@ -176,7 +176,7 @@ enum DateError {
     #[cfg(target_os = "redox")]
     #[error("{}", translate!("date-error-setting-date-not-supported-redox"))]
     SettingDateNotSupportedRedox,
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
     #[error("{}", translate!("date-error-setting-date-not-supported-wasi"))]
     SettingDateNotSupportedWasi,
 }
@@ -2196,7 +2196,7 @@ fn parse_date<S: AsRef<str>>(
     }
 }
 
-#[cfg(target_os = "wasi")]
+#[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
 /// Returns the resolution of the system's realtime clock.
 ///
 /// `rustix::time::clock_getres` excludes WASI, so `libc::clock_getres` is
@@ -2222,7 +2222,7 @@ fn get_clock_resolution() -> Timestamp {
     Timestamp::constant(timespec.tv_sec as _, timespec.tv_nsec as _)
 }
 
-#[cfg(not(any(unix, windows, target_os = "wasi")))]
+#[cfg(not(any(all(unix, not(target_os = "macosclassic")), windows, any(target_os = "wasi", target_os = "macosclassic"))))]
 fn get_clock_resolution() -> Timestamp {
     unimplemented!("getting clock resolution not implemented (unsupported target)");
 }
@@ -2234,7 +2234,7 @@ fn get_clock_resolution() -> Timestamp {
 /// Panics if `clock_getres` fails. On a POSIX-compliant system this should not occur,
 /// as `CLOCK_REALTIME` is required to be supported.
 /// Failure would indicate a non-conforming or otherwise broken implementation.
-#[cfg(all(unix, not(target_os = "redox")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
 fn get_clock_resolution() -> Timestamp {
     use rustix::time::{ClockId, clock_getres};
 
@@ -2261,7 +2261,7 @@ fn get_clock_resolution() -> Timestamp {
     Timestamp::constant(0, 100)
 }
 
-#[cfg(not(any(unix, windows, target_os = "wasi")))]
+#[cfg(not(any(all(unix, not(target_os = "macosclassic")), windows, any(target_os = "wasi", target_os = "macosclassic"))))]
 fn set_system_datetime(_date: ZonedDateTime) -> UResult<()> {
     unimplemented!("setting date not implemented (unsupported target)");
 }
@@ -2275,7 +2275,7 @@ fn convert_for_set(date: ZonedDateTime, utc: bool) -> ZonedDateTime {
     }
 }
 
-#[cfg(target_os = "wasi")]
+#[cfg(any(target_os = "wasi", target_os = "macosclassic"))]
 /// The WASI sandbox has no syscall for setting the wall clock.
 fn set_system_datetime(_date: ZonedDateTime) -> UResult<()> {
     Err(Box::new(DateError::SettingDateNotSupportedWasi))
@@ -2291,7 +2291,7 @@ fn set_system_datetime(_date: ZonedDateTime) -> UResult<()> {
 /// `<https://doc.rust-lang.org/libc/i686-unknown-linux-gnu/libc/fn.clock_settime.html>`
 /// `<https://linux.die.net/man/3/clock_settime>`
 /// `<https://www.gnu.org/software/libc/manual/html_node/Time-Types.html>`
-#[cfg(all(unix, not(target_os = "redox")))]
+#[cfg(all(all(unix, not(target_os = "macosclassic")), not(target_os = "redox")))]
 fn set_system_datetime(date: ZonedDateTime) -> UResult<()> {
     use rustix::time::{ClockId, Timespec, clock_settime};
 

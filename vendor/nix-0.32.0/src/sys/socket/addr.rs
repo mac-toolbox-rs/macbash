@@ -66,7 +66,7 @@ pub enum AddressFamily {
     #[cfg(linux_android)]
     Netlink = libc::AF_NETLINK,
     /// Kernel interface for interacting with the routing table
-    #[cfg(not(any(linux_android, target_os = "redox", target_os = "cygwin")))]
+    #[cfg(not(any(linux_android, any(target_os = "redox", target_os = "macosclassic"), target_os = "cygwin")))]
     Route = libc::PF_ROUTE,
     /// Low level packet interface (see [`packet(7)`](https://man7.org/linux/man-pages/man7/packet.7.html))
     #[cfg(any(linux_android, solarish, target_os = "fuchsia"))]
@@ -78,10 +78,10 @@ pub enum AddressFamily {
     #[cfg(linux_android)]
     Ax25 = libc::AF_AX25,
     /// IPX - Novell protocols
-    #[cfg(not(any(target_os = "aix", target_os = "redox", target_os = "cygwin")))]
+    #[cfg(not(any(target_os = "aix", any(target_os = "redox", target_os = "macosclassic"), target_os = "cygwin")))]
     Ipx = libc::AF_IPX,
     /// AppleTalk
-    #[cfg(not(target_os = "redox"))]
+    #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))]
     AppleTalk = libc::AF_APPLETALK,
     /// AX.25 packet layer protocol.
     /// (see [netrom(4)](https://www.unix.com/man-page/linux/4/netrom/))
@@ -105,7 +105,7 @@ pub enum AddressFamily {
     #[cfg(linux_android)]
     Rose = libc::AF_ROSE,
     /// DECet protocol sockets.
-    #[cfg(not(any(target_os = "haiku", target_os = "redox")))]
+    #[cfg(not(any(target_os = "haiku", any(target_os = "redox", target_os = "macosclassic"))))]
     Decnet = libc::AF_DECnet,
     /// Reserved for "802.2LLC project"; never used.
     #[cfg(linux_android)]
@@ -130,7 +130,7 @@ pub enum AddressFamily {
     #[cfg(linux_android)]
     Rds = libc::AF_RDS,
     /// IBM SNA
-    #[cfg(not(any(target_os = "haiku", target_os = "redox")))]
+    #[cfg(not(any(target_os = "haiku", any(target_os = "redox", target_os = "macosclassic"))))]
     Sna = libc::AF_SNA,
     /// Socket interface over IrDA
     #[cfg(linux_android)]
@@ -163,7 +163,7 @@ pub enum AddressFamily {
         solarish,
         apple_targets,
         target_os = "hurd",
-        target_os = "redox",
+        any(target_os = "redox", target_os = "macosclassic"),
         target_os = "cygwin",
     )))]
     Bluetooth = libc::AF_BLUETOOTH,
@@ -180,7 +180,7 @@ pub enum AddressFamily {
         solarish,
         target_os = "haiku",
         target_os = "hurd",
-        target_os = "redox",
+        any(target_os = "redox", target_os = "macosclassic"),
         target_os = "cygwin",
     )))]
     Isdn = libc::AF_ISDN,
@@ -265,7 +265,7 @@ impl AddressFamily {
             libc::AF_NETLINK => Some(AddressFamily::Netlink),
             #[cfg(apple_targets)]
             libc::AF_SYSTEM => Some(AddressFamily::System),
-            #[cfg(not(any(linux_android, target_os = "redox", target_os = "cygwin")))]
+            #[cfg(not(any(linux_android, any(target_os = "redox", target_os = "macosclassic"), target_os = "cygwin")))]
             libc::PF_ROUTE => Some(AddressFamily::Route),
             #[cfg(linux_android)]
             libc::AF_PACKET => Some(AddressFamily::Packet),
@@ -447,7 +447,7 @@ impl UnixAddr {
             if #[cfg(any(linux_android,
                      target_os = "fuchsia",
                      solarish,
-                     target_os = "redox",
+                     any(target_os = "redox", target_os = "macosclassic"),
                      target_os = "cygwin",
                 ))]
             {
@@ -512,7 +512,7 @@ impl UnixAddr {
             if #[cfg(any(linux_android,
                      target_os = "fuchsia",
                      solarish,
-                     target_os = "redox",
+                     any(target_os = "redox", target_os = "macosclassic"),
                      target_os = "cygwin",
                 ))]
             {
@@ -530,7 +530,7 @@ impl SockaddrLike for UnixAddr {
         linux_android,
         target_os = "fuchsia",
         solarish,
-        target_os = "redox",
+        any(target_os = "redox", target_os = "macosclassic"),
         target_os = "cygwin",
     ))]
     fn len(&self) -> libc::socklen_t {
@@ -560,7 +560,7 @@ impl SockaddrLike for UnixAddr {
             if #[cfg(any(linux_android,
                          target_os = "fuchsia",
                          solarish,
-                         target_os = "redox",
+                         any(target_os = "redox", target_os = "macosclassic"),
                          target_os = "cygwin",
                 ))] {
                 let su_len = len.unwrap_or(
@@ -591,7 +591,7 @@ impl SockaddrLike for UnixAddr {
             if #[cfg(any(linux_android,
                          target_os = "fuchsia",
                          solarish,
-                         target_os = "redox",
+                         any(target_os = "redox", target_os = "macosclassic"),
                 ))] {
                 self.sun_len = new_length as u8;
             }
@@ -1128,7 +1128,7 @@ pub union SockaddrStorage {
     alg: AlgAddr,
     #[cfg(all(
         feature = "net",
-        not(any(target_os = "hurd", target_os = "redox", target_os = "cygwin"))
+        not(any(target_os = "hurd", any(target_os = "redox", target_os = "macosclassic"), target_os = "cygwin"))
     ))]
     #[cfg_attr(docsrs, doc(cfg(feature = "net")))]
     dl: LinkAddr,
@@ -2197,7 +2197,7 @@ mod tests {
         }
     }
 
-    #[cfg(not(any(target_os = "hurd", target_os = "redox", target_os = "cygwin")))]
+    #[cfg(not(any(target_os = "hurd", any(target_os = "redox", target_os = "macosclassic"), target_os = "cygwin")))]
     #[allow(clippy::cast_ptr_alignment)]
     mod link {
         #[cfg(any(apple_targets, solarish))]

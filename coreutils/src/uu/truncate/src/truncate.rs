@@ -9,7 +9,7 @@ use clap::{Arg, ArgAction, Command};
 use std::ffi::OsString;
 use std::fs::{Metadata, OpenOptions, metadata};
 use std::io::{self, ErrorKind, Seek, SeekFrom};
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::os::unix::fs::{FileTypeExt, OpenOptionsExt};
 use std::path::Path;
 use uucore::diagnostics::OptionValue;
@@ -272,14 +272,14 @@ fn io_block_size(path: &Path, metadata: Option<&Metadata>) -> u64 {
 /// metadata; for anything else, seek to its end like GNU. A directory cannot
 /// be opened this way on Windows, so there it keeps its metadata length.
 fn reference_file_size(path: &Path, metadata: &Metadata) -> io::Result<u64> {
-    if metadata.is_file() || (cfg!(not(unix)) && metadata.is_dir()) {
+    if metadata.is_file() || (cfg!(not(all(unix, not(target_os = "macosclassic")))) && metadata.is_dir()) {
         return Ok(metadata.len());
     }
 
     let mut options = OpenOptions::new();
     options.read(true);
     // Do not wait for a writer if this is a FIFO.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macosclassic")))]
     options.custom_flags(uucore::libc::O_NONBLOCK);
 
     options.open(path)?.seek(SeekFrom::End(0))
@@ -300,7 +300,7 @@ fn file_truncate(
     let file_size = match file_metadata.as_ref() {
         Ok(metadata) => {
             // A pipe has no length. Do this check here to avoid duplicate `stat()` syscall.
-            #[cfg(unix)]
+            #[cfg(all(unix, not(target_os = "macosclassic")))]
             if metadata.file_type().is_fifo() {
                 return Err(USimpleError::new(
                     1,

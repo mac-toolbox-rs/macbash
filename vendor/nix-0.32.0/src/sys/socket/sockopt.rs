@@ -730,7 +730,7 @@ cfg_if! {
         sockopt_impl!(
             /// The maximum segment size for outgoing TCP packets.
             TcpMaxSeg, Both, libc::IPPROTO_TCP, libc::TCP_MAXSEG, u32);
-    } else if #[cfg(not(target_os = "redox"))] {
+    } else if #[cfg(not(any(target_os = "redox", target_os = "macosclassic")))] {
         sockopt_impl!(
             /// The maximum segment size for outgoing TCP packets.
             TcpMaxSeg, GetOnly, libc::IPPROTO_TCP, libc::TCP_MAXSEG, u32);
@@ -739,7 +739,7 @@ cfg_if! {
 #[cfg(not(any(
     target_os = "openbsd",
     target_os = "haiku",
-    target_os = "redox"
+    any(target_os = "redox", target_os = "macosclassic")
 )))]
 #[cfg(feature = "net")]
 sockopt_impl!(
@@ -765,7 +765,7 @@ sockopt_impl!(
 #[cfg(not(any(
     target_os = "openbsd",
     target_os = "haiku",
-    target_os = "redox"
+    any(target_os = "redox", target_os = "macosclassic")
 )))]
 #[cfg(feature = "net")]
 sockopt_impl!(
@@ -911,7 +911,7 @@ sockopt_impl!(
     target_os = "aix",
     target_os = "haiku",
     target_os = "hurd",
-    target_os = "redox",
+    any(target_os = "redox", target_os = "macosclassic"),
     target_os = "cygwin"
 )))]
 sockopt_impl!(
