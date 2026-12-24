@@ -73,6 +73,13 @@ def commands():
     check('a pipe', run('seq 1 2000 | tail -n 1').stdout, b'2000\n')
     check('no command by that name', run('nosuchthing').returncode, 127)
     check('another subsystem', subprocess.run(client()[:-1] + ['-s', 'mac@127.0.0.1', 'other'], stdin=subprocess.DEVNULL, capture_output=True, timeout=20).returncode, lambda c: c != 0)
+def scripts():
+    """Scripts, sh, and the utilities as programs of their own: what make and configure need."""
+    text = """cd /tmp; rm -f t.sh; printf '#!/bin/sh\\necho "[${0##*/}] $1"; exit 7\\n' > t.sh; test -x t.sh; echo $?
+chmod +x t.sh; ./t.sh a; echo $?; test -x t.sh; echo $?; chmod -x t.sh; /usr/bin/test -x t.sh; echo $?
+/usr/bin/env A=1 sh -c 'echo $A'; echo x | /usr/bin/tr x y; echo 'echo from input' | bash; git -c alias.x='!echo alias' x"""
+    check('scripts and sh', run(text).stdout, b'1\n[t.sh] a\n7\n0\n1\n1\ny\nfrom input\nalias\n')
+
 def keys():
     refused = lambda r: (r.returncode, r.stdout, b'Permission denied' in r.stderr); no = (255, b'', True)
     check('another key', refused(run('echo in', k=other)), no)
@@ -147,7 +154,7 @@ def leaving():
     check('the server goes on', run('echo yes').stdout, b'yes\n')
     if host: check('the programs of a lost connection are gone', subprocess.run(['pgrep', '-f', 'sleep 1234'], capture_output=True).stdout, b'')
 
-tests = [commands, keys, files, sftp, both, several, many, typing, leaving]
+tests = [commands, scripts, keys, files, sftp, both, several, many, typing, leaving]
 try:
     for t in tests:
         if only and t.__name__ not in only: continue

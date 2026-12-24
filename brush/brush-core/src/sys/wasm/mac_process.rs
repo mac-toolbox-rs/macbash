@@ -64,6 +64,17 @@ pub fn open(app: Option<&std::path::Path>, docs: &[std::path::PathBuf]) -> io::R
     check(unsafe { mac_open(app.as_ref().map_or(std::ptr::null(), |a| a.as_ptr()), list.as_ptr()) })
 }
 
+/// Tells whether a file is text, and not a script that names its program.
+fn is_plain_script(path: &std::path::Path) -> bool {
+    use std::io::Read;
+    let mut start = [0; 128];
+    // SAFETY: a string that ends with 0. Programs give 0 or 1, and scripts with a first line for the C library 1.
+    if cstring(path.as_os_str().as_bytes()).map_or(true, |p| unsafe { mac_is_tool(p.as_ptr()) } != -1) {
+        return false;
+    }
+    std::fs::File::open(path).and_then(|mut f| f.read(&mut start)).is_ok_and(|n| n > 0 && !start[..n].contains(&0))
+}
+
 /// Starts a program. One that has windows of its own and not the C library is
 /// brought to the front, and the shell does not wait for it.
 ///
@@ -72,10 +83,17 @@ pub fn open(app: Option<&std::path::Path>, docs: &[std::path::PathBuf]) -> io::R
 /// * `command` - The program to start.
 #[allow(clippy::needless_pass_by_value, reason = "matches the other platforms")]
 pub(crate) fn spawn(command: LaunchRequest) -> io::Result<ChildProcess> {
-    let program = command.working_dir.join(&command.program);
+    let mut program = command.working_dir.join(&command.program);
+    // Text without a first line "#!..." is a script for this shell, as in other shells. (The C library starts the others.)
+    let own_script = is_plain_script(&program).then(|| cstring(program.as_os_str().as_bytes())).transpose()?;
+    if own_script.is_some() {
+        let shell = std::path::Path::new("/usr/bin/bash");
+        program = if shell.is_file() { shell.into() } else { std::env::current_exe()? };
+    }
     let path = cstring(program.as_os_str().as_bytes())?;
     let folder = cstring(command.working_dir.as_os_str().as_bytes())?;
     let mut strings = vec![cstring(command.argv0.as_bytes())?];
+    strings.extend(own_script);
     for a in &command.args {
         strings.push(cstring(a.as_bytes())?);
     }

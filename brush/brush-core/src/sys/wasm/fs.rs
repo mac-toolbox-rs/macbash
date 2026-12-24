@@ -14,6 +14,11 @@ impl crate::sys::fs::PathExt for std::path::Path {
     }
 
     fn executable(&self) -> bool {
+        #[cfg(target_os = "macosclassic")]
+        if let Ok(m) = self.metadata() {
+            // A program, or a file marked with chmod +x.
+            return std::os::unix::fs::MetadataExt::mode(&m) & 0o111 != 0;
+        }
         self.exists()
     }
 
@@ -69,7 +74,13 @@ fn access(path: &std::path::Path, access: Access) -> bool {
 }
 
 /// Without WASI there's nothing to ask, so a path need only exist.
-#[cfg(not(target_os = "wasi"))]
+#[cfg(target_os = "macosclassic")]
+fn access(path: &std::path::Path, access: Access) -> bool {
+    path.metadata().is_ok_and(|m| matches!(access, Access::Read) || !m.permissions().readonly())
+}
+
+/// Without WASI there's nothing to ask, so a path need only exist.
+#[cfg(not(any(target_os = "wasi", target_os = "macosclassic")))]
 fn access(path: &std::path::Path, _access: Access) -> bool {
     path.exists()
 }

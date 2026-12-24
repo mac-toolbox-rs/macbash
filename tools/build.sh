@@ -9,6 +9,7 @@ mkdir -p "$ROOT/out"
 cd "$ROOT/brush"
 "$ROOT/tools/cargo-mac.sh" build -p brush-shell --no-default-features --features minimal,vt,experimental-bundled-coreutils
 cp "$ROOT/target/cargo/powerpc-apple-macos9/release/brush" "$ROOT/out/bash.bin"
+cp "$ROOT/target/cargo/powerpc-apple-macos9/release/utils" "$ROOT/out/utils.bin"
 cd "$ROOT/sshd"
 OPT=3 "$ROOT/tools/cargo-mac.sh" build --target-dir "$ROOT/target/cargo-sshd"
 for p in sshd sftp-server ssh; do cp "$ROOT/target/cargo-sshd/powerpc-apple-macos9/release/$p" "$ROOT/out/$p.bin"; done

@@ -187,9 +187,18 @@ pub fn run() {
     // Parse args.
     //
     let mut args: Vec<_> = std::env::args().collect();
+    // `/usr/bin/sh` is a script of one line, `#!/usr/bin/bash --as-sh`: the shell under its other name, with all of
+    // bash's language, as on Red Hat's Linux. The script's own path follows.
+    #[cfg(target_os = "macosclassic")]
+    let as_sh = args.len() > 2 && args[1] == "--as-sh";
+    #[cfg(target_os = "macosclassic")]
+    if as_sh {
+        args.splice(..3, ["sh", "--posix"].map(String::from));
+    }
     // The Finder gives no arguments: start as a login shell in the console window.
     #[cfg(target_os = "macosclassic")]
-    if args.len() < 2 {
+    // (A program that starts it without any, as `bash < script`, is its parent. The Finder is none.)
+    if args.len() < 2 && !as_sh && std::os::unix::process::parent_id() == 1 {
         // The windows are Terminal's, at the top of the folder that is "/" (docs/layout.md). It starts this program
         // again in each of them. Without that folder's alias, it is the one above usr/bin, where the Finder starts this.
         use std::os::unix::ffi::OsStrExt as _;

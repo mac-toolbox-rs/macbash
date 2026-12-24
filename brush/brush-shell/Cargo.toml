@@ -23,6 +23,12 @@ name = "brush"
 path = "src/main.rs"
 bench = false
 
+# The utilities without the shell, for other programs to start (Mac OS; src/bin/utils.rs).
+[[bin]]
+name = "utils"
+path = "src/bin/utils.rs"
+bench = false
+
 [[test]]
 name = "brush-compat-tests"
 path = "tests/compat_tests.rs"

@@ -495,6 +495,14 @@ pub fn canonicalize<P: AsRef<Path>>(
 /// Display the permissions of a file
 #[cfg(not(all(unix, not(target_os = "macosclassic"))))]
 pub fn display_permissions(metadata: &fs::Metadata, display_file_type: bool) -> String {
+    #[cfg(target_os = "macosclassic")]
+    return display_permissions_unix(std::os::unix::fs::MetadataExt::mode(metadata), display_file_type);
+    #[cfg(not(target_os = "macosclassic"))]
+    display_permissions_plain(metadata, display_file_type)
+}
+
+#[cfg(not(unix))]
+fn display_permissions_plain(metadata: &fs::Metadata, display_file_type: bool) -> String {
     let write = if metadata.permissions().readonly() {
         '-'
     } else {

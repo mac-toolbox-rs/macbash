@@ -8,10 +8,10 @@ mod double;
 
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
-use std::fs::{self, File, FileTimes, Metadata, OpenOptions};
+use std::fs::{self, File, FileTimes, Metadata, OpenOptions, Permissions};
 use std::io::{self, ErrorKind, Read, Write};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
-use std::os::unix::fs::{FileExt, MetadataExt};
+use std::os::unix::fs::{FileExt, MetadataExt, PermissionsExt};
 use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -84,7 +84,7 @@ impl<'a> Parts<'a> {
             self.take(8)?; // a Mac file has no owner
         }
         if flags & 4 != 0 {
-            self.u32()?; // and no permissions
+            a.run = Some(self.u32()? & 0o100 != 0); // of the permissions, what makes a script one to run
         }
         if flags & 8 != 0 {
             a.times = Some((self.u32()?, self.u32()?));
@@ -96,6 +96,7 @@ impl<'a> Parts<'a> {
 #[derive(Default)]
 struct Attributes {
     size: Option<u64>,
+    run: Option<bool>,
     /// When it was last read and last changed.
     times: Option<(u32, u32)>,
 }
@@ -104,6 +105,12 @@ impl Attributes {
     fn set(&self, file: &File) -> io::Result<()> {
         if let Some(n) = self.size {
             file.set_len(n)?;
+        }
+        if let Some(run) = self.run {
+            let mode = file.metadata()?.permissions().mode();
+            if (mode & 0o111 != 0) != run {
+                file.set_permissions(Permissions::from_mode(if run { mode | 0o111 } else { mode & !0o111 }))?;
+            }
         }
         if let Some((read, changed)) = self.times {
             let at = |t: u32| UNIX_EPOCH + Duration::from_secs(t.into());
@@ -235,6 +242,9 @@ impl Server {
         if has(2) {
             self.early.apply(&path)?;
         }
+        if has(2) && has(8) {
+            Attributes { run: p.attributes()?.run, ..Attributes::default() }.set(&file)?;
+        }
         self.give(Handle::File { file, path, append, times: None })
     }
 
@@ -284,7 +294,7 @@ impl Server {
             Some(Handle::NewSide(side)) => Ok(side.finish(&mut self.early)?),
             Some(Handle::File { file, path, times: times @ Some(_), .. }) => {
                 drop(file);
-                Ok(Attributes { size: None, times }.set(&File::open(path)?)?)
+                Ok(Attributes { times, ..Attributes::default() }.set(&File::open(path)?)?)
             }
             Some(_) => Ok(()),
             None => Err(Fault(FAILURE, "no such handle".into())),
@@ -334,7 +344,7 @@ impl Server {
         if fs::symlink_metadata(path).is_err() && double::target(path).is_some() {
             return Ok(());
         }
-        if fs::metadata(path)?.is_file() && (a.size.is_some() || a.times.is_some()) {
+        if fs::metadata(path)?.is_file() && (a.size.is_some() || a.times.is_some() || a.run.is_some()) {
             a.set(&OpenOptions::new().write(true).open(path)?)?;
         }
         Ok(())

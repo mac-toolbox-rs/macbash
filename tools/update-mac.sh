@@ -9,12 +9,13 @@ folder=$1; new=$(mktemp -d); trap 'rm -rf "$new"' EXIT
 python3 - "$new" <<'END'
 import pathlib, sys; sys.path.insert(0, 'tools')
 from copy_mac import unpack
-from disklib import put_unix
+from disklib import mark, put_unix
 import shutil
 top = pathlib.Path(sys.argv[1]) / 'new'
 def put(source, path):
     target = top / path; target.parent.mkdir(parents=True, exist_ok=True)
     if source is None: target.mkdir(exist_ok=True)
+    elif isinstance(source, str): target.write_text(source); mark(target)
     elif source.is_dir(): shutil.copytree(source, target, dirs_exist_ok=True)
     elif source.suffix == '.bin': unpack(source, target)
     else: shutil.copyfile(source, target)

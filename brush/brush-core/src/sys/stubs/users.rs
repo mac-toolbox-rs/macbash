@@ -18,22 +18,37 @@ pub(crate) fn is_root() -> bool {
 }
 
 pub(crate) fn get_current_uid() -> Result<u32, error::Error> {
+    if cfg!(target_os = "macosclassic") {
+        return Ok(0); // the one user of the Mac, as for the C library
+    }
     Err(error::ErrorKind::NotSupportedOnThisPlatform("getting current uid").into())
 }
 
 pub(crate) fn get_current_gid() -> Result<u32, error::Error> {
+    if cfg!(target_os = "macosclassic") {
+        return Ok(0); // the one user of the Mac, as for the C library
+    }
     Err(error::ErrorKind::NotSupportedOnThisPlatform("getting current gid").into())
 }
 
 pub(crate) fn get_effective_uid() -> Result<u32, error::Error> {
+    if cfg!(target_os = "macosclassic") {
+        return Ok(0); // the one user of the Mac, as for the C library
+    }
     Err(error::ErrorKind::NotSupportedOnThisPlatform("getting effective uid").into())
 }
 
 pub(crate) fn get_effective_gid() -> Result<u32, error::Error> {
+    if cfg!(target_os = "macosclassic") {
+        return Ok(0); // the one user of the Mac, as for the C library
+    }
     Err(error::ErrorKind::NotSupportedOnThisPlatform("getting effective gid").into())
 }
 
 pub(crate) fn get_current_username() -> Result<String, error::Error> {
+    if cfg!(target_os = "macosclassic") {
+        return Ok(std::env::var("USER").unwrap_or_else(|_| "mac".into()));
+    }
     Err(error::ErrorKind::NotSupportedOnThisPlatform("getting current username").into())
 }
 

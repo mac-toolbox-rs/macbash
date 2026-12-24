@@ -1,6 +1,6 @@
-# brush for Mac OS 9
+# MacBash
 
-A Unix-like terminal for Mac OS 9 (PowerPC): the application `Terminal`, and in its windows the shell `bash`. That is
+MacBash is this project's name as a product since 2026-12-24; `docs/macbash.md` is the plan for it. A Unix-like terminal for Mac OS 9 (PowerPC): the application `Terminal`, and in its windows the shell `bash`. That is
 [brush](https://github.com/reubeno/brush) 0.5.0, a shell compatible with GNU Bash but not GNU Bash itself, with 74 utilities of
 [uutils coreutils](https://github.com/uutils/coreutils) built in. It starts Mac applications, and
 command-line programs with standard input and output, pipes, signals and exit statuses. `git`, `ssh`, `cargo`,
@@ -29,6 +29,10 @@ it is one folder, `Unix`, on the startup disk. `docs/layout.md` explains it. On 
 At the prompt: `cargo new app`, `cargo run`, `open -a SimpleText file`, `open folder`, `fetch` (what this Mac is),
 `which NAME`, `clear`, `memstat` (malloc's pool). Command-period or Control-C stops a program, and Control-D ends its input.
 
+**Scripts**: a text file runs once it is marked with `chmod +x` (a Finder flag keeps the mark), by the program in its first line, as
+`#!/bin/sh` or `#!/usr/bin/env bash`. `sh` is bash. Other programs, such as `make` or git's hooks, start scripts, `sh` and the utilities too: the
+Mac has no symbolic links, so `/usr/bin/cp` is a script of one line for `/usr/lib/macbash/utils`, the utilities without the shell.
+
 **Terminal**: File > New (Command-N) opens another session, up to 12. Closing a window ends its session and what runs in it at
 once. Drag over text and choose Edit > Copy; Paste types the clipboard, also several lines. The windows have 80 by 24
 characters, 16 colors, and no scrolling back.
@@ -54,7 +58,7 @@ The last one also pushes to the Mac. Push to another branch than the one that is
 - **Mac files**: git keeps a file's data, not its resource fork or type. An application in a repository does not start after a clone.
   Text comes with Unix line ends (see "Text files").
 - **No editor and no pager**: commit with `git commit -m TEXT`, and look at the log with `git log -10`.
-- **What is left out**: hooks (a text file is no program on the Mac), `gitk` and the Perl parts, `git daemon`, big-file extensions.
+- **What is left out**: `gitk` and the Perl parts, `git daemon`, big-file extensions.
 
 git is `git/` (2.55.0), changed for the Mac in `config.mak.uname`, `run-command.c`, `transport-helper.c` and `compat/macosclassic/`.
 `tools/build-git.sh` builds it, after `tools/build-cargo.sh`, whose curl it uses. git is under GPL version 2: who gives

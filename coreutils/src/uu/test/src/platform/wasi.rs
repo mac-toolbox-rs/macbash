@@ -35,6 +35,11 @@ pub fn path(path: &OsStr, condition: &PathCondition) -> bool {
         PathCondition::SymLink => file_type.is_symlink(),
         PathCondition::NonEmpty => metadata.len() > 0,
         PathCondition::Writable => !metadata.permissions().readonly(),
+        #[cfg(target_os = "macosclassic")]
+        PathCondition::Executable => std::os::unix::fs::MetadataExt::mode(&metadata) & 0o111 != 0,
+        // The one user of the Mac owns every file.
+        #[cfg(target_os = "macosclassic")]
+        PathCondition::UserOwns | PathCondition::GroupOwns => true,
         PathCondition::BlockSpecial
         | PathCondition::CharacterSpecial
         | PathCondition::Fifo

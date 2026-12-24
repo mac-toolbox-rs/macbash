@@ -94,6 +94,8 @@ pub fn install_default_providers() {
     commands.insert("unix2mac".into(), unix2mac);
     #[cfg(target_os = "macosclassic")]
     commands.insert("mac2unix".into(), mac2unix);
+    #[cfg(target_os = "macosclassic")]
+    commands.extend(crate::mac_commands::commands().map(|(name, run)| (name.to_owned(), run)));
 
     install(commands);
 }
@@ -576,6 +578,10 @@ pub fn register_shims<SE: ShellExtensions>(shell: &mut brush_core::Shell<SE>) {
         return;
     };
     for name in registry.keys() {
+        // These need the shell's exported variables, which only a program of its own gets (/usr/bin/env).
+        if cfg!(target_os = "macosclassic") && ["env", "printenv", "nice", "nohup"].contains(&name.as_str()) {
+            continue;
+        }
         shell
             .builtins_mut()
             .register_if_absent(name.clone(), Registration::of::<BundledCommand>());

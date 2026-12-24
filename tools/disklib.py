@@ -1,5 +1,5 @@
 """What make-disk.py and install-disk.py share: a folder's SSH keys, and an HFS Plus volume in a disk image."""
-import contextlib, os, pathlib, plistlib, shutil, struct, subprocess, sys
+import contextlib, os, pathlib, plistlib, re, shutil, struct, subprocess, sys
 root = pathlib.Path(__file__).resolve().parent.parent
 projects = pathlib.Path(os.environ.get('CLASSIC_MAC_PROJECTS', root.parent)); library = projects.parent
 sys.path.insert(0, str(projects / 'toolchain-macos9/test-programs/rust-std'))
@@ -47,6 +47,8 @@ def volume(out, image, size, name):
     def put(source, path):
         target = mount / path; target.parent.mkdir(parents=True, exist_ok=True)
         if source is None: target.mkdir(exist_ok=True)
+        elif isinstance(source, str):       # the text of a script, marked as one to run (chmod +x; the SDK's MAC_EXEC)
+            target.write_text(source); mark(target)
         elif source.is_dir(): shutil.copytree(source, target, dirs_exist_ok=True)
         elif source.suffix == '.bin':
             b = source.read_bytes(); data, rsrc = struct.unpack('>II', b[83:91]); at = 128 + (data + 127) // 128 * 128
@@ -56,6 +58,17 @@ def volume(out, image, size, name):
     try: yield put
     finally: run('hdiutil', 'detach', whole)
 
+def mark(script):
+    """Marks a text file as one to run on the Mac, as chmod +x does there: a Finder flag, the SDK's MAC_EXEC."""
+    run('xattr', '-wx', 'com.apple.FinderInfo', (b'TEXTttxt\0\x40' + bytes(22)).hex(), script)
+
+def utilities():
+    """The names that out/utils.bin answers to: uutils' (brush-coreutils-builtins) and ours (bundled.rs)."""
+    features = (root / 'brush/brush-shell/Cargo.toml').read_text().split('\nexperimental-bundled-coreutils = [')[1].split('\n]')[0]
+    ours = (root / 'brush/brush-shell/src/mac_commands.rs').read_text().split('pub(crate) fn commands()')[1].split('\n    }')[0]
+    names = re.findall(r'builtins/coreutils\.([^"]+)"', features) + re.findall(r'\("(\w+)", \w+\)', ours)
+    return sorted({*names, '[', 'clear', 'mac2unix', 'memstat', 'open', 'shutdown', 'unix2mac', 'which'})
+
 def put_unix(put, top='', rust=False):
     """The folder that is "/" for the programs (docs/layout.md), with cargo, rustc and pef-ld if rust."""
     put(root / 'unix', top.rstrip('/') or '.')
@@ -64,6 +77,9 @@ def put_unix(put, top='', rust=False):
     for name in ('bash', 'fetch', 'git'): put(root / f'out/{name}.bin', f'{top}usr/bin/{name}')
     for name in ('ssh', 'ssh-keygen'): put(root / 'out/ssh.bin', f'{top}usr/bin/{name}')  # it goes by its name
     for name in ('upload-pack', 'receive-pack', 'upload-archive'): put(root / 'out/git-command.bin', f'{top}usr/bin/git-{name}')
+    # The Mac has no symbolic links: one-line scripts give a program its other names.
+    put(root / 'out/utils.bin', top + 'usr/lib/macbash/utils'); put('#!/usr/bin/bash --as-sh\n', top + 'usr/bin/sh')
+    for name in utilities(): put(f'#!/usr/lib/macbash/utils {name}\n', f'{top}usr/bin/{name}')
     put(root / 'out/git-remote-http.bin', top + 'usr/lib/git-core/git-remote-http')
     if rust:
         put_rust(put, top + 'usr/bin/', top + 'usr/lib/rust/')

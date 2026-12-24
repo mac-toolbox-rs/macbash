@@ -61,7 +61,7 @@ pub fn remove_replaced(folder: &Path) {
 
 /// The programs of the folder that is "/", from its top: an update may have put them aside.
 #[cfg(target_os = "macosclassic")]
-const PROGRAMS: [&str; 13] = ["usr/bin/ssh", "usr/bin/ssh-keygen", "Terminal", "usr/bin/bash", "usr/bin/fetch", "usr/bin/git", "usr/bin/git-upload-pack", "usr/bin/git-receive-pack",
+const PROGRAMS: [&str; 14] = ["usr/lib/macbash/utils", "usr/bin/ssh", "usr/bin/ssh-keygen", "Terminal", "usr/bin/bash", "usr/bin/fetch", "usr/bin/git", "usr/bin/git-upload-pack", "usr/bin/git-receive-pack",
     "usr/bin/git-upload-archive", "usr/bin/cargo", "usr/bin/rustc", "usr/bin/pef-ld", "usr/lib/git-core/git-remote-http"];
 
 /// When the Mac starts: removes the programs that were put aside, and what is in /tmp.

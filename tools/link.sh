@@ -11,6 +11,7 @@ done
 case $(basename "$out") in
   sshd*) kind=(--name sshd --type appe --creator SSHd --background-only --size 8192 --min-size 6144 --pool 4096 --stack 262144) ;;
   sftp*) kind=(--name sftp-server --background-only --size 4096 --min-size 3072 --pool 1536 --stack 262144) ;;
+  utils*) kind=(--name utils --background-only --size 6144 --min-size 3072 --pool 1024 --stack 262144) ;;
   cargo*) kind=(--name Cargo --background-only --size 131072 --min-size 131072 --pool 65536 --stack 2097152) ;;
   *) kind=(--name bash --background-only --size 49152 --min-size 40960 --pool 16384 --stack 524288) ;;
 esac
