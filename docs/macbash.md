@@ -30,7 +30,7 @@ file strings stty ps timeout stat m4 bc curl scp sftp ar nm`.
 |---|---|---|
 | `grep`, `sed`, `find`, `xargs`, `diff`, `cmp`, `tar` | uutils' [grep](https://github.com/uutils/grep), [sed](https://github.com/uutils/sed), [findutils](https://github.com/uutils/findutils), [diffutils](https://github.com/uutils/diffutils), [tar](https://github.com/uutils/tar): Rust, like the utilities now, and built into the same two programs | MIT, Apache |
 | `stat`, `timeout`, `stty` | uutils coreutils, which we have: they are off, because they want Unix calls. (`chmod`, `env`, `install`, `id`, `nice`, `nohup`, `tty`, `hostname` have small versions of ours since 2026-12-24) | MIT |
-| `awk` | [the One True AWK](https://github.com/onetrue-awk/awk) (C, small). uutils' awk says that it is unfinished | permissive |
+| `awk` | [the One True AWK](https://github.com/onetrueawk/awk) (C, small). uutils' awk says that it is unfinished | permissive |
 | `make` | GNU make: real makefiles need its extensions | GPL 3 |
 | `nano`, `less` | GNU nano over ncurses; less | GPL 3; own |
 | `vi` | [nextvi](https://github.com/kyx0r/nextvi) (C, needs no ncurses), or vim, much larger | own |
