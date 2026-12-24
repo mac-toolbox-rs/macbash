@@ -12,7 +12,7 @@ Mac's files (SFTP), to other computers.
 ```bash
 tools/build.sh                                       # out/*.bin
 tools/cargo-disk.sh target/try                       # the disks: Mac OS 9.2.1's CD, and Work
-tools/run.py target/try --window --ram 1024          # QEMU, in a window (--no-window: for SSH alone)
+tools/run.py target/try --window --ram 1472          # QEMU, in a window (--no-window: for SSH alone)
 tools/ssh.sh target/try                              # in another terminal: a prompt
 tools/ssh.sh target/try 'cd app && cargo build'      # or one command, with its output and exit status
 sftp -F target/try/ssh/config mac                    # its files; scp -F ... too
@@ -112,10 +112,10 @@ There is no forwarding, no agent and no compression, and the client's variables 
   has our changes: `git diff 82af9d5 a9f0841`, and later commits more.
   `vendor/sunset-0.6.0` is the SSH protocol, changed for a server like this one (larger windows, the status of a
   program, the size of a terminal). `vendor/libc` is for the crates, `vendor/libc-std` for std.
-- `tools/prepare.sh`: builds the C library from the branch `brush-build` of `../clang-retro-mac-sdk` (a
-  local merge of mac-sdk's `main` with its open PRs 2 (an earlier state), 4 and 5, and fixes for long names and `macfile.h`), and copies Rust's
-  standard library from `../rust-lang-rust` with
-  `../toolchain-macos9/test-programs/self-host/command/std-command.patch` (`std::process::Command`).
+- `tools/prepare.sh`: builds the C library, and copies Rust's standard library, from `main` of mac-toolbox-rs/mac-sdk and
+  mac-toolbox-rs/rust as they were fetched last (`git fetch fork` in `../clang-retro-mac-sdk` and `../rust-lang-rust`). It does not
+  matter what those folders have checked out. `SDK_REF` and `RUST_REF` name another commit. The compiler, clang and
+  picolibc are what is built or checked out in the folders beside this one.
 - `tools/run.py`: also runs without a window and types: `run.py FOLDER SECONDS "ls -l" "@wait 2" "@shot a"`.
 - `terminal/`: Terminal, one file of C. Its memory is static, so sessions that come and go leave no holes.
 - `fetch/`: [fastfetch](https://github.com/fastfetch-cli/fastfetch) 2.73.1 (MIT), as the command `fetch`. The Mac's part is
@@ -176,8 +176,8 @@ the environment makes each program print its use when it ends.
   stops it).
 - `&` jobs have no process number, so `kill %1` does not work.
 - Terminal has no scrolling back. No `find`, `grep`, `sed`, `awk` or `vi`.
-- rustc takes a 400 MB partition, so cargo needs a Mac with 1 GB. That is not enough to link a proc macro crate with `syn`
-  (`~/window`): pef-ld then ends with "out of memory".
+- rustc takes a 400 MB partition, and pef-ld runs beside it. With 1 GB even a new project does not link: pef-ld
+  ends with `std::bad_alloc` (QEMU, 2026-12-24). With 1472 MB it does. A proc macro crate with `syn` (`~/window`) needs that too.
 - If a build is cut off (an SSH connection that ends), its rustc may still run. Wait for it before the next `cargo build`: two that
   write the same file leave a damaged one, and rustc then panics. `cargo clean` helps.
 - Names with Mac characters (`QuickDraw™ 3D`) reach programs in MacRoman, not UTF-8: `ls` shows them as

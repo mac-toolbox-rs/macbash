@@ -3,7 +3,7 @@
 . "$(dirname "$0")/env.sh"
 export RUSTC=$RUST/build/host/stage1/bin/rustc RUSTC_BOOTSTRAP=1
 export __CARGO_TESTS_ONLY_SRC_ROOT=$ROOT/target/std/library
-export MAC_CLANG=$CLANG MAC_SDK=$SDK CARGO_TARGET_DIR=$ROOT/target/cargo
+export MAC_CLANG=$CLANG MAC_SDK=$ROOT/target/sdk CARGO_TARGET_DIR=$ROOT/target/cargo
 # Small: Mac OS reads a program whole each time it starts.
 export RUSTFLAGS="-C linker=$ROOT/tools/link.sh -C code-model=large -C panic=unwind"
 export CARGO_PROFILE_RELEASE_PANIC=unwind CARGO_PROFILE_RELEASE_LTO=${LTO:-fat}

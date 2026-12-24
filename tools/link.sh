@@ -15,5 +15,5 @@ case $(basename "$out") in
   *) kind=(--name bash --background-only --size 49152 --min-size 40960 --pool 16384 --stack 524288) ;;
 esac
 exec "$PEF_LD" -o "$out" --pef "$out.pef" --map "$out.map" --entry __crt_main \
-  --imports "$SDK/tools/link/imports.json" "${kind[@]}" \
+  --imports "$ROOT/target/sdk/tools/link/imports.json" "${kind[@]}" \
   "${args[@]}" $EXTRA_OBJECT -L"$ROOT/target/lib/ppc" -L"$UNWIND" -lunwind -lmacconsole -lmacos -lc -lmacrt
