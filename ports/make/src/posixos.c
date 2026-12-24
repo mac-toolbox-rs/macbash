@@ -14,6 +14,9 @@ A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
 You should have received a copy of the GNU General Public License along with
 this program.  If not, see <https://www.gnu.org/licenses/>.  */
 
+#ifdef macintosh
+#include <poll.h>
+#endif
 #include "makeint.h"
 
 #include <stdio.h>
@@ -608,6 +611,14 @@ jobserver_acquire (int timeout)
   char intake;
   int got_token;
   int saved_errno;
+
+#ifdef macintosh
+  /* A child that ends does not interrupt a read here.  Wait for a token a short while; then the caller looks for
+     children that have ended, and comes back.  */
+  struct pollfd wait = { .fd = job_rfd, .events = POLLIN };
+  if (poll (&wait, 1, 30) <= 0)
+    return 0;
+#endif
 
   /* Set interruptible system calls, and read() for a job token.  */
   set_child_handler_action_flags (1, timeout);

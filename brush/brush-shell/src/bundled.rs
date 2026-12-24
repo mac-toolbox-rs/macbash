@@ -77,7 +77,10 @@ pub fn install_default_providers() {
     let mut commands: HashMap<String, BundledFn> = HashMap::new();
 
     #[cfg(feature = "experimental-bundled-coreutils")]
-    commands.extend(brush_coreutils_builtins::bundled_commands());
+    {
+        commands.extend(brush_coreutils_builtins::bundled_commands());
+        commands.extend(macbash_tools::commands().map(|(name, run)| (name.to_owned(), run)));
+    }
 
     #[cfg(target_os = "macosclassic")]
     commands.insert("memstat".into(), memstat);
@@ -99,6 +102,10 @@ pub fn install_default_providers() {
 
     install(commands);
 }
+
+/// The utilities that are in the program `utils` and not in the shell.
+#[cfg(feature = "experimental-bundled-coreutils")]
+pub use macbash_tools::programs;
 
 /// Prints the state of malloc's pool (macmem.h, struct __mac_memory_info).
 #[cfg(target_os = "macosclassic")]
@@ -543,6 +550,8 @@ fn run_in_process<SE: ShellExtensions>(
             assert!(saved > 2 && dup2(*f, *i) == *i);
             saved
         })).collect();
+        #[cfg(feature = "experimental-bundled-coreutils")]
+        macbash_tools::set_name(&name);
         let tool = || std::panic::catch_unwind(|| func(argv)).unwrap_or(101);
         let code = brush_core::sys::signal::run_tool(tool).unwrap_or(130);
         let _ = std::io::stdout().flush();

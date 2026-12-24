@@ -122,6 +122,16 @@ fn usage_error(code: i32, msg: impl Into<String>) -> Box<dyn uucore::error::UErr
     uucore::error::USimpleError::new(code, msg)
 }
 
+/// Goes to the folder of -C. The archive is open by then, so its name is from where the command started. Unlike GNU
+/// tar's, one -C is for all files, wherever it stands.
+fn enter(matches: &clap::ArgMatches) -> UResult<()> {
+    if let Some(dir) = matches.get_one::<PathBuf>("directory") {
+        std::env::set_current_dir(dir)
+            .map_err(|e| uucore::error::USimpleError::new(2, format!("{}: {e}", dir.display())))?;
+    }
+    Ok(())
+}
+
 #[uucore::main]
 pub fn uumain(args: impl uucore::Args) -> UResult<()> {
     // Collect args - the test framework may add util_name as args[1], so skip it if present
@@ -192,10 +202,12 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
 
         let compression = explicit_compression.unwrap_or(CompressionMode::Auto);
         return if archive_path == Path::new("-") {
+            enter(&matches)?;
             operations::extract::extract_archive(io::stdin(), verbose, compression)
         } else {
             let file =
                 File::open(archive_path).map_err(|e| TarError::from_io_error(e, archive_path))?;
+            enter(&matches)?;
             operations::extract::extract_archive(file, verbose, compression)
         };
     }
@@ -228,6 +240,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
             if io::stdout().is_terminal() {
                 Err(TarError::RefuseWriteArchiveToTerminal.into())
             } else {
+                enter(&matches)?;
                 let output = io::stdout().lock();
                 let status_output = io::stderr();
                 operations::create::create_archive(output, status_output, &files, &options)
@@ -237,6 +250,7 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
                 path: archive_path.clone(),
                 source: e,
             })?;
+            enter(&matches)?;
             let status_output = io::stdout().lock();
             operations::create::create_archive(output, status_output, &files, &options)
         };
@@ -308,7 +322,7 @@ fn read_file_list(list: &Path) -> UResult<Vec<PathBuf>> {
     content
         .split(|&byte| byte == b'\n')
         .filter(|line| !line.is_empty())
-        .map(|line| Ok(PathBuf::from(uucore::os_str_from_bytes(line)?.into_owned())))
+        .map(|line| Ok(PathBuf::from(uucore::os_str_from_bytes(line)?.to_os_string())))
         .collect()
 }
 
@@ -337,6 +351,8 @@ pub fn uu_app() -> Command {
                 -P --"absolute-names"
                 "Don't strip leading '/'s from file names"
             ),
+            arg!(-C --directory <DIR> "Change to DIR before archiving or extracting")
+                .value_parser(clap::value_parser!(PathBuf)),
             // Compression options
             arg!(-z --gzip "Filter through gzip").conflicts_with("zstd"),
             // arg!(-j --bzip2 "Filter through bzip2"),

@@ -70,8 +70,8 @@ fn main() -> ExitCode {
     };
 
     match util_name.as_encoded_bytes() {
-        name if name.ends_with(b"diff") => diff::main(args),
-        name if name.ends_with(b"cmp") => cmp::main(args),
+        name if name.ends_with(b"diff") => ExitCode::from(diff::main(args) as u8),
+        name if name.ends_with(b"cmp") => ExitCode::from(cmp::main(args) as u8),
         name => {
             use std::io::{stderr, Write as _};
             let _ = writeln!(

@@ -1160,11 +1160,11 @@ temp_stdin_unlink ()
     }
 }
 
-#ifdef MK_OS_ZOS
+#if defined MK_OS_ZOS || defined macintosh   /* main gets no third argument */
 extern char **environ;
 #endif
 
-#if defined(_AMIGA) || defined(MK_OS_ZOS)
+#if defined(_AMIGA) || defined(MK_OS_ZOS) || defined macintosh
 int
 main (int argc, char **argv)
 #else
@@ -1482,7 +1482,7 @@ main (int argc, char **argv, char **envp)
      done before $(MAKE) is figured out so its definitions will not be
      from the environment.  */
 
-#ifdef MK_OS_ZOS
+#if defined MK_OS_ZOS || defined macintosh   /* main gets no third argument */
   char **envp = environ;
 #endif
 

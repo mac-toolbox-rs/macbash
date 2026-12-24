@@ -4,6 +4,10 @@
 // license that can be found in the LICENSE file or at
 // https://opensource.org/licenses/MIT.
 
+#[cfg(target_os = "macosclassic")]
+use crate::mac_users as entries;
+#[cfg(all(unix, not(target_os = "macosclassic")))]
+use uucore::entries;
 use std::borrow::Cow;
 use std::error::Error;
 use std::fs::{self, File};
@@ -594,7 +598,7 @@ fn format_directive<'entry>(
         FormatDirective::Group { as_name } => {
             let gid = meta()?.gid();
             if *as_name {
-                uucore::entries::gid2grp(gid).unwrap_or_else(|_| gid.to_string())
+                entries::gid2grp(gid).unwrap_or_else(|_| gid.to_string())
             } else {
                 gid.to_string()
             }
@@ -694,7 +698,7 @@ fn format_directive<'entry>(
         FormatDirective::User { as_name } => {
             let uid = meta()?.uid();
             if *as_name {
-                uucore::entries::uid2usr(uid).unwrap_or_else(|_| uid.to_string())
+                entries::uid2usr(uid).unwrap_or_else(|_| uid.to_string())
             } else {
                 uid.to_string()
             }
@@ -1555,10 +1559,10 @@ mod tests {
         File::create(temp_dir.path().join(new_file_name)).expect("create temp file");
 
         let uid = unsafe { uucore::libc::getuid() };
-        let user = uucore::entries::uid2usr(uid).unwrap_or(uid.to_string());
+        let user = entries::uid2usr(uid).unwrap_or(uid.to_string());
 
         let gid = unsafe { uucore::libc::getgid() };
-        let group = uucore::entries::gid2grp(gid).unwrap_or(gid.to_string());
+        let group = entries::gid2grp(gid).unwrap_or(gid.to_string());
 
         let file_info = get_dir_entry_for(&temp_dir_path, new_file_name);
         let deps = FakeDependencies::new();

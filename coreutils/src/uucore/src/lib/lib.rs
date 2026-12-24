@@ -369,15 +369,41 @@ static UTIL_NAME: LazyLock<String> = LazyLock::new(|| {
         .into_owned()
 });
 
+// In Mac OS 9 the shell runs one utility after another in one process, so the name changes.
+#[cfg(target_os = "macosclassic")]
+static UTILITY_NAMES: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
+#[cfg(not(target_os = "macosclassic"))]
 static UTILITY_NAME_OVERRIDE: OnceLock<String> = OnceLock::new();
 
 /// Set the name used in diagnostics before dispatching a utility.
+/// The last name set is the one used.
+#[cfg(target_os = "macosclassic")]
+pub fn set_utility_name(name: String) {
+    let mut names = UTILITY_NAMES.lock().unwrap();
+    // Each name is kept once, for the lifetime of the process; the last in the list is the current one.
+    let kept = match names.iter().position(|n| *n == name) {
+        Some(i) => names.remove(i),
+        None => name.leak(),
+    };
+    names.push(kept);
+}
+
+/// Set the name used in diagnostics before dispatching a utility.
 /// The first explicit name is retained for the lifetime of the process.
+#[cfg(not(target_os = "macosclassic"))]
 pub fn set_utility_name(name: String) {
     let _ = UTILITY_NAME_OVERRIDE.set(name);
 }
 
 /// Derive the utility name.
+#[cfg(target_os = "macosclassic")]
+pub fn util_name() -> &'static str {
+    let last = UTILITY_NAMES.lock().unwrap().last().copied();
+    last.unwrap_or_else(|| &*UTIL_NAME)
+}
+
+/// Derive the utility name.
+#[cfg(not(target_os = "macosclassic"))]
 pub fn util_name() -> &'static str {
     UTILITY_NAME_OVERRIDE
         .get()
@@ -398,6 +424,10 @@ static EXECUTION_PHRASE: LazyLock<String> = LazyLock::new(|| {
 
 /// Derive the complete execution phrase for "usage".
 pub fn execution_phrase() -> &'static str {
+    #[cfg(target_os = "macosclassic")]
+    if !UTILITY_NAMES.lock().unwrap().is_empty() {
+        return util_name();
+    }
     &EXECUTION_PHRASE
 }
 

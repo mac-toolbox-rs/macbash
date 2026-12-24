@@ -4,11 +4,10 @@
 // files that was distributed with this source code.
 
 use crate::utils::format_failure_to_read_input_file;
-use std::env::{self, ArgsOs};
+use std::env;
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, BufWriter, Read, Write};
 use std::iter::Peekable;
-use std::process::ExitCode;
 use std::{cmp, fs, io};
 
 #[cfg(unix)]
@@ -19,6 +18,9 @@ use std::os::unix::fs::MetadataExt;
 
 #[cfg(target_os = "windows")]
 use std::os::windows::fs::MetadataExt;
+
+/// Marks the text of `--help`, which is no error.
+const HELP: &str = "\0help";
 
 /// for --bytes, so really large number limits can be expressed, like 1Y.
 pub type BytesLimitU64 = u64;
@@ -213,8 +215,7 @@ pub fn parse_params<I: Iterator<Item = OsString>>(mut opts: Peekable<I>) -> Resu
             continue;
         }
         if param == "--help" {
-            println!("{}", usage_string(&executable_str));
-            std::process::exit(0);
+            return Err(HELP.to_string() + &usage_string(&executable_str));
         }
         if param_str.starts_with('-') {
             return Err(format!("unrecognized option '{}'", param.to_string_lossy()));
@@ -448,29 +449,33 @@ pub fn cmp(params: &Params) -> Result<Cmp, String> {
 //     An exit status of 0 means no differences were found,
 //     1 means some differences were found,
 //     and 2 means trouble.
-pub fn main(opts: Peekable<ArgsOs>) -> ExitCode {
+pub fn main<I: Iterator<Item = OsString>>(opts: Peekable<I>) -> i32 {
     let params = match parse_params(opts) {
         Ok(param) => param,
         Err(e) => {
+            if let Some(usage) = e.strip_prefix(HELP) {
+                println!("{usage}");
+                return 0;
+            }
             eprintln!("{e}");
-            return ExitCode::from(2);
+            return 2;
         }
     };
 
     if params.from == "-" && params.to == "-"
         || same_file::is_same_file(&params.from, &params.to).unwrap_or(false)
     {
-        return ExitCode::SUCCESS;
+        return 0;
     }
 
     match cmp(&params) {
-        Ok(Cmp::Equal) => ExitCode::SUCCESS,
-        Ok(Cmp::Different) => ExitCode::from(1),
+        Ok(Cmp::Equal) => 0,
+        Ok(Cmp::Different) => 1,
         Err(e) => {
             if !params.quiet {
                 eprintln!("{e}");
             }
-            ExitCode::from(2)
+            2
         }
     }
 }

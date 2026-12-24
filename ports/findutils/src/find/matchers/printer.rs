@@ -58,7 +58,7 @@ impl Printer {
                 return;
             }
             if e.kind() == std::io::ErrorKind::BrokenPipe {
-                std::process::exit(0);
+                return;
             }
             writeln!(
                 &mut stderr(),

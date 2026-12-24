@@ -471,7 +471,13 @@ impl<'a> LineReader<'a> {
 
         let file = File::open(path)?;
 
-        #[cfg(unix)]
+        // Classic Mac OS reads a mapped file into memory whole and keeps it open: no gain, and mv and patch could not replace it.
+        #[cfg(target_os = "macosclassic")]
+        {
+            line_reader_read_input(file)
+        }
+
+        #[cfg(all(unix, not(target_os = "macosclassic")))]
         {
             match unsafe { Mmap::map(&file) } {
                 Ok(mapped_file) => {

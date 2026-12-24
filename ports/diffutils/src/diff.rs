@@ -6,23 +6,24 @@
 use crate::params::{parse_params, Format};
 use crate::utils::report_failure_to_read_input_file;
 use crate::{context_diff, ed_diff, normal_diff, side_diff, unified_diff};
-use std::env::ArgsOs;
 use std::ffi::OsString;
 use std::fs;
 use std::io::{self, stdout, Read, Write};
 use std::iter::Peekable;
-use std::process::{exit, ExitCode};
 
 // Exit codes are documented at
 // https://www.gnu.org/software/diffutils/manual/html_node/Invoking-diff.html.
 //     An exit status of 0 means no differences were found,
 //     1 means some differences were found,
 //     and 2 means trouble.
-pub fn main(opts: Peekable<ArgsOs>) -> ExitCode {
-    let params = parse_params(opts).unwrap_or_else(|error| {
-        eprintln!("{error}");
-        exit(2);
-    });
+pub fn main<I: Iterator<Item = OsString>>(opts: Peekable<I>) -> i32 {
+    let params = match parse_params(opts) {
+        Ok(params) => params,
+        Err(error) => {
+            eprintln!("{error}");
+            return 2;
+        }
+    };
     // if from and to are the same file, no need to perform any comparison
     let maybe_report_identical_files = || {
         if params.report_identical_files {
@@ -37,7 +38,7 @@ pub fn main(opts: Peekable<ArgsOs>) -> ExitCode {
         || same_file::is_same_file(&params.from, &params.to).unwrap_or(false)
     {
         maybe_report_identical_files();
-        return ExitCode::SUCCESS;
+        return 0;
     }
 
     // read files
@@ -67,7 +68,7 @@ pub fn main(opts: Peekable<ArgsOs>) -> ExitCode {
         }
     };
     if io_error {
-        return ExitCode::from(2);
+        return 2;
     }
 
     // run diff
@@ -75,10 +76,13 @@ pub fn main(opts: Peekable<ArgsOs>) -> ExitCode {
         Format::Normal => normal_diff::diff(&from_content, &to_content, &params),
         Format::Unified => unified_diff::diff(&from_content, &to_content, &params),
         Format::Context => context_diff::diff(&from_content, &to_content, &params),
-        Format::Ed => ed_diff::diff(&from_content, &to_content, &params).unwrap_or_else(|error| {
-            eprintln!("{error}");
-            exit(2);
-        }),
+        Format::Ed => match ed_diff::diff(&from_content, &to_content, &params) {
+            Ok(result) => result,
+            Err(error) => {
+                eprintln!("{error}");
+                return 2;
+            }
+        },
         Format::SideBySide => {
             let mut output = stdout().lock();
             side_diff::diff(&from_content, &to_content, &mut output, &params)
@@ -95,8 +99,8 @@ pub fn main(opts: Peekable<ArgsOs>) -> ExitCode {
     }
     if result.is_empty() {
         maybe_report_identical_files();
-        ExitCode::SUCCESS
+        0
     } else {
-        ExitCode::from(1)
+        1
     }
 }

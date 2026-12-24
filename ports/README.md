@@ -16,3 +16,17 @@ The GNU ones were checked with their signatures and the GNU keyring; the others 
 | `patch` | 2.8 | https://ftp.gnu.org/gnu/patch/ | GPL 3 or later | `308a4983ff324521b9b21310bfc2398ca861798f02307c79eb99bb0e0d2bf980` |
 | `sed` | 0.3.0 | https://github.com/uutils/sed | MIT | `d879d292ff93f4f769f299fb183be69d3ea6bcedeb2a698d944595ebc3a8dd6c` |
 | `tar` | c7d45d2 | https://github.com/uutils/tar | MIT | `0b4611ab2c040afd6c9234c929b02317c3631ae3fc5c2b0774a1f9d198837c84` |
+
+## How they are built
+
+- **Rust** (`grep`, `sed`, `findutils`, `diffutils`, `tar`): the crate `tools/` gives them to the shell and to `utils` as functions, so
+  `tools/build.sh` builds them. The shell runs them inside itself: none may call `exit`. `tar` is only in `utils`.
+- **C** (`awk`, `gzip`, `make`, `nano` over `ncurses`, `patch`): `tools/build-ports.sh [NAME...]`, a program each in `out/`. It runs their `configure` with
+  `tools/mac-cc` as the compiler; `tools/ports.cache` has the answers that `configure` cannot find out on another computer, and
+  `compat/` the few functions that our C library lacks. ncurses has the terminals built in, from this computer's `infocmp`.
+
+What was changed: `git log -p -- ports/NAME` after the import. The larger ones:
+
+- `make`: `main` has no third argument on the Mac (`environ` instead), and no signal ends a wait for a free job, so it looks every 30 ms.
+- `sed`: reads files instead of mapping them, as a mapped file stays open, and `mv` and `patch` cannot replace an open file.
+- `tar`: has `-C` now.

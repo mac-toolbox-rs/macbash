@@ -46,7 +46,8 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
     // default matches in tests.
     if !matches.args_present() {
         let _ = uu_app().print_help();
-        std::process::exit(1);
+        uucore::error::set_exit_code(1);
+        return Ok(());
     }
 
     let (scripts, files) = get_scripts_files(&matches)?;

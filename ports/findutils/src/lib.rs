@@ -5,6 +5,8 @@
 // https://opensource.org/licenses/MIT.
 
 pub mod find;
+#[cfg(target_os = "macosclassic")]
+mod mac_users;
 pub mod locate;
 pub mod updatedb;
 pub mod xargs;

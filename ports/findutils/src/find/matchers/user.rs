@@ -6,6 +6,9 @@
 use super::{ComparableValue, Matcher, MatcherIO, WalkEntry};
 
 #[cfg(unix)]
+#[cfg(target_os = "macosclassic")]
+use crate::mac_users::User;
+#[cfg(not(target_os = "macosclassic"))]
 use nix::unistd::User;
 #[cfg(unix)]
 use std::os::unix::fs::MetadataExt;

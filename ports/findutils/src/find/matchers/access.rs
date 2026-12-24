@@ -4,7 +4,29 @@
 // license that can be found in the LICENSE file or at
 // https://opensource.org/licenses/MIT.
 
+#[cfg(not(target_os = "macosclassic"))]
 use faccess::PathExt;
+
+/// faccess needs `faccessat`, which classic Mac OS does not have.
+#[cfg(target_os = "macosclassic")]
+trait PathExt {
+    fn readable(&self) -> bool;
+    fn writable(&self) -> bool;
+    fn executable(&self) -> bool;
+}
+
+#[cfg(target_os = "macosclassic")]
+impl PathExt for std::path::Path {
+    fn readable(&self) -> bool {
+        nix::unistd::access(self, nix::unistd::AccessFlags::R_OK).is_ok()
+    }
+    fn writable(&self) -> bool {
+        nix::unistd::access(self, nix::unistd::AccessFlags::W_OK).is_ok()
+    }
+    fn executable(&self) -> bool {
+        nix::unistd::access(self, nix::unistd::AccessFlags::X_OK).is_ok()
+    }
+}
 
 use super::{Matcher, MatcherIO, WalkEntry};
 

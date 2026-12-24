@@ -3,6 +3,10 @@
 // For the full copyright and license information, please view the LICENSE
 // file that was distributed with this source code.
 
+#[cfg(target_os = "macosclassic")]
+use crate::mac_users as entries;
+#[cfg(all(unix, not(target_os = "macosclassic")))]
+use uucore::entries;
 use chrono::DateTime;
 use std::{
     fs::File,
@@ -77,9 +81,9 @@ impl Ls {
         // (unmapped owner) — matching GNU find, which never crashes. uucore::entries
         // serializes the non-thread-safe getpwuid/getgrgid behind a mutex.
         let user =
-            uucore::entries::uid2usr(metadata.uid()).unwrap_or_else(|_| metadata.uid().to_string());
+            entries::uid2usr(metadata.uid()).unwrap_or_else(|_| metadata.uid().to_string());
         let group =
-            uucore::entries::gid2grp(metadata.gid()).unwrap_or_else(|_| metadata.gid().to_string());
+            entries::gid2grp(metadata.gid()).unwrap_or_else(|_| metadata.gid().to_string());
         let size = metadata.size();
         let last_modified = {
             let system_time = metadata.modified().unwrap();

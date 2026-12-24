@@ -1,0 +1,31 @@
+[package]
+name = "macbash-tools"
+description = "grep, sed, find, xargs, diff, cmp and tar for MacBash's utilities"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+uu_grep = { path = "../grep" }
+sed = { path = "../sed" }
+findutils = { path = "../findutils" }
+diffutils = { path = "../diffutils" }
+uu_tar = { path = "../tar/src/uu/tar" }
+uucore = { version = "0.13.0", path = "../../coreutils/src/uucore" }
+
+[workspace]
+[patch.crates-io]
+libc = { path = "../../vendor/libc" }
+rustix = { path = "../../vendor/rustix-1.1.7" }
+nix = { path = "../../vendor/nix-0.32.0" }
+getrandom02 = { package = "getrandom", path = "../../vendor/getrandom-0.2.17" }
+getrandom04 = { package = "getrandom", path = "../../vendor/getrandom-0.4.4" }
+filetime = { path = "../../vendor/filetime-0.2.30" }
+terminal_size = { path = "../../vendor/terminal_size-0.4.4" }
+platform-info = { path = "../../vendor/platform-info-2.2.1" }
+ctrlc = { path = "../../vendor/ctrlc-3.5.4" }
+memmap2 = { path = "../../vendor/memmap2-0.9.12" }
+cached = { path = "../../vendor/cached-2.0.2" }
+errno = { path = "../../vendor/errno-0.3.15" }
+argmax = { path = "../../vendor/argmax-0.4.0" }

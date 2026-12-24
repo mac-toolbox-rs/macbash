@@ -25,11 +25,13 @@ fn which(names: &[OsString]) -> i32 {
 fn main() {
     let mut args: Vec<OsString> = std::env::args_os().skip(1).collect();
     brush_shell::bundled::install_default_providers();
-    let commands = brush_shell::bundled::registry();
+    let mut commands = brush_shell::bundled::registry().cloned().unwrap_or_default();
+    #[cfg(feature = "experimental-bundled-coreutils")]
+    commands.extend(brush_shell::bundled::programs().map(|(name, run)| (name.to_owned(), run)));
     let code = match args.first().map(|a| a.to_string_lossy().into_owned()).as_deref() {
         // The names, for the disks' maker and the installer
         None | Some("--list") => {
-            let mut names: Vec<_> = commands.into_iter().flat_map(|c| c.keys()).collect();
+            let mut names: Vec<_> = commands.keys().collect();
             names.sort();
             for name in names {
                 println!("{name}");
@@ -38,7 +40,9 @@ fn main() {
         }
         Some("which") => which(args.get(2..).unwrap_or_default()),
         Some(name) => {
-            if let Some(run) = commands.and_then(|c| c.get(name)) {
+            if let Some(run) = commands.get(name) {
+                #[cfg(feature = "experimental-bundled-coreutils")]
+                macbash_tools::set_name(name);
                 if args.len() > 1 {
                     args.remove(1);
                 }

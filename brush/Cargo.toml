@@ -144,3 +144,4 @@ ctrlc = { path = "../vendor/ctrlc-3.5.4" }
 memmap2 = { path = "../vendor/memmap2-0.9.12" }
 cached = { path = "../vendor/cached-2.0.2" }
 errno = { path = "../vendor/errno-0.3.15" }
+argmax = { path = "../vendor/argmax-0.4.0" }

@@ -1,0 +1,5 @@
+# What the configure scripts of ports/ cannot find out when they do not run on Mac OS 9.
+# The header is there and the function is not: gnulib uses its own with its own.
+ac_cv_header_glob_h=${ac_cv_header_glob_h=no}
+# make's named pipe for parallel jobs: it opens both ends itself, which does not come back on the Mac. An unnamed one does.
+ac_cv_func_mkfifo=${ac_cv_func_mkfifo=no}

@@ -65,6 +65,7 @@ static noreturn void fpecatch(int n
 	const char *mesg = NULL;
 
 	switch (si->si_code) {
+#ifdef FPE_INTDIV	/* classic Mac OS has no codes */
 	case FPE_INTDIV:
 		mesg = "Integer divide by zero";
 		break;
@@ -89,6 +90,7 @@ static noreturn void fpecatch(int n
 	case FPE_FLTSUB:
 		mesg = "Subscript out of range";
 		break;
+#endif
 	case 0:
 	default:
 		mesg = "Unknown error";
