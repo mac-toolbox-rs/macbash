@@ -142,7 +142,11 @@ static struct child_process *get_helper(struct transport *transport)
 	helper->in = -1;
 	helper->out = -1;
 	helper->err = 0;
+#ifdef GIT_MACOS_CLASSIC	/* one program for both: the Mac has no links */
+	strvec_pushf(&helper->args, "remote-%s", !strcmp(data->name, "https") ? "http" : data->name);
+#else
 	strvec_pushf(&helper->args, "remote-%s", data->name);
+#endif
 	strvec_push(&helper->args, transport->remote->name);
 	strvec_push(&helper->args, remove_ext_force(transport->url));
 	helper->git_cmd = 1;

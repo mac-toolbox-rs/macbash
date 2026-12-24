@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+"""mac-cc ARGS...: clang for Mac OS 9 as a Unix makefile calls it. Compiles with -c; else links the objects and
+archives to a program (MacBinary) with pef-ld. MAC_LINK has more words for pef-ld (--size ...)."""
+import os, pathlib, shlex, subprocess, sys
+root = pathlib.Path(__file__).resolve().parent.parent; sdk = root / 'target/sdk'
+projects = pathlib.Path(os.environ.get('CLASSIC_MAC_PROJECTS', root.parent))
+clang = os.environ.setdefault('CLANG', str(projects / 'clang-retro-llvm/build/bin/clang')); a = sys.argv[1:]
+if '-c' in a or '-E' in a:
+    sys.exit(subprocess.run([clang, '--target=powerpc-apple-macos9', '-ffunction-sections', '-fdata-sections', '-isystem', root / 'target/lib/include', '-isystem', sdk / 'include', *a]).returncode)
+out = a[a.index('-o') + 1]; files = [x for x in a if x.endswith(('.o', '.a')) and x != out]
+lib = root / 'target/lib/ppc'; unwind = projects / 'toolchain-macos9/test-programs/rust-std/clib/gc/ppc'
+sys.exit(subprocess.run([os.environ.get('PEF_LD', root / 'host/pef-ld'), '-o', out, '--pef', out + '.pef', '--map', out + '.map', '--entry', '__crt_main', '--imports', sdk / 'tools/link/imports.json',
+  '--name', pathlib.Path(out).name, '--background-only', *shlex.split(os.environ.get('MAC_LINK', '--size 8192')), *files, f'-L{lib}', f'-L{unwind}', '-lunwind', '-lmacconsole', '-lmacos', '-lc', '-lmacrt']).returncode)

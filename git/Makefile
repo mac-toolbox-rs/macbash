@@ -1050,8 +1050,6 @@ endif
 GENERATED_H += command-list.h
 GENERATED_H += config-list.h
 GENERATED_H += hook-list.h
-GENERATED_H += $(UNIT_TEST_DIR)/clar-decls.h
-GENERATED_H += $(UNIT_TEST_DIR)/clar.suite
 
 .PHONY: generated-hdrs
 generated-hdrs: $(GENERATED_H)
@@ -3590,7 +3588,7 @@ coccicheck-pending: $(COCCICHECK_PATCHES_PENDING_INTREE)
 # only there to contain directory-specific rules and variables
 ## gitweb/Makefile inclusion:
 MAK_DIR_GITWEB = gitweb/
-include gitweb/Makefile
+-include gitweb/Makefile
 
 .PHONY: gitweb
 gitweb: $(MAK_DIR_GITWEB_ALL)

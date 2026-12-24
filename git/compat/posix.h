@@ -548,4 +548,11 @@ int git_access(const char *path, int mode);
 # endif
 #endif
 
+#ifdef GIT_MACOS_CLASSIC
+int git_mac_chmod(const char *path, mode_t mode);
+int git_mac_fchmod(int fd, mode_t mode);
+#define chmod git_mac_chmod
+#define fchmod git_mac_fchmod
+#endif
+
 #endif /* COMPAT_POSIX_H */

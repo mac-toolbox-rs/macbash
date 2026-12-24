@@ -18,6 +18,13 @@
 #include "packfile.h"
 #include "compat/nonblock.h"
 
+#ifdef GIT_MACOS_CLASSIC
+#include <spawn.h>
+/* The one that git runs with; SHELL_PATH is the one it was made with. */
+#undef SHELL_PATH
+#define SHELL_PATH "/usr/bin/bash"
+#endif
+
 void child_process_init(struct child_process *child)
 {
 	struct child_process blank = CHILD_PROCESS_INIT;
@@ -496,6 +503,7 @@ static char **prep_childenv(const char *const *deltaenv)
 	return childenv;
 }
 
+#ifndef GIT_MACOS_CLASSIC
 struct atfork_state {
 #ifndef NO_PTHREADS
 	int cs;
@@ -545,6 +553,7 @@ static void atfork_parent(struct atfork_state *as)
 		"restoring signal mask");
 #endif
 }
+#endif /* GIT_MACOS_CLASSIC */
 
 #endif /* GIT_WINDOWS_NATIVE */
 
@@ -745,7 +754,83 @@ fail_pipe:
 	if (cmd->odb_to_close)
 		odb_close(cmd->odb_to_close);
 
-#ifndef GIT_WINDOWS_NATIVE
+#if defined(GIT_MACOS_CLASSIC)
+{
+	/* Mac OS starts a program of its own: there is no fork. */
+	posix_spawn_file_actions_t fa;
+	struct strvec argv = STRVEC_INIT;
+	char **childenv;
+	int fds[] = { fdin[0], fdin[1], fdout[0], fdout[1], fderr[0], fderr[1] };
+	int used[] = { need_in, need_in, need_out, need_out, need_err, need_err };
+	pid_t pid;
+	int err;
+
+	if (prepare_cmd(&argv, cmd) < 0) {
+		failed_errno = errno;
+		cmd->pid = -1;
+		if (!cmd->silent_exec_failure)
+			error_errno("cannot run %s", cmd->args.v[0]);
+		goto end_of_spawn;
+	}
+	trace_argv_printf(&argv.v[1], "trace: start_command:");
+	childenv = prep_childenv(cmd->env.v);
+
+	posix_spawn_file_actions_init(&fa);
+	if (cmd->no_stdin)
+		posix_spawn_file_actions_addopen(&fa, 0, "/dev/null", O_RDWR, 0);
+	else if (need_in)
+		posix_spawn_file_actions_adddup2(&fa, fdin[0], 0);
+	else if (cmd->in)
+		posix_spawn_file_actions_adddup2(&fa, cmd->in, 0);
+
+	if (cmd->no_stderr)
+		posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_RDWR, 0);
+	else if (need_err)
+		posix_spawn_file_actions_adddup2(&fa, fderr[1], 2);
+	else if (cmd->err > 1)
+		posix_spawn_file_actions_adddup2(&fa, cmd->err, 2);
+
+	if (cmd->no_stdout)
+		posix_spawn_file_actions_addopen(&fa, 1, "/dev/null", O_RDWR, 0);
+	else if (cmd->stdout_to_stderr)
+		posix_spawn_file_actions_adddup2(&fa, 2, 1);
+	else if (need_out)
+		posix_spawn_file_actions_adddup2(&fa, fdout[1], 1);
+	else if (cmd->out > 1)
+		posix_spawn_file_actions_adddup2(&fa, cmd->out, 1);
+
+	/* The program must not keep a pipe open whose end somebody waits for. */
+	for (size_t i = 0; i < ARRAY_SIZE(fds); i++)
+		if (used[i] && fds[i] > 2)
+			posix_spawn_file_actions_addclose(&fa, fds[i]);
+	if (cmd->in > 2 && !need_in)
+		posix_spawn_file_actions_addclose(&fa, cmd->in);
+	if (cmd->out > 2 && !need_out)
+		posix_spawn_file_actions_addclose(&fa, cmd->out);
+	if (cmd->err > 2 && !need_err)
+		posix_spawn_file_actions_addclose(&fa, cmd->err);
+	if (cmd->dir)
+		posix_spawn_file_actions_addchdir_np(&fa, cmd->dir);
+
+	err = posix_spawn(&pid, argv.v[1], &fa, NULL,
+			  (char *const *) argv.v + 1, childenv);
+	if (err == ENOEXEC)	/* a script */
+		err = posix_spawn(&pid, argv.v[0], &fa, NULL,
+				  (char *const *) argv.v, childenv);
+	posix_spawn_file_actions_destroy(&fa);
+	failed_errno = err;
+	cmd->pid = err ? -1 : pid;
+	errno = err;
+	if (err && (!cmd->silent_exec_failure || err != ENOENT))
+		error_errno("cannot run %s", cmd->args.v[0]);
+	if (!err && cmd->clean_on_exit)
+		mark_child_for_cleanup(cmd->pid, cmd);
+	strvec_clear(&argv);
+	free(childenv);
+}
+end_of_spawn:
+
+#elif !defined(GIT_WINDOWS_NATIVE)
 {
 	int notify_pipe[2];
 	int null_fd = -1;
@@ -1043,6 +1128,7 @@ static void *run_thread(void *data)
 	struct async *async = data;
 	intptr_t ret;
 
+#ifndef GIT_MACOS_CLASSIC	/* signals are the main thread's there */
 	if (async->isolate_sigpipe) {
 		sigset_t mask;
 		sigemptyset(&mask);
@@ -1052,6 +1138,7 @@ static void *run_thread(void *data)
 			return (void *)ret;
 		}
 	}
+#endif
 
 	pthread_setspecific(async_key, async);
 	ret = async->proc(async->proc_in, async->proc_out, async->data);

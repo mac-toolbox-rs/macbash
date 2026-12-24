@@ -787,6 +787,41 @@ ifeq ($(uname_S),MINGW)
 		ETC_GITATTRIBUTES = ../etc/gitattributes
         endif
 endif
+# Classic Mac OS on PowerPC, over the SDK's C library (tools/build-git.sh)
+ifeq ($(uname_S),MacOS)
+	# curl is built without the name macintosh, and its header has another curl_off_t with it.
+	COMPAT_CFLAGS += -DSA_RESTART=0 -Umacintosh -DGIT_MACOS_CLASSIC -Icompat/macosclassic
+	COMPAT_OBJS += compat/macosclassic/missing.o
+	HAVE_STRINGS_H = YesPlease
+	HAVE_DEV_TTY = YesPlease
+	HAVE_CLOCK_GETTIME = YesPlease
+	HAVE_ALLOCA_H = YesPlease
+	NO_OPENSSL = YesPlease
+	NO_EXPAT = YesPlease
+	NO_GETTEXT = YesPlease
+	NO_ICONV = YesPlease
+	NO_PERL = YesPlease
+	NO_PYTHON = YesPlease
+	NO_TCLTK = YesPlease
+	NO_RUST = YesPlease
+	NO_GITWEB = YesPlease
+	NO_IPV6 = YesPlease
+	NO_UNIX_SOCKETS = YesPlease
+	NO_MMAP = YesPlease
+	NO_NSEC = YesPlease
+	NO_REGEX = NeedsStartEnd
+	NO_GETPAGESIZE = YesPlease
+	NO_SETITIMER = YesPlease
+	NO_POSIX_GOODIES = NoFork
+	NO_SYMLINK_HEAD = YesPlease
+	NO_TRUSTABLE_FILEMODE = YesPlease
+	NO_GECOS_IN_PWENT = YesPlease
+	NO_ST_BLOCKS_IN_STRUCT_STAT = YesPlease
+	NO_INSTALL_HARDLINKS = YesPlease
+	NO_CROSS_DIRECTORY_HARDLINKS = YesPlease
+	CSPRNG_METHOD = arc4random
+	PTHREAD_LIBS =
+endif
 ifeq ($(uname_S),QNX)
 	COMPAT_CFLAGS += -DSA_RESTART=0
 	EXPAT_NEEDS_XMLPARSE_H = YesPlease
