@@ -30,6 +30,20 @@ At the prompt: `cargo new app`, `cargo run`, `open -a SimpleText file`, `open fo
 `sshd/` has two programs: `sshd`, and `sftp-server`, which it starts for SFTP and scp. They work with any SSH client:
 terminals with their size and Control-C, commands, several sessions at a time, SFTP version 3.
 
+**In Ptolemy**, whose network lets the Mac connect to others but nobody to the Mac:
+
+```bash
+tools/install-disk.py target/ptolemy        # makes "target/ptolemy/Install brush.img"
+```
+
+In Ptolemy, while the Mac runs, choose Insert Disk Image and that file. On the Mac open the disk `Install brush`, open
+`Install` in it, and restart when it says so. brush is then in the folder `brush` of the startup disk, and `tools/ssh.sh
+target/ptolemy`, `sftp -F target/ptolemy/ssh/config mac` and `tools/copy_mac.py target/ptolemy` reach the Mac. The server
+calls this computer about once a second (the setting `connect ADDRESS:PORT`), and `tools/answer.py`, which ssh starts by itself, takes the
+call. The addresses are this computer's own, Tailscale's first because it stays the same; when only the other one is there and
+changes, change `connect` in the settings on the Mac. For a new version, run `install-disk.py` again and repeat, or send the
+new `out/sshd.bin` with `copy_mac.py ... mac:ssh` and run `ssh/sshd install; shutdown -r`.
+
 **On another Mac OS 9** (a real one, or an emulator with a hard disk): copy the folder Work (brush, brushrc, bin, ssh)
 to it, open brush there, and type `ssh/sshd install`. That puts `SSH Server` in the Extensions folder, from where Mac
 OS starts it at each start, before the Finder. Its keys and settings are in the folder `SSH Server` in Preferences:
@@ -37,7 +51,7 @@ OS starts it at each start, before the Finder. Its keys and settings are in the 
 - `authorized_keys`: who may log in. One `ssh-ed25519 ...` line for each key, as in `~/.ssh/id_ed25519.pub`. It is read at
   each login. (On the disks of `make-disk.py` it is on the CD, which nothing can write to: make the disk again.) There are no passwords, and other kinds of keys do not work.
 - `host_key`: the key that says which Mac this is, made with `ssh-keygen -t ed25519 -N ""`. Whoever reads it can pass for this Mac.
-- `settings`: `home FOLDER` (needed), and `shell`, `sftp`, `log`, `port` and `address` (`sshd -h` explains them).
+- `settings`: `home FOLDER` (needed), and `shell`, `sftp`, `log`, `port`, `address` and `connect` (`sshd -h` explains them).
 - `log.txt`: what the server did since the Mac started.
 
 To take it away, move `SSH Server` out of Extensions and restart. To replace it with a new version, `ssh/sshd install`
@@ -106,3 +120,6 @@ dependency, a compile error, and Command-period during a build. The first debug 
 Over SSH: `tests/ssh.py`; `cargo new`, `run` and a compile error; `ssh/sshd install` on a Mac OS 9.2.1 hard disk, its start
 with the Mac, a new version installed over SSH while it ran, a key added and taken away, and the Finder's
 Shut Down, also with a session open.
+Ptolemy 1.0, on a copy of a Mac OS 9.2.1 machine, without a window: `Install` from the inserted disk, a login 34 s after power-on,
+`tests/ssh.py`, and a new version sent over SSH. A login takes 1.3 s; SFTP writes 120 KB/s and reads 280 KB/s. Not tried: the
+restart itself, which Ptolemy does only with its window.

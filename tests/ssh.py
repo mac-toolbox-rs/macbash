@@ -21,10 +21,12 @@ if host:
     key, known, other = work / 'id', work / 'known', work / 'other'
 else:
     work = pathlib.Path(sys.argv[1]).resolve(); port = 2222; key, known, other = work / 'ssh/id', work / 'ssh/known_hosts', work / 'ssh/other'
+    # a Mac that calls (tools/install-disk.py) is reached as its configuration says
+    proxy = [f'-oProxyCommand={l.split(None, 1)[1]}' for l in (work / 'ssh/config').read_text().splitlines() if l.split()[:1] == ['ProxyCommand']]
     if not other.exists(): subprocess.run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-C', 'test', '-f', other], check=True)
 
 def client(*args, k=None):
-    return ['ssh', '-F', 'none', '-i', str(k or key), '-o', 'IdentitiesOnly=yes', '-o', 'IdentityAgent=none', '-o', f'UserKnownHostsFile={known}', *([] if host else ['-o', 'HostKeyAlias=mac-os-9']),
+    return ['ssh', '-F', 'none', '-i', str(k or key), '-o', 'IdentitiesOnly=yes', '-o', 'IdentityAgent=none', '-o', f'UserKnownHostsFile={known}', *([] if host else ['-o', 'HostKeyAlias=mac-os-9', *proxy]),
       '-o', 'GlobalKnownHostsFile=/dev/null', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-p', str(port), 'mac@127.0.0.1', *args]
 def run(text, data=b'', limit=60, **k): return subprocess.run(client(text, **k), input=data, capture_output=True, timeout=limit)
 
@@ -108,7 +110,7 @@ def sftp():
     app = box / 'An App'; app.write_bytes(b'data'); fork = random.Random(3).randbytes(100_000); (app / '..namedfork/rsrc').write_bytes(fork)
     info = b'APPLtest\x20' + bytes(23); subprocess.run(['xattr', '-wx', 'com.apple.FinderInfo', info.hex(), app], check=True)
     sys.path.insert(0, str(root / 'tools')); import copy_mac
-    (box / 'config').write_text(f'Host mac\n HostName 127.0.0.1\n Port {port}\n User mac\n IdentityFile "{key}"\n IdentitiesOnly yes\n IdentityAgent none\n UserKnownHostsFile "{known}"\n GlobalKnownHostsFile /dev/null\n' + ('' if host else ' HostKeyAlias mac-os-9\n'))
+    (box / 'config').write_text(f'Host mac\n HostName 127.0.0.1\n Port {port}\n User mac\n IdentityFile "{key}"\n IdentitiesOnly yes\n IdentityAgent none\n UserKnownHostsFile "{known}"\n GlobalKnownHostsFile /dev/null\n' + ('' if host else ' HostKeyAlias mac-os-9\n' + ''.join(f' ProxyCommand {x.split(chr(61), 1)[1]}\n' for x in proxy)))
     copy_mac.copy(['-F', str(box / 'config')], [str(app)], 'mac:.'); (box / 'here').mkdir(); copy_mac.copy(['-F', str(box / 'config')], ['mac:An App'], str(box / 'here'))
     came = box / 'here/An App'; check('a Mac file, whole', (came.read_bytes(), (came / '..namedfork/rsrc').read_bytes() == fork,
       bytes.fromhex(subprocess.run(['xattr', '-px', 'com.apple.FinderInfo', came], capture_output=True, text=True).stdout)[:9], os.listdir(box / 'here')), (b'data', True, info[:9], ['An App']))
@@ -139,7 +141,9 @@ def typing():
     s.type('echo back\r'); check('the shell is still there', s.until('back\r\n'), lambda g: 'NOT SEEN' not in g); s.until(prompt)
     s.type('exit 3\r'); check('exit', s.end(), 3)
 def leaving():
-    s = Typed(); s.until(r'\$ '); s.type('sleep 1234\r'); time.sleep(.7); os.kill(s.pid, 9); os.waitpid(s.pid, 0); time.sleep(1.5)
+    s = Typed(); s.until(r'\$ '); s.type('sleep 1234\r'); time.sleep(.7); os.kill(s.pid, 9)
+    os.close(s.fd); os.waitpid(s.pid, 0)      # closed first: macOS holds the process until its output is read
+    time.sleep(1.5)
     check('the server goes on', run('echo yes').stdout, b'yes\n')
     if host: check('the programs of a lost connection are gone', subprocess.run(['pgrep', '-f', 'sleep 1234'], capture_output=True).stdout, b'')
 

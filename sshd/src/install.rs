@@ -19,7 +19,7 @@ pub fn settings_folder() -> Option<PathBuf> {
 pub fn remove_replaced(_: &Path) {}
 
 #[cfg(not(target_os = "macosclassic"))]
-pub fn install(_: &str) -> Result<(), String> {
+pub fn install(_: &str, _: bool) -> Result<(), String> {
     Err("install is for Mac OS 9".into())
 }
 
@@ -60,9 +60,18 @@ pub fn remove_replaced(folder: &Path) {
 }
 
 #[cfg(target_os = "macosclassic")]
-pub fn install(from: &str) -> Result<(), String> {
+pub fn install(from: &str, copy_first: bool) -> Result<(), String> {
     use std::fs;
-    let from = std::path::absolute(from).map_err(|e| e.to_string())?;
+    let mut from = std::path::absolute(from).map_err(|e| e.to_string())?;
+    if copy_first {
+        let (home, name) = from.parent().zip(from.file_name()).ok_or("a disk can't be the folder")?;
+        let preferences = system_folder(b"pref")?;
+        let disk: PathBuf = preferences.components().take(2).collect();
+        let to = disk.join("brush");
+        println!("Copying to {}", to.display());
+        copy_all(home, &to)?;
+        from = to.join(name);
+    }
     let home = from.parent().ok_or("a disk can't be the folder")?;
     let names = ["sshd", "sftp-server", "host_key", "authorized_keys"];
     for name in names {
@@ -99,14 +108,23 @@ pub fn install(from: &str) -> Result<(), String> {
     }
     fs::write(&list, keys).map_err(|e| format!("{}: {e}", list.display()))?;
 
-    // Settings that are there already stay, for the changes in them.
+    // Settings that are there already stay, for the changes in them; new ones are added.
     let settings = to.join("settings");
-    if settings.exists() {
-        println!("Kept {}", settings.display());
-    } else {
-        fs::write(&settings, format!("home {}\n", home.display())).map_err(|e| format!("{}: {e}", settings.display()))?;
-        println!("Made {}: home is {}", settings.display(), home.display());
+    let mut text = fs::read_to_string(&settings).unwrap_or_default().replace('\r', "\n");
+    if text.is_empty() {
+        text = format!("home {}\n", home.display());
+    } else if !text.ends_with('\n') {
+        text.push('\n');
     }
+    let more = fs::read_to_string(from.join("settings")).unwrap_or_default().replace('\r', "\n");
+    for line in more.lines().filter(|l| !l.starts_with("home ")) {
+        if !text.lines().any(|l| l == line) {
+            text.push_str(line);
+            text.push('\n');
+        }
+    }
+    fs::write(&settings, &text).map_err(|e| format!("{}: {e}", settings.display()))?;
+    println!("Settings ({}):\n{}", settings.display(), text.trim_end());
     println!("Installed {}\nIt starts when this Mac starts next.", server.display());
     Ok(())
 }
@@ -114,4 +132,21 @@ pub fn install(from: &str) -> Result<(), String> {
 #[cfg(target_os = "macosclassic")]
 fn copy(from: &Path, to: &Path) -> Result<(), String> {
     std::fs::copy(from, to).map(|_| ()).map_err(|e| format!("{} to {}: {e}", from.display(), to.display()))
+}
+
+/// Copies a folder's files into another folder. The settings of the shell stay when there are some.
+#[cfg(target_os = "macosclassic")]
+fn copy_all(from: &Path, to: &Path) -> Result<(), String> {
+    let error = |e: std::io::Error| format!("{}: {e}", from.display());
+    std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
+    for item in std::fs::read_dir(from).map_err(error)? {
+        let item = item.map_err(error)?;
+        let target = to.join(item.file_name());
+        if item.path().is_dir() {
+            copy_all(&item.path(), &target)?;
+        } else if !(item.file_name() == "brushrc" && target.exists()) {
+            copy(&item.path(), &target)?;
+        }
+    }
+    Ok(())
 }

@@ -13,14 +13,19 @@ const USAGE: &str = "usage: sshd [FOLDER]
     log /Work/log.txt      default: log.txt in FOLDER; - is standard output
     port 22
     address 0.0.0.0
+    connect 192.0.2.1:2299 also call this computer, where tools/answer.py waits: for a Mac
+                           that nobody can connect to; several such lines are tried in turn
   Without FOLDER, on a Mac: the folder \"SSH Server\" in Preferences.
        sshd install [FOLDER]
   Makes the server start with this Mac. FOLDER (default: ssh) has sshd, sftp-server,
-  host_key and authorized_keys. The folder that holds FOLDER becomes home.";
+  host_key and authorized_keys, and may have settings to add. The folder that holds FOLDER becomes
+  home. With --copy, that folder is first copied to the startup disk, as \"brush\".";
 
 pub struct Config {
     pub address: String,
     pub port: u16,
+    /// Where to call.
+    pub connect: Vec<String>,
     pub home: PathBuf,
     pub shell: PathBuf,
     pub sftp: PathBuf,
@@ -68,6 +73,7 @@ impl Config {
         Ok(Self {
             address: get("address").unwrap_or("0.0.0.0").into(),
             port,
+            connect: settings.iter().filter(|(n, _)| n == "connect").map(|(_, v)| v.clone()).collect(),
             shell: path("shell").unwrap_or_else(|| home.join("brush")),
             sftp: path("sftp").unwrap_or_else(|| folder.join("sftp-server")),
             home,
@@ -95,7 +101,7 @@ fn settings(text: &str) -> Result<Vec<(String, String)>, String> {
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .map(|line| match line.split_once(char::is_whitespace) {
-            Some((name @ ("home" | "shell" | "sftp" | "log" | "port" | "address"), value)) => {
+            Some((name @ ("home" | "shell" | "sftp" | "log" | "port" | "address" | "connect"), value)) => {
                 Ok((name.into(), value.trim().into()))
             }
             _ => Err(line.into()),

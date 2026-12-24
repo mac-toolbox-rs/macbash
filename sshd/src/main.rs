@@ -5,6 +5,8 @@
 //! for its input, output and errors. SFTP is a program too (`sftp-server`). There is no forwarding and
 //! no agent.
 //!
+//! A Mac that nobody can connect to (behind an emulator's network, for one) calls instead: see `Caller`.
+//!
 //! It also runs on Unix, where the tests start it.
 
 mod config;
@@ -14,10 +16,10 @@ mod session;
 mod system;
 
 use std::io::ErrorKind;
-use std::net::TcpListener;
+use std::net::{TcpListener, TcpStream, ToSocketAddrs};
 use std::os::fd::AsRawFd;
 use std::process::ExitCode;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use connection::Connection;
 
@@ -42,11 +44,54 @@ fn listen(config: &config::Config) -> TcpListener {
     }
 }
 
+/// Keeps one connection open to a computer that is to reach this Mac, for the client there to use. When it
+/// is used, the next one is made. The client logs in as on any other connection.
+struct Caller {
+    next: Instant,
+    which: usize,
+    said: String,
+}
+
+impl Caller {
+    fn call(&mut self, to: &[String]) -> Option<Connection> {
+        if to.is_empty() || Instant::now() < self.next {
+            return None;
+        }
+        let place = &to[self.which % to.len()];
+        let made = place
+            .to_socket_addrs()
+            .and_then(|mut a| a.next().ok_or_else(|| ErrorKind::NotFound.into()))
+            // Everybody waits meanwhile, so not for long.
+            .and_then(|a| TcpStream::connect_timeout(&a, Duration::from_secs(1)))
+            .and_then(Connection::called);
+        let (wait, said) = match &made {
+            Ok(_) => (250, format!("calls {place}")),
+            // Nobody waits there now, which is usual. Mac OS calls it a reset.
+            Err(e) if matches!(e.kind(), ErrorKind::ConnectionRefused | ErrorKind::ConnectionReset) => (250, String::new()),
+            Err(e) => (5000, format!("can't call {place}: {e}")),
+        };
+        if made.is_err() {
+            self.which += 1;
+        }
+        self.next = Instant::now() + Duration::from_millis(wait);
+        if !said.is_empty() && said != self.said {
+            crate::log!("{said}");
+            self.said = said;
+        }
+        made.ok()
+    }
+}
+
 fn run() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
     let first = args.next();
     if first.as_deref() == Some("install") {
-        return install::install(args.next().as_deref().unwrap_or("ssh"));
+        let mut rest: Vec<String> = args.collect();
+        let copy = rest.first().is_some_and(|a| a == "--copy");
+        if copy {
+            rest.remove(0);
+        }
+        return install::install(rest.first().map_or("ssh", String::as_str), copy);
     }
     let config = config::Config::read(first)?;
     let listener = listen(&config);
@@ -55,6 +100,7 @@ fn run() -> Result<(), String> {
 
     let mut connections: Vec<Connection> = vec![];
     let mut ended = session::Ended::default();
+    let mut caller = Caller { next: Instant::now(), which: 0, said: String::new() };
     loop {
         while connections.len() < MOST {
             match listener.accept() {
@@ -73,6 +119,10 @@ fn run() -> Result<(), String> {
             }
         }
 
+        if connections.len() < MOST && !connections.iter().any(Connection::is_waiting) {
+            connections.extend(caller.call(&config.connect));
+        }
+
         let mut busy = false;
         connections.retain_mut(|c| match c.step(&config, &mut ended) {
             Ok(moved) => {
@@ -80,7 +130,10 @@ fn run() -> Result<(), String> {
                 true
             }
             Err(why) => {
-                crate::log!("connection over: {why}");
+                // A call that nobody answered is no news.
+                if !c.is_waiting() {
+                    crate::log!("connection over: {why}");
+                }
                 c.hang_up(&mut ended);
                 false
             }

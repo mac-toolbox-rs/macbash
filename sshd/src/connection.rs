@@ -26,6 +26,8 @@ pub struct Connection {
     since: Instant,
     tries: u32,
     logged_in: bool,
+    /// This side called, and nobody has answered yet.
+    waiting: bool,
 }
 
 /// What an event asks for, once the event is answered.
@@ -53,7 +55,17 @@ impl Connection {
             since: Instant::now(),
             tries: 0,
             logged_in: false,
+            waiting: false,
         })
+    }
+
+    /// A connection that this side made (config's `connect`): it waits for a client as long as it takes.
+    pub fn called(stream: TcpStream) -> std::io::Result<Self> {
+        Ok(Self { waiting: true, ..Self::new(stream)? })
+    }
+
+    pub fn is_waiting(&self) -> bool {
+        self.waiting
     }
 
     pub fn has_sessions(&self) -> bool {
@@ -63,7 +75,7 @@ impl Connection {
     /// Does what can be done now, without waiting. Gives whether something moved; an error is the
     /// end of the connection.
     pub fn step(&mut self, config: &Config, ended: &mut Ended) -> Result<bool, String> {
-        if !self.logged_in && self.since.elapsed() > LOGIN_TIME {
+        if !self.logged_in && !self.waiting && self.since.elapsed() > LOGIN_TIME {
             return Err("nobody logged in".into());
         }
         let mut any = false;
@@ -110,7 +122,13 @@ impl Connection {
                 self.over = true;
                 Ok(true)
             }
-            Ok(_) => Ok(true),
+            Ok(_) => {
+                if std::mem::take(&mut self.waiting) {
+                    self.since = Instant::now();
+                    crate::log!("the call is answered");
+                }
+                Ok(true)
+            }
             Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::Interrupted) => Ok(false),
             Err(e) => Err(e.to_string()),
         }
