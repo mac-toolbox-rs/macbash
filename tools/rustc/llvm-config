@@ -1,0 +1,10 @@
+#!/bin/bash
+B=$WORK/llvm-fast; H=$PROJECTS/clang-retro-llvm/build/bin/llvm-config
+for a; do case $a in
+ --help) echo "quote-paths" >&2; exit;;
+ --components) echo ipo bitreader bitwriter linker asmparser lto coverage instrumentation powerpc; exit;;
+ --cxxflags) echo -I$SELFHOST/llvm-src/llvm/include -I$B/include -std=c++17 -fno-exceptions -fno-rtti -D__STDC_CONSTANT_MACROS -D__STDC_FORMAT_MACROS -D__STDC_LIMIT_MACROS; exit;;
+ --ldflags) echo -L$B/lib; exit;;
+ --version) exec $H --version;;
+ --libs) exec $H --link-static --libs ipo bitreader bitwriter linker asmparser lto coverage instrumentation powerpc;;
+esac; done; exec $H "$@"
