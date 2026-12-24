@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """make-disk.py FOLDER [--size MB] [--rust] [--put SOURCE=PATH ...] [--no-ssh]
 
-Makes FOLDER/cd.img (the Mac OS 9.2.1 CD, which starts Terminal) and FOLDER/work.img (the disk Work, which is "/" for the
-programs: docs/layout.md; with cargo and rustc if --rust, and with what --put names). A SOURCE that ends in .bin is a MacBinary file and becomes
+Makes FOLDER/cd.img (the Mac OS 9.2.1 CD, which starts Terminal) and FOLDER/work.img (the disk Work, whose folder Unix is "/"
+for the programs: docs/layout.md; with cargo and rustc if --rust, and with what --put names). A SOURCE that ends in .bin is a MacBinary file and becomes
 the Mac file in it; a folder is copied whole. Work is HFS Plus, for names over 31 characters.
 The CD's Extensions folder gets the SSH server, which so starts with the Mac, and its Preferences folder the
 server's settings and keys. The keys are made here, in FOLDER/ssh/, once for the folder: tools/ssh.sh and tools/copy_mac.py
@@ -28,7 +28,7 @@ env = dict(os.environ, HOME=str(home)); items = ':System Folder:Startup Items'
 run('hmount', cd, env=env); subprocess.run(['hmkdir', items], env=env, capture_output=True)
 run('hcopy', '-m', root / 'out/starter.bin', items + ':starter', env=env)
 if not a.no_ssh:
-    (home / 'settings').write_text('# the CD is locked, so these are on Work\nroot /Work\n')
+    (home / 'settings').write_text('# the CD is locked, so these are on Work\nroot /Work/Unix\n')
     settings = ':System Folder:Preferences:SSH Server'; run('hmkdir', settings, env=env)
     run('hcopy', '-m', root / 'out/sshd.bin', ':System Folder:Extensions:SSH Server', env=env)
     for source, name in (home / 'settings', 'settings'), (keys / 'host_key', 'host_key'), (keys / 'id.pub', 'authorized_keys'):
@@ -36,8 +36,8 @@ if not a.no_ssh:
 run('humount', env=env)
 
 with volume(out, out / 'work.img', a.size, 'Work') as put:
-    put_unix(put, rust=a.rust)
-    for name in ('story.txt', 'words.txt'): put(root / 'tests' / name, 'home/mac/' + name)
+    put_unix(put, 'Unix/', rust=a.rust)   # a whole disk can't be "/"
+    for name in ('story.txt', 'words.txt'): put(root / 'tests' / name, 'Unix/home/mac/' + name)
     if keys: put_ssh(put, keys)
     for x in a.put:
         source, _, path = x.partition('='); put(pathlib.Path(source), path)

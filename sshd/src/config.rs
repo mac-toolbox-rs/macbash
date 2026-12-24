@@ -7,7 +7,7 @@ use sunset::{PubKey, SignKey};
 const USAGE: &str = "usage: sshd [FOLDER]
   FOLDER has host_key (an ed25519 key made by ssh-keygen), authorized_keys (the ssh-ed25519
   keys that may log in) and settings, with lines like these:
-    root /Work             the folder that is \"/\" for the programs, where the Mac has no other
+    root /Work/Unix        the folder that is \"/\" for the programs, where the Mac has no other
     home /Work/me          where a session begins; default on a Mac: /home/mac
     shell /usr/bin/bash    that is the default
     sftp /Work/sftp        the program for SFTP; default: sftp-server in FOLDER
@@ -114,7 +114,7 @@ fn settings(text: &str) -> Result<Vec<(String, String)>, String> {
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .map(|line| match line.split_once(char::is_whitespace) {
-            Some((name @ ("home" | "shell" | "sftp" | "log" | "port" | "address" | "connect"), value)) => {
+            Some((name @ ("root" | "home" | "shell" | "sftp" | "log" | "port" | "address" | "connect"), value)) => {
                 Ok((name.into(), value.trim().into()))
             }
             _ => Err(line.into()),
@@ -179,6 +179,9 @@ mod tests {
     fn reads_settings() {
         let got = settings("# a\n\nhome /Mac HD/My files \nport\t2200\n").unwrap();
         assert_eq!(got, [("home".into(), "/Mac HD/My files".into()), ("port".into(), "2200".into())]);
+        for name in ["root", "home", "shell", "sftp", "log", "port", "address", "connect"] {
+            assert!(USAGE.contains(&format!("\n    {name} ")) && settings(&format!("{name} x")).is_ok(), "{name}");
+        }
         assert_eq!(settings("home /a\nprot 1\n"), Err("prot 1".into()));
     }
 

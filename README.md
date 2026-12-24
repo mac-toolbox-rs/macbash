@@ -24,7 +24,7 @@ tools/ssh.sh target/try shutdown                     # turns the Mac off, and sa
 down with Special > Shut Down, so that files on Work are saved. `tools/cargo-disk.sh` makes Work anew.
 
 **Folders** are as on Unix: `/usr/bin`, `/etc`, `/tmp`, your files in `/home/mac`, and the disks beside them (`/Macintosh HD`). All of
-it is one folder, `Unix`, on the startup disk. `docs/layout.md` explains it. On the disks of `make-disk.py` that folder is the disk Work.
+it is one folder, `Unix`, on the startup disk. `docs/layout.md` explains it. On the disks of `make-disk.py` it is on the disk Work.
 
 At the prompt: `cargo new app`, `cargo run`, `open -a SimpleText file`, `open folder`, `fetch` (what this Mac is),
 `which NAME`, `clear`, `memstat` (malloc's pool). Command-period or Control-C stops a program, and Control-D ends its input.
