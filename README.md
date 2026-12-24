@@ -3,7 +3,7 @@
 A Unix-like terminal for Mac OS 9 (PowerPC): the application `Terminal`, and in its windows the shell `bash`. That is
 [brush](https://github.com/reubeno/brush) 0.5.0, a shell compatible with GNU Bash but not GNU Bash itself, with 74 utilities of
 [uutils coreutils](https://github.com/uutils/coreutils) built in. It starts Mac applications, and
-command-line programs with standard input and output, pipes, signals and exit statuses. `cargo`,
+command-line programs with standard input and output, pipes, signals and exit statuses. `git`, `ssh`, `cargo`,
 `rustc` and `pef-ld` run from its prompt. An SSH server that starts with the Mac gives the same shell, and the
 Mac's files (SFTP), to other computers.
 
@@ -23,6 +23,9 @@ tools/ssh.sh target/try shutdown                     # turns the Mac off, and sa
 `tools/make-disk.py` makes a disk without cargo (512 MB of memory is enough for that one). Shut the Mac
 down with Special > Shut Down, so that files on Work are saved. `tools/cargo-disk.sh` makes Work anew.
 
+**Folders** are as on Unix: `/usr/bin`, `/etc`, `/tmp`, your files in `/home/mac`, and the disks beside them (`/Macintosh HD`). All of
+it is one folder, `Unix`, on the startup disk. `docs/layout.md` explains it. On the disks of `make-disk.py` that folder is the disk Work.
+
 At the prompt: `cargo new app`, `cargo run`, `open -a SimpleText file`, `open folder`, `fetch` (what this Mac is),
 `which NAME`, `clear`, `memstat` (malloc's pool). Command-period or Control-C stops a program, and Control-D ends its input.
 
@@ -32,6 +35,29 @@ characters, 16 colors, and no scrolling back.
 
 **Text files**: the tools end lines as Unix does (LF), and the Mac's programs with CR, so SimpleText shows a box at each line end.
 `unix2mac FILE...` changes a file for SimpleText, `mac2unix` back.
+
+## git
+
+```bash
+git clone https://github.com/OWNER/NAME.git          # on the Mac; pull and push too
+git clone USER@HOST:NAME                             # over SSH, with the key of ssh-keygen
+GIT_SSH_COMMAND="ssh -F $PWD/target/ptolemy/ssh/config" git clone mac:NAME    # on this computer, from the Mac
+```
+
+The last one also pushes to the Mac. Push to another branch than the one that is checked out there, or run
+`git config receive.denyCurrentBranch updateInstead` in the Mac's repository.
+
+- **Its name for commits**: `git config --global user.name NAME` and `user.email ADDRESS`, once.
+- **Keys**: `ssh-keygen` makes `~/.ssh/id_ed25519` and shows the line for GitHub's settings. Mac OS 9 has no strong source of
+  random numbers, so a key made on another computer and copied to the Mac is better. `ssh` knows ed25519 keys without a passphrase only.
+- **https with a login**: git asks for the name and a token, and `git config --global credential.helper store` keeps them, readable for anyone at the Mac.
+- **Mac files**: git keeps a file's data, not its resource fork or type. An application in a repository does not start after a clone.
+  Text comes with Unix line ends (see "Text files").
+- **What is left out**: hooks (a text file is no program on the Mac), `gitk` and the Perl parts, `git daemon`, big-file extensions.
+
+git is `git/` (2.55.0), changed for the Mac in `config.mak.uname`, `run-command.c`, `transport-helper.c` and `compat/macosclassic/`.
+`tools/build-git.sh` builds it, after `tools/build-cargo.sh`, whose curl it uses. git is under GPL version 2: who gives
+the program to others must offer this source.
 
 ## The SSH server
 
@@ -45,28 +71,28 @@ tools/install-disk.py target/ptolemy        # makes "target/ptolemy/Install bash
 ```
 
 In Ptolemy, while the Mac runs, choose Insert Disk Image and that file. On the Mac open the disk `Install bash`, open
-`Install` in it, and restart when it says so. Terminal and `bin/bash` are then in the folder `brush` of the startup disk, and `tools/ssh.sh
+`Install` in it, and restart when it says so. Terminal is then in the folder `Unix` of the startup disk, and `tools/ssh.sh
 target/ptolemy`, `sftp -F target/ptolemy/ssh/config mac` and `tools/copy_mac.py target/ptolemy` reach the Mac. The server
 calls this computer about once a second (the setting `connect ADDRESS:PORT`), and `tools/answer.py`, which ssh starts by itself, takes the
 call. The addresses are this computer's own, Tailscale's first because it stays the same; when only the other one is there and
 changes, change `connect` in the settings on the Mac. For a new version, run `install-disk.py` again and repeat, or
-`tools/update-mac.sh target/ptolemy` sends it over SSH in 2 minutes; restart the Mac then.
+`tools/update-mac.sh target/ptolemy` sends it over SSH in some minutes; restart the Mac then.
 
 `tools/cargo-install-disk.py target/ptolemy` makes `Install Rust.img`, which adds cargo, rustc, pef-ld, the Toolbox crates of
-`mac-toolbox-rs` and an example with a window (`rust/window`) to that folder, in the same way. It needs no restart.
+`mac-toolbox-rs` and an example with a window (`~/window`) to that folder, in the same way. It needs no restart.
 
-**On another Mac OS 9** (a real one, or an emulator with a hard disk): copy the folder Work (Terminal, bashrc, bin, ssh)
-to it, open Terminal there, and type `ssh/sshd install`. That puts `SSH Server` in the Extensions folder, from where Mac
-OS starts it at each start, before the Finder. Its keys and settings are in the folder `SSH Server` in Preferences:
+**On another Mac OS 9** (a real one, or an emulator with a hard disk): the same disk image works. Its server calls the
+computer that made the disk, and also takes connections on port 22 if others can reach the Mac. The server is the file `SSH Server` in the Extensions
+folder, from where Mac OS starts it at each start, before the Finder. Its keys and settings are in the folder `SSH Server` in Preferences:
 
 - `authorized_keys`: who may log in. One `ssh-ed25519 ...` line for each key, as in `~/.ssh/id_ed25519.pub`. It is read at
   each login. (On the disks of `make-disk.py` it is on the CD, which nothing can write to: make the disk again.) There are no passwords, and other kinds of keys do not work.
 - `host_key`: the key that says which Mac this is, made with `ssh-keygen -t ed25519 -N ""`. Whoever reads it can pass for this Mac.
-- `settings`: `home FOLDER` (needed), and `shell`, `sftp`, `log`, `port`, `address` and `connect` (`sshd -h` explains them).
-- `log.txt`: what the server did since the Mac started.
+- `settings`: `home`, `shell`, `sftp`, `log`, `port`, `address` and `connect` (`sshd -h` explains them). It can be empty.
 
-To take it away, move `SSH Server` out of Extensions and restart. To replace it with a new version, `ssh/sshd install`
-again, also over SSH, and restart (`shutdown -r`).
+`/var/log/sshd.log` has what the server did since the Mac started.
+
+To take it away, move `SSH Server` out of Extensions and restart.
 
 **Whole Mac files.** SFTP knows no resource forks and types. The server shows them as a file `._NAME` beside `NAME`, in
 the format (AppleDouble) that macOS uses. `tools/copy_mac.py` packs and unpacks them, so programs arrive ready to
@@ -86,16 +112,17 @@ There is no forwarding, no agent and no compression, and the client's variables 
   `vendor/sunset-0.6.0` is the SSH protocol, changed for a server like this one (larger windows, the status of a
   program, the size of a terminal). `vendor/libc` is for the crates, `vendor/libc-std` for std.
 - `tools/prepare.sh`: builds the C library from the branch `brush-build` of `../clang-retro-mac-sdk` (a
-  local merge of mac-sdk's PRs 1, 2, 4, 5 and 6, its branches `pty` and `root-folder`, and fixes for long names and `macfile.h`), and copies Rust's
+  local merge of mac-sdk's PRs 1, 2, 4, 5 and 6, its branches `pty`, `root-folder` and `unix-root` (PR 11), and fixes for long names and `macfile.h`), and copies Rust's
   standard library from `../rust-lang-rust` with
   `../toolchain-macos9/test-programs/self-host/command/std-command.patch` (`std::process::Command`).
 - `tools/run.py`: also runs without a window and types: `run.py FOLDER SECONDS "ls -l" "@wait 2" "@shot a"`.
 - `terminal/`: Terminal, one file of C. Its memory is static, so sessions that come and go leave no holes.
 - `fetch/`: [fastfetch](https://github.com/fastfetch-cli/fastfetch) 2.73.1 (MIT), as the command `fetch`. The Mac's part is
   `src/macosclassic/`; `tools/build-fetch.py` builds it. `git log -- fetch` has the published source and our changes.
-- `docs/layout.md`: a proposal for folders as on Unix (`/usr/bin`, `/home`), not built.
-- `tests/`: `s1/brushrc` (the disk has it as `bashrc`) is a script that tries everything a shell does with programs, `kid.c` and
-  `kidrs/` are the programs that it starts, and `cargorc` the settings for cargo.
+- `unix/`: the text files of the folder `Unix`; `docs/layout.md` explains the folders.
+- `git/`: git, see above. `sshd/src/bin/ssh/` is the client `ssh` and `ssh-keygen`.
+- `tests/`: `s1/brushrc` is a script that tries everything a shell does with programs, `kid.c` and
+  `kidrs/` are the programs that it starts.
 - `host/` (not in git): `pef-ld`, a linker for this Mac with a large TOC (mac-toolbox-rs/llvm PR 3), and `mac/`, the toolchain
   that runs in Mac OS 9: cargo (with TLS), rustc 1.102-dev (with proc macros), pef-ld, a sysroot, the C library and the Toolbox
   crates. `tools/take-toolchain.py DISC FOLDER` takes them from the disc of the self-hosting work
@@ -123,7 +150,7 @@ Measured on 2026-12-24 in Ptolemy 1.0 on this computer (an M-series Mac), Mac OS
 | | |
 |---|---|
 | `cargo new`'s hello, first build | 3.4 s |
-| `rust/window` (12 crates, with `syn` and the Toolbox crates), first build | 107 s |
+| `~/window` (12 crates, with `syn` and the Toolbox crates), first build | 107 s |
 | the same crates in another project | 5 s |
 | nothing changed | 0.8 s |
 | a line of `main.rs` changed | 4 to 5 s |
@@ -149,7 +176,7 @@ the environment makes each program print its use when it ends.
 - `&` jobs have no process number, so `kill %1` does not work.
 - Terminal has no scrolling back. No `find`, `grep`, `sed`, `awk` or `vi`.
 - rustc takes a 400 MB partition, so cargo needs a Mac with 1 GB. That is not enough to link a proc macro crate with `syn`
-  (`rust/window`): pef-ld then ends with "out of memory".
+  (`~/window`): pef-ld then ends with "out of memory".
 - If a build is cut off (an SSH connection that ends), its rustc may still run. Wait for it before the next `cargo build`: two that
   write the same file leave a damaged one, and rustc then panics. `cargo clean` helps.
 - Names with Mac characters (`QuickDraw™ 3D`) reach programs in MacRoman, not UTF-8: `ls` shows them as

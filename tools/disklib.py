@@ -56,12 +56,25 @@ def volume(out, image, size, name):
     try: yield put
     finally: run('hdiutil', 'detach', whole)
 
-def put_brush(put, rc, top=''):
-    put(root / 'out/terminal.bin', top + 'Terminal'); put(root / 'out/bash.bin', top + 'bin/bash'); put(rc, top + 'bashrc')
-    put(root / 'out/fetch.bin', top + 'bin/fetch')
-    for folder in ('bin', 'tmp'): put(None, top + folder)
+def put_unix(put, top='', rust=False):
+    """The folder that is "/" for the programs (docs/layout.md), with cargo, rustc and pef-ld if rust."""
+    put(root / 'unix', top.rstrip('/') or '.')
+    for folder in ('tmp', 'var/log', 'usr/local/bin', 'usr/local/lib', 'home/mac'): put(None, top + folder)
+    put(root / 'out/terminal.bin', top + 'Terminal')
+    for name in ('bash', 'fetch', 'git'): put(root / f'out/{name}.bin', f'{top}usr/bin/{name}')
+    for name in ('ssh', 'ssh-keygen'): put(root / 'out/ssh.bin', f'{top}usr/bin/{name}')  # it goes by its name
+    for name in ('upload-pack', 'receive-pack', 'upload-archive'): put(root / 'out/git-command.bin', f'{top}usr/bin/git-{name}')
+    put(root / 'out/git-remote-http.bin', top + 'usr/lib/git-core/git-remote-http')
+    if rust:
+        put_rust(put, top + 'usr/bin/', top + 'usr/lib/rust/')
+        put(root / 'host/mac/config.toml', top + 'home/mac/.cargo/config.toml'); put(root / 'host/mac/window', top + 'home/mac/window')
+        put(root / 'tools/rust.sh', top + 'etc/profile.d/rust.sh')
 
-def put_ssh(put, keys, top=''):
-    """All that "ssh/sshd install" needs."""
+def put_rust(put, programs, libraries):
+    for name in ('cargo', 'rustc', 'pef-ld'): put(root / f'host/mac/{name}.bin', programs + name)
+    for name in ('sysroot', 'maclib', 'toolbox'): put(root / 'host/mac' / name, libraries + name)
+
+def put_ssh(put, keys, top='ssh/'):
+    """All that "sshd install" needs."""
     for source, name in (root / 'out/sshd.bin', 'sshd'), (root / 'out/sftp-server.bin', 'sftp-server'), (keys / 'host_key', 'host_key'), (keys / 'id.pub', 'authorized_keys'):
-        put(source, f'{top}ssh/{name}')
+        put(source, top + name)

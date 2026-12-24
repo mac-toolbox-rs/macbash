@@ -1,7 +1,7 @@
 /* "Install" on the disk that tools/cargo-install-disk.py makes: runs the script install.sh beside it with the disk's
-   own brush, in the folder brush of the startup disk. */
-#include <Files.h>
-#include <Folders.h>
+   own bash, in the user's home folder. The Unix folder must be there (tools/install-disk.py). */
+#include <macspawn.h>
+#include <pwd.h>
 #include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,31 +11,21 @@
 #include <unistd.h>
 
 extern char **environ;
-char *__mac_folder_path(short vol, long dir, char *buf, size_t size);
 
 static int install(void) {
-  char here[512], shell[600], script[600], path[600], home[600];
+  char here[512], shell[600], script[600];
   char *args[] = {shell, "--noprofile", "--norc", "--no-config", script, here, NULL};
-  short vol;
-  long dir;
+  struct passwd *user = getpwuid(getuid());
   pid_t child;
   int err, status;
-  char *end;
-  if (!getcwd(here, sizeof here) || FindFolder(kOnSystemDisk, kPreferencesFolderType, 0, &vol, &dir) != noErr ||
-      !__mac_folder_path(vol, dir, path, sizeof path))
-    return puts("Can't find the startup disk."), 1;
-  end = strchr(path + 1, '/');  /* /Macintosh HD/System Folder/Preferences */
-  if (end)
-    *end = 0;
-  snprintf(home, sizeof home, "%s/brush", path);
+  if (!mac_unix_root())
+    return puts("This Mac has no Unix folder yet. Install bash first, from its own disk."), 1;
+  if (!getcwd(here, sizeof here) || !user || chdir(user->pw_dir) != 0)
+    return puts("Can't find your home folder. Open Terminal once, and then this again."), 1;
   snprintf(shell, sizeof shell, "%s/shell", here);
   snprintf(script, sizeof script, "%s/install.sh", here);
-  if (chdir(home) != 0)
-    return printf("There is no %s yet. Install bash first, from its own disk.\n", home), 1;
-  setenv("HOME", home, 1);
-  snprintf(path, sizeof path, "%s/tmp", home);
-  mkdir(path, 0777);
-  setenv("TMPDIR", path, 1);    /* the shell's $(...) keeps its text there */
+  setenv("HOME", user->pw_dir, 1);
+  setenv("TMPDIR", "/tmp", 1);  /* the shell's $(...) keeps its text there */
   err = posix_spawn(&child, shell, NULL, NULL, args, environ);
   if (err)
     return printf("Can't start %s: %s\n", shell, strerror(err)), 1;

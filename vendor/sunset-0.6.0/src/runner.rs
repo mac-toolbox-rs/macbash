@@ -603,6 +603,22 @@ impl<'a, CS: CliServ> Runner<'a, CS> {
         Ok(true)
     }
 
+    /// brush-classic-mac: tells the other side that no more data comes on this channel, but not when there is no room
+    /// for that now: then it returns `false`.
+    pub fn send_eof(&mut self, chan: &ChanHandle) -> Result<bool> {
+        if self.conn.is_kex_sending()
+            || self.traf_out.is_draining()
+            || self.traf_out.have_deferred_packets()
+            || self.traf_out.send_allowed(&self.keys) < 64
+        {
+            return Ok(false);
+        }
+        let mut s = self.traf_out.sender(&mut self.keys);
+        self.conn.channels.send_eof(chan.0, &mut s)?;
+        self.wake();
+        Ok(true)
+    }
+
     /// brush-classic-mac: the terminal's new size in columns and rows, once after each change.
     pub fn take_window_change(&mut self, chan: &ChanHandle) -> Option<(u32, u32)> {
         self.conn.channels.take_window_change(chan.0).map(|w| (w.cols, w.rows))

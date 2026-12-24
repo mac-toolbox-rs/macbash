@@ -1,12 +1,27 @@
 #!/bin/bash
-# update-mac.sh FOLDER: sends the new Terminal, bash, fetch and SSH server to a Mac that has them already, over SSH, and installs
-# them as "Install bash" does. Restart the Mac then. FOLDER is the one of install-disk.py (target/ptolemy).
+# update-mac.sh FOLDER: sends the new programs to a Mac that has the folder Unix already, over SSH, and installs them as
+# "Install bash" does. Restart the Mac then. FOLDER is the one of install-disk.py (target/ptolemy). A Mac that still has the
+# folder brush needs that disk.
+set -e
 cd "$(dirname "$0")/.."
-m() { tools/ssh.sh "$1" "$2" </dev/null; }
-m "$1" 'cd "/Macintosh HD/brush" && mkdir -p tmp/new/brush/bin tmp/new/brush/ssh && cp ssh/host_key ssh/authorized_keys ssh/settings tmp/new/brush/ssh && ls tmp/new/brush/ssh' || exit 1
-tools/copy_mac.py "$1" out/terminal.bin tests/bashrc 'mac:/Macintosh HD/brush/tmp/new/brush' || exit 1
-tools/copy_mac.py "$1" out/bash.bin out/fetch.bin 'mac:/Macintosh HD/brush/tmp/new/brush/bin' || exit 1
-tools/copy_mac.py "$1" out/sshd.bin out/sftp-server.bin 'mac:/Macintosh HD/brush/tmp/new/brush/ssh' || exit 1
-m "$1" 'cd "/Macintosh HD/brush/tmp/new/brush"; mv terminal t; mv t Terminal; ls -l . bin ssh'
-m "$1" 'cd "/Macintosh HD/brush/tmp/new/brush" && ssh/sshd install --copy ssh; echo "[$?]"'
-m "$1" 'cd "/Macintosh HD/brush"; rm -r tmp/new; ls -l . bin ssh; cat "/Macintosh HD/System Folder/Preferences/SSH Server/settings"; cksum ssh/sshd "/Macintosh HD/System Folder/Extensions/SSH Server"'
+m() { tools/ssh.sh "$folder" "$1" </dev/null; }
+folder=$1; new=$(mktemp -d); trap 'rm -rf "$new"' EXIT
+python3 - "$new" <<'END'
+import pathlib, sys; sys.path.insert(0, 'tools')
+from copy_mac import unpack
+from disklib import put_unix
+import shutil
+top = pathlib.Path(sys.argv[1]) / 'new'
+def put(source, path):
+    target = top / path; target.parent.mkdir(parents=True, exist_ok=True)
+    if source is None: target.mkdir(exist_ok=True)
+    elif source.is_dir(): shutil.copytree(source, target, dirs_exist_ok=True)
+    elif source.suffix == '.bin': unpack(source, target)
+    else: shutil.copyfile(source, target)
+put_unix(put, 'Unix/')
+root = pathlib.Path.cwd(); put(None, 'ssh')
+for name in 'sshd', 'sftp-server': put(root / f'out/{name}.bin', f'ssh/{name}')
+END
+m '[ -d /usr/bin ] || { echo "This Mac has no Unix folder yet: use Install bash."; exit 1; }; rm -rf /tmp/new'
+tools/copy_mac.py "$folder" "$new/new" mac:/tmp
+m 'cd /tmp/new && cp "/Macintosh HD/System Folder/Preferences/SSH Server/"{host_key,authorized_keys} ssh && ssh/sshd install --unix Unix ssh; echo "[$?]"; cd /; rm -r /tmp/new'

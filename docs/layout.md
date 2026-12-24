@@ -1,7 +1,6 @@
-# Folder layout: a proposal
+# Folder layout
 
-Status: proposed, 2026-12-24. Nothing of this is built. Today everything is in the folder `brush` of the startup disk, which is
-also `HOME`, and `/` lists the disks.
+Built on 2026-12-24 as proposed. `tools/install-disk.py` installs it.
 
 ## The idea
 
@@ -11,10 +10,10 @@ where they are:
 | Path | On the disk |
 |---|---|
 | `/` | lists the folders below, and the disks |
-| `/bin`, `/usr/bin` | `Unix:usr:bin`: `bash`, `cargo`, `rustc`, `pef-ld`. One folder: the Mac has no symbolic links |
+| `/bin`, `/usr/bin` | `Unix:usr:bin`: `bash`, `git`, `ssh`, `fetch`, `cargo`, `rustc`, `pef-ld`. One folder: the Mac has no symbolic links |
 | `/usr/lib`, `/usr/share`, `/usr/include` | `Unix:usr:…`: the Rust sysroot, the C library, the Toolbox crates |
 | `/usr/local/…` | `Unix:usr:local:…`: what the user installs; an update never touches it |
-| `/etc` | `Unix:etc`: `profile`, `bashrc` (for every user) |
+| `/etc` | `Unix:etc`: `profile`, `bashrc`, `profile.d` and `gitconfig` (for every user), `skel` (a new home's first files). An update leaves files that are there |
 | `/tmp` | `Unix:tmp`, emptied when the Mac starts |
 | `/var/log` | `Unix:var:log`: the SSH server's log |
 | `/home/NAME` | the user's folder, see below |
@@ -30,8 +29,8 @@ The C library turns every path into a Mac path in one place (`runtime/libc/path.
 are built with it, Rust's `std` included, and not only in the shell.
 
 - The installer writes an alias of the folder to `Preferences:Unix Root`. An alias still finds a folder that was renamed or moved.
-- A program reads it the first time a path begins with one of the names above. A program that `posix_spawn` starts gets it
-  from its parent.
+- A program reads it when its first path begins with `/`. The variable `UNIX_ROOT` goes before the alias: `Terminal` sets it to its own
+  folder when there is no alias, and `tools/make-disk.py`'s disk works that way.
 - Without that file nothing changes: `/` is the list of disks. Other programs that use the C library are not affected.
 - `getcwd` and `realpath` give the short form (`/home/mac`), so a path has one spelling.
 
@@ -43,20 +42,11 @@ are built with it, Rust's `std` included, and not only in the shell.
 - A home has `.profile`, `.bashrc`, `.cargo`, `.ssh` and `bin` (first in `PATH`).
 - `PATH` is `$HOME/bin:/usr/local/bin:/usr/bin`.
 
-To check on Mac OS 9 first: how a program gets the current user's folder (`FindFolder`), and whether the SSH server runs before anyone
-logs in.
+Not tried on Mac OS 9 yet: a login as another user of Multiple Users. The simulator's test (`tests/root.c` in the SDK) has it. The SSH
+server always uses `/home/mac`.
 
-## What it costs
+## From the folder `brush`
 
-- `cargo`, `rustc` and `pef-ld` must be linked again with the new C library. Until then they need full paths
-  (`/Macintosh HD/Unix/…`) in `PATH`, `HOME` and their settings.
-- Paths that begin with `/usr` or `/bin` are looked up in one more step. Other paths cost a comparison.
-- An installer moves the present folder: `bin` to `usr/bin`, `rust` to `usr/lib/rust`, `cargo-home` to `.cargo`, `bashrc` and the rest
-  to the home. It copies first and removes nothing itself.
-
-## Order of work
-
-1. The C library: the root, `/Volumes`, the short form, tests in the simulators.
-2. The installer, `Terminal` and the SSH server use the layout; tests in QEMU.
-3. Relink cargo, rustc and pef-ld. Short paths everywhere.
-4. Homes for Multiple Users.
+Until 2026-12-24 everything was in a folder `brush`. The installer copies from it to `/home/mac`: the user's files, own programs in
+`bin`, `bashrc` as `.bashrc`, and cargo's crates to `.cargo`. It leaves the folder `brush` as it is, to be thrown away by hand. `cargo`,
+`rustc` and `pef-ld` are not taken: the old ones do not know `/usr`, so `Install Rust` has to be opened again.

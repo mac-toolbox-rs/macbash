@@ -1,0 +1,11 @@
+# For every user, when a session begins. Your own settings go into .profile and .bashrc in your home folder.
+export PATH="$HOME/bin:/usr/local/bin:/usr/bin" TMPDIR=/tmp SHELL=/usr/bin/bash
+
+# The first time: a home, with the files of /etc/skel
+[ -e "$HOME/.profile" ] || { mkdir -p "$HOME/bin"; cp -r /etc/skel/. "$HOME"; }
+
+for file in /etc/profile.d/*.sh; do
+  [ ! -f "$file" ] || . "$file"
+done
+unset file
+case $- in *i*) [ ! -f /etc/bashrc ] || . /etc/bashrc;; esac

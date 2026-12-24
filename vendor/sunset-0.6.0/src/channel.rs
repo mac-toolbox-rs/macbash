@@ -148,6 +148,16 @@ impl Channels {
         Ok(())
     }
 
+    /// brush-classic-mac: tells the other side that no more data comes.
+    pub(crate) fn send_eof(&mut self, num: ChanNum, s: &mut TrafSend) -> Result<()> {
+        let ch = self.get_mut(num)?;
+        if !ch.sent_eof && !ch.is_closed() {
+            s.send(packets::ChannelEof { num: ch.send_num()? })?;
+            ch.sent_eof = true;
+        }
+        Ok(())
+    }
+
     /// brush-classic-mac: the terminal's new size, once after each change.
     pub(crate) fn take_window_change(&mut self, num: ChanNum) -> Option<packets::WinChange> {
         self.get_mut(num).ok()?.window_change.take()

@@ -21,6 +21,7 @@
 #include <fcntl.h>
 #include <macspawn.h>
 #include <pty.h>
+#include <pwd.h>
 #include <signal.h>
 #include <spawn.h>
 #include <stdio.h>
@@ -68,7 +69,6 @@ static QDGlobals screen;
 static MenuHandle file_menu, edit_menu;
 static int width, height, ascent, quitting, blink = 1;
 static unsigned long blinked;
-static char home[1024];
 
 /* The Unicode characters of MacRoman's 0x80 to 0xFF (Apple's ROMAN.TXT) */
 static const unsigned short roman_hi[128] = {
@@ -497,27 +497,24 @@ static void say(struct session *s, const char *text) {
 /* ---- sessions ---- */
 
 static int start_shell(struct session *s) {
-  char shell[1100], rc[1100], path[1100], tmp[1100], var[5][1200];
-  char *args[] = {shell, "--noprofile", "--no-config", "--rcfile", rc, "-i", NULL};
-  char *env[] = {var[0], var[1], var[2], var[3], var[4], "TERM=xterm", "USER=mac", "TERM_PROGRAM=Terminal", NULL};
+  char var[4][1200];
+  char *args[] = {"bash", "--login", "--no-config", "-i", NULL};
+  char *env[] = {var[0], var[1], var[2], "PATH=/usr/bin", "TMPDIR=/tmp", "TERM=xterm", "TERM_PROGRAM=Terminal",
+                 getenv("UNIX_ROOT") ? var[3] : NULL, NULL};
+  struct passwd *user = getpwuid(getuid());
+  const char *home = user ? user->pw_dir : "/";
   posix_spawn_file_actions_t a;
   struct winsize size;
   int slave, err, i;
   memset(&size, 0, sizeof size);
   size.ws_row = ROWS;
   size.ws_col = COLS;
-  snprintf(shell, sizeof shell, "%s/bin/bash", home);
-  snprintf(rc, sizeof rc, "%s/bashrc", home);
-  if (access(rc, F_OK) != 0)
-    snprintf(rc, sizeof rc, "%s/brushrc", home);  /* its name until 2026-12-24 */
-  snprintf(path, sizeof path, "%s/bin", home);
-  snprintf(tmp, sizeof tmp, "%s/tmp", home);
-  mkdir(tmp, 0777);
+  mkdir(home, 0777);                    /* /etc/profile puts the first files there */
   snprintf(var[0], sizeof var[0], "HOME=%s", home);
-  snprintf(var[1], sizeof var[1], "PATH=%s", path);
-  snprintf(var[2], sizeof var[2], "TMPDIR=%s", tmp);
-  snprintf(var[3], sizeof var[3], "PWD=%s", home);
-  snprintf(var[4], sizeof var[4], "SHELL=%s", shell);
+  snprintf(var[1], sizeof var[1], "USER=%s", user ? user->pw_name : "mac");
+  snprintf(var[2], sizeof var[2], "PWD=%s", home);
+  if (getenv("UNIX_ROOT"))
+    snprintf(var[3], sizeof var[3], "UNIX_ROOT=%s", getenv("UNIX_ROOT"));
   if (openpty(&s->master, &slave, NULL, NULL, &size) < 0)
     return errno;
   fcntl(s->master, F_SETFD, FD_CLOEXEC);
@@ -527,7 +524,7 @@ static int start_shell(struct session *s) {
   for (i = 0; i < 3; i++)
     posix_spawn_file_actions_adddup2(&a, slave, i);
   chdir(home);
-  err = posix_spawn(&s->pid, shell, &a, NULL, args, env);
+  err = posix_spawn(&s->pid, "/usr/bin/bash", &a, NULL, args, env);
   posix_spawn_file_actions_destroy(&a);
   close(slave);
   if (err) {
@@ -970,8 +967,14 @@ static void set_up(void) {
   ascent = fi.ascent;
   height = fi.ascent + fi.descent + fi.leading;
   width = fi.widMax;
-  if (!getcwd(home, sizeof home))
-    home[0] = 0;
+  /* "/" is the folder that the installer has made an alias of (docs/layout.md), else the one that this program is in. */
+  if (!mac_unix_root()) {
+    char here[1024];
+    if (getcwd(here, sizeof here)) {
+      setenv("UNIX_ROOT", here, 1);
+      mac_unix_root_again();
+    }
+  }
   mac_spawn_copies(1);
   signal(SIGPIPE, SIG_IGN);
 }

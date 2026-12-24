@@ -44,14 +44,15 @@ pub fn try_open_special_file(
 ///
 /// Stub implementation that returns `None`.
 pub fn get_system_profile_path() -> Option<&'static std::path::Path> {
-    None
+    // Mac OS 9 has it: docs/layout.md in brush-classic-mac.
+    cfg!(target_os = "macosclassic").then(|| std::path::Path::new("/etc/profile"))
 }
 
 /// Returns the path to the system-wide shell rc script.
 ///
 /// Stub implementation that returns `None`.
 pub fn get_system_rc_path() -> Option<&'static std::path::Path> {
-    None
+    cfg!(target_os = "macosclassic").then(|| std::path::Path::new("/etc/bashrc"))
 }
 
 /// Returns the platform default for case-insensitive pathname expansion.

@@ -190,23 +190,32 @@ pub fn run() {
     // The Finder gives no arguments: start as a login shell in the console window.
     #[cfg(target_os = "macosclassic")]
     if args.len() < 2 {
-        // The settings that a login gives on Unix. Home is the folder above bin, where this
-        // program is: the current one when the Finder starts it.
-        let home = std::env::current_dir().map_or_else(|_| "/Work".into(), |d| d.to_string_lossy().into_owned());
-        // The windows are Terminal's, which starts this program again in each of them.
-        let home = home.strip_suffix("/bin").map_or(home.clone(), str::to_owned);
-        let terminal = std::path::Path::new(&home).join("Terminal");
-        if terminal.exists() && brush_core::sys::process::open(Some(&terminal), &[]).is_ok() {
-            std::process::exit(0);
+        // The windows are Terminal's, at the top of the folder that is "/" (docs/layout.md). It starts this program
+        // again in each of them. Without that folder's alias, it is the one above usr/bin, where the Finder starts this.
+        use std::os::unix::ffi::OsStrExt as _;
+        unsafe extern "C" {
+            fn mac_unix_root() -> *const std::ffi::c_char;
+            fn mac_unix_root_again();
         }
-        let tmp = format!("{home}/tmp");
-        let _ = std::fs::create_dir_all(&tmp);
-        let bin = format!("{home}/bin");
-        let rc = format!("{home}/bashrc");
-        for (k, v) in [("HOME", home.as_str()), ("TMPDIR", &tmp), ("TERM", "dumb"), ("NO_COLOR", "1"), ("PATH", &bin), ("USER", "mac")] {
+        if unsafe { mac_unix_root() }.is_null() {
+            if let Some(top) = std::env::current_dir().ok().and_then(|d| Some(d.parent()?.parent()?.to_owned())) {
+                unsafe {
+                    std::env::set_var("UNIX_ROOT", top);
+                    mac_unix_root_again();
+                }
+            }
+        }
+        let top = unsafe { mac_unix_root().as_ref().map(|p| std::ffi::CStr::from_ptr(p)) };
+        let top = top.map(|p| std::path::Path::new(std::ffi::OsStr::from_bytes(p.to_bytes())));
+        if let Some(terminal) = top.map(|top| top.join("Terminal")) {
+            if terminal.exists() && brush_core::sys::process::open(Some(&terminal), &[]).is_ok() {
+                std::process::exit(0);
+            }
+        }
+        for (k, v) in [("HOME", "/home/mac"), ("TERM", "dumb"), ("NO_COLOR", "1"), ("PATH", "/usr/bin"), ("USER", "mac")] {
             unsafe { std::env::set_var(k, v) };
         }
-        args = ["bash", "--noprofile", "--no-config", "--rcfile", &rc, "-i"].map(String::from).to_vec();
+        args = ["bash", "--login", "--no-config", "-i"].map(String::from).to_vec();
     }
 
     let parsed_args = match CommandLineArgs::parse_shell_args(args.iter().cloned()) {

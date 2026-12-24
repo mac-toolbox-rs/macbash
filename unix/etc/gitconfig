@@ -1,0 +1,12 @@
+# The Mac's disks have no symbolic links and no execute bit, and don't tell "a" from "A" in names.
+[core]
+	symlinks = false
+	fileMode = false
+	ignoreCase = true
+[init]
+	defaultBranch = main
+[safe]
+	directory = *
+[pack]
+	windowMemory = 32m
+	threads = 1

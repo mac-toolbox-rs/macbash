@@ -152,11 +152,46 @@ pub fn on_terminal(command: &mut Command) {
     }
 }
 
+/// The folder that is "/" for the programs of this Mac (docs/layout.md), by its place on the disk.
+#[cfg(target_os = "macosclassic")]
+pub fn unix_root() -> Option<std::path::PathBuf> {
+    use std::os::unix::ffi::OsStrExt;
+    unsafe extern "C" {
+        fn mac_unix_root() -> *const libc::c_char;
+    }
+    // SAFETY: a string of the C library, or null.
+    let path = unsafe { mac_unix_root().as_ref().map(|p| std::ffi::CStr::from_ptr(p)) }?;
+    Some(OsStr::from_bytes(path.to_bytes()).into())
+}
+#[cfg(not(target_os = "macosclassic"))]
+pub fn unix_root() -> Option<std::path::PathBuf> {
+    None
+}
+
+/// Looks for that folder again.
+#[cfg(target_os = "macosclassic")]
+pub fn unix_root_again() {
+    unsafe extern "C" {
+        fn mac_unix_root_again();
+    }
+    // SAFETY: a plain call.
+    unsafe { mac_unix_root_again() };
+}
+
+/// Names that folder, for this program and those that it starts.
+pub fn set_unix_root(path: &str) {
+    // SAFETY: called while the settings are read, before there are threads.
+    unsafe { std::env::set_var("UNIX_ROOT", path) };
+    #[cfg(target_os = "macosclassic")]
+    unix_root_again();
+}
+
 fn for_home(c: &mut Command, home: &Path) {
     c.current_dir(home).env("HOME", home);
     if cfg!(target_os = "macosclassic") {
-        let _ = std::fs::create_dir_all(home.join("tmp"));
-        c.env("TMPDIR", home.join("tmp")).env("PATH", home.join("bin")).env("USER", "mac").env("TERM_PROGRAM", "ssh");
+        let _ = std::fs::create_dir_all(home);
+        // /etc/profile sets the rest
+        c.env("TMPDIR", "/tmp").env("PATH", "/usr/bin").env("USER", "mac").env("TERM_PROGRAM", "ssh");
     }
 }
 
@@ -172,15 +207,10 @@ pub fn shell(shell: &Path, home: &Path, run: Option<&str>) -> Command {
     let mut c = Command::new(shell);
     for_home(&mut c, home);
     if cfg!(target_os = "macosclassic") {
-        // The settings are the same for both: a command finds the programs that a prompt finds.
-        let settings = ["bashrc", "brushrc"].map(|name| home.join(name));
-        let settings = settings.iter().find(|file| file.exists()).unwrap_or(&settings[0]);
-        c.args(["--noprofile", "--no-config"]);
+        // A command gets the settings of a login too: it finds the programs that a prompt finds.
+        c.args(["--login", "--no-config"]);
         match run {
-            None => c.arg("--rcfile").arg(settings).arg("-i"),
-            Some(text) if settings.exists() => {
-                c.arg("-c").arg(format!(". '{}'\n{text}", settings.display()))
-            }
+            None => c.arg("-i"),
             Some(text) => c.arg("-c").arg(text),
         };
     } else {

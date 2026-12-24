@@ -1,0 +1,2 @@
+# For every user, in a shell that is typed at
+PS1='\w \$ '

@@ -2,7 +2,7 @@
 """install-disk.py FOLDER [--address ADDRESS ...] [--port 2299]
 
 Makes "FOLDER/Install bash.img", a disk for a Mac OS 9 that has a hard disk of its own, such as a machine of Ptolemy:
-insert it, open Install on it, and restart the Mac. That puts the folder brush on the startup disk, and the SSH server
+insert it, open Install on it, and restart the Mac. That puts the folder Unix on the startup disk (docs/layout.md), and the SSH server
 starts with the Mac from then on.
 
 Nobody can connect to a Mac in Ptolemy, so its server calls this computer, at ADDRESS (one of this computer's own, but not
@@ -11,7 +11,7 @@ one of the local network now. tools/ssh.sh FOLDER, sftp -F FOLDER/ssh/config mac
 call. The disk and FOLDER/ssh/ hold private keys, made for this folder alone: don't give them away.
 """
 import argparse, ipaddress, pathlib, re, shlex, subprocess, tempfile
-from disklib import make_keys, put_brush, put_ssh, root, volume
+from disklib import make_keys, put_ssh, put_unix, root, volume
 
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 p.add_argument('folder', type=pathlib.Path); p.add_argument('--address', action='append', default=[]); p.add_argument('--port', type=int, default=2299)
@@ -29,8 +29,8 @@ if not addresses: p.error('this computer has no network address now: name one wi
 answer = ' '.join(shlex.quote(str(x)).replace('%', '%%') for x in (root / 'tools/answer.py', a.port, *addresses))
 keys = make_keys(out, f'ProxyCommand {answer}')
 image = out / 'Install bash.img'
-with volume(out, image, 64, 'Install bash') as put, tempfile.TemporaryDirectory() as box:
+with volume(out, image, 80, 'Install bash') as put, tempfile.TemporaryDirectory() as box:
     settings = pathlib.Path(box) / 'settings'; settings.write_text(''.join(f'connect {x}:{a.port}\n' for x in addresses))
     put(root / 'out/installer.bin', 'Install')
-    put_brush(put, root / 'tests/bashrc', 'brush/'); put_ssh(put, keys, 'brush/'); put(settings, 'brush/ssh/settings')
+    put_unix(put, 'Unix/'); put_ssh(put, keys); put(settings, 'ssh/settings')
 print(f'{image}\nThe Mac will call {", ".join(addresses)}, port {a.port}')

@@ -87,11 +87,11 @@ fn run() -> Result<(), String> {
     let first = args.next();
     if first.as_deref() == Some("install") {
         let mut rest: Vec<String> = args.collect();
-        let copy = rest.first().is_some_and(|a| a == "--copy");
-        if copy {
-            rest.remove(0);
-        }
-        return install::install(rest.first().map_or("ssh", String::as_str), copy);
+        let unix = rest.iter().position(|a| a == "--unix").map(|at| {
+            rest.remove(at);
+            if at < rest.len() { rest.remove(at) } else { "Unix".into() }
+        });
+        return install::install(rest.first().map_or("ssh", String::as_str), unix.as_deref());
     }
     let config = config::Config::read(first)?;
     let listener = listen(&config);

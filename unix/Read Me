@@ -1,0 +1,14 @@
+This folder is a small Unix for Mac OS 9.
+
+Open Terminal for a window with the shell, bash. Type "help" for its commands.
+
+Programs see this folder as "/":
+  /usr/bin        the programs: bash, git, fetch, and cargo and rustc when they are installed. /bin is the same folder.
+  /usr/local      for what you add for every user. An update leaves it alone.
+  /etc            the settings for every user
+  /home/mac       your files: the folder "mac" in "home"
+  /tmp            emptied when the Mac starts
+  /var/log        what the SSH server has noted
+Your disks are in "/" too, for example "/Macintosh HD".
+
+You may move this folder to another place on the disk. Restart after that.

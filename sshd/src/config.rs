@@ -7,19 +7,21 @@ use sunset::{PubKey, SignKey};
 const USAGE: &str = "usage: sshd [FOLDER]
   FOLDER has host_key (an ed25519 key made by ssh-keygen), authorized_keys (the ssh-ed25519
   keys that may log in) and settings, with lines like these:
-    home /Work             where a session begins; needed
-    shell /Work/bin/bash   default: bin/bash in home
+    root /Work             the folder that is \"/\" for the programs, where the Mac has no other
+    home /Work/me          where a session begins; default on a Mac: /home/mac
+    shell /usr/bin/bash    that is the default
     sftp /Work/sftp        the program for SFTP; default: sftp-server in FOLDER
-    log /Work/log.txt      default: log.txt in FOLDER; - is standard output
+    log /Work/log.txt      default: /var/log/sshd.log on a Mac, else log.txt in FOLDER; - is standard
+                           output
     port 22
     address 0.0.0.0
     connect 192.0.2.1:2299 also call this computer, where tools/answer.py waits: for a Mac
                            that nobody can connect to; several such lines are tried in turn
   Without FOLDER, on a Mac: the folder \"SSH Server\" in Preferences.
-       sshd install [FOLDER]
+       sshd install [--unix UNIX] [FOLDER]
   Makes the server start with this Mac. FOLDER (default: ssh) has sshd, sftp-server,
-  host_key and authorized_keys, and may have settings to add. The folder that holds FOLDER becomes
-  home. With --copy, that folder is first copied to the startup disk, as \"brush\".";
+  host_key and authorized_keys, and may have settings to add. With --unix, the folder UNIX is first
+  copied to the startup disk, as \"Unix\", and becomes \"/\" for the programs.";
 
 pub struct Config {
     pub address: String,
@@ -38,6 +40,8 @@ pub struct Config {
 impl Config {
     /// Reads the settings and the keys, and opens the log.
     pub fn read(folder: Option<String>) -> Result<Self, String> {
+        // Only the Mac's own start names no folder.
+        let starts = folder.is_none();
         let folder = match folder {
             Some(f) if f.starts_with('-') => return Err(USAGE.into()),
             Some(f) => PathBuf::from(f),
@@ -51,15 +55,23 @@ impl Config {
         let get = |name: &str| settings.iter().rev().find(|(n, _)| n == name).map(|(_, v)| v.as_str());
         let path = |name: &str| get(name).map(PathBuf::from);
 
+        if let Some(root) = get("root") {
+            crate::system::set_unix_root(root);
+        }
+        let on_mac = crate::system::unix_root().is_some();
         match get("log") {
             Some("-") => {}
             Some(log) => crate::system::log_to(Path::new(log)),
+            None if on_mac => crate::system::log_to(Path::new("/var/log/sshd.log")),
             None => crate::system::log_to(&folder.join("log.txt")),
         }
         crate::install::remove_replaced(&folder);
+        if starts {
+            crate::install::tidy();
+        }
 
-        let home = path("home").ok_or_else(|| format!("{} does not say home", file.display()))?;
-        crate::install::remove_aside(&home);
+        let home = path("home").or_else(|| on_mac.then(|| "/home/mac".into()));
+        let home = home.ok_or_else(|| format!("{} does not say home", file.display()))?;
         let port = match get("port") {
             Some(p) => p.parse().map_err(|_| format!("{}: port {p}", file.display()))?,
             None => 22,
@@ -75,11 +87,7 @@ impl Config {
             address: get("address").unwrap_or("0.0.0.0").into(),
             port,
             connect: settings.iter().filter(|(n, _)| n == "connect").map(|(_, v)| v.clone()).collect(),
-            shell: path("shell").unwrap_or_else(|| {
-                // Its name was brush, beside bin, until 2026-12-24.
-                let old = home.join("brush");
-                Some(home.join("bin/bash")).filter(|new| new.exists() || !old.exists()).unwrap_or(old)
-            }),
+            shell: path("shell").unwrap_or_else(|| "/usr/bin/bash".into()),
             sftp: path("sftp").unwrap_or_else(|| folder.join("sftp-server")),
             home,
             host_key,
