@@ -4,7 +4,7 @@ new file its mode last. A read-only file is locked on the Mac, and its resource 
 import sys
 p = sys.argv[1]; s = open(p).read()
 i = s.index('#[cfg(target_os = "macosclassic")]\npub fn copy('); j = s.index('\n}\n', i); f = s[i:j]
-if 'the mode last' not in f:
+if 'crate::fs::set_permissions(to' not in f:    # std has it itself since mac-toolbox-rs/rust PR 4
     def sub(a, b):
         global f
         assert f.count(a) == 1, f'std-copy: std has changed: {a}'

@@ -28,7 +28,7 @@ env = dict(os.environ, HOME=str(home)); items = ':System Folder:Startup Items'
 run('hmount', cd, env=env); subprocess.run(['hmkdir', items], env=env, capture_output=True)
 run('hcopy', '-m', root / 'out/starter.bin', items + ':starter', env=env)
 if not a.no_ssh:
-    (home / 'settings').write_text('# the CD is locked, so these are on Work\nroot /Work/Unix\n')
+    (home / 'settings').write_text('# the CD is locked, so these are on Work\nroot /Work/Unix\nsftp /Work/ssh/sftp-server\n')
     settings = ':System Folder:Preferences:SSH Server'; run('hmkdir', settings, env=env)
     run('hcopy', '-m', root / 'out/sshd.bin', ':System Folder:Extensions:SSH Server', env=env)
     for source, name in (home / 'settings', 'settings'), (keys / 'host_key', 'host_key'), (keys / 'id.pub', 'authorized_keys'):
