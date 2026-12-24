@@ -1,5 +1,7 @@
 # For every user, when a session begins. Your own settings go into .profile and .bashrc in your home folder.
 export PATH="$HOME/bin:/usr/local/bin:/usr/bin" TMPDIR=/tmp SHELL=/usr/bin/bash
+# No editor for the message of a merge: there is none here.
+export GIT_MERGE_AUTOEDIT=no
 
 # The first time: a home, with the files of /etc/skel
 [ -e "$HOME/.profile" ] || { mkdir -p "$HOME/bin"; cp -r /etc/skel/. "$HOME"; }

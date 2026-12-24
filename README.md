@@ -53,6 +53,7 @@ The last one also pushes to the Mac. Push to another branch than the one that is
 - **https with a login**: git asks for the name and a token, and `git config --global credential.helper store` keeps them, readable for anyone at the Mac.
 - **Mac files**: git keeps a file's data, not its resource fork or type. An application in a repository does not start after a clone.
   Text comes with Unix line ends (see "Text files").
+- **No editor and no pager**: commit with `git commit -m TEXT`, and look at the log with `git log -10`.
 - **What is left out**: hooks (a text file is no program on the Mac), `gitk` and the Perl parts, `git daemon`, big-file extensions.
 
 git is `git/` (2.55.0), changed for the Mac in `config.mak.uname`, `run-command.c`, `transport-helper.c` and `compat/macosclassic/`.

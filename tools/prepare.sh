@@ -16,4 +16,6 @@ rsync -a "$RUST/Cargo.toml" "$RUST/Cargo.lock" target/std/ 2>/dev/null || true
 # fs::copy reads 256 KB at a time: a call for 8 KB takes a Mac almost as long as one for 64 KB.
 python3 "$ROOT/tools/std-copy.py" target/std/library/std/src/sys/fs/unix.rs
 perl -pi -e 's#^libc = \{ path = .*#libc = { path = "'"$ROOT"'/vendor/libc-std" }#' target/std/library/Cargo.toml
+# cargo does not look for changes in the sources of std: without this, it goes on with the one that it compiled before.
+find target -maxdepth 6 -type d -path "*/release/.fingerprint/std-*" -prune -exec rm -rf {} + 2>/dev/null || true
 echo "prepared: target/lib, target/std"

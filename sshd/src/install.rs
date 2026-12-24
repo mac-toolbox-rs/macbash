@@ -274,6 +274,12 @@ pub fn install(from: &str, unix: Option<&str>) -> Result<(), String> {
 #[cfg(target_os = "macosclassic")]
 fn copy(from: &Path, to: &Path) -> Result<(), String> {
     let mut done = std::fs::copy(from, to);
+    // A read-only file is locked on the Mac. This one is from an installation before.
+    if done.as_ref().is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied) && to.is_file() {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(to, std::fs::Permissions::from_mode(0o666));
+        done = std::fs::copy(from, to);
+    }
     // A program that runs now goes aside, and is removed when the Mac starts next.
     if done.as_ref().is_err_and(|e| e.raw_os_error() == Some(libc::ETXTBSY)) {
         let _ = std::fs::remove_file(aside(to));
