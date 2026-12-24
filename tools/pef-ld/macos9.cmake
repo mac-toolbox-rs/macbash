@@ -1,4 +1,4 @@
-# CMake's settings for LLVM as a program of Mac OS 9. build-pef-ld.sh sets BINDIR (llvm-ar and so on), HOST_CLANG and MACLIB (the C and C++ library).
+# CMake's settings for LLVM as a program of Mac OS 9. build-llvm.sh sets BINDIR (llvm-ar and so on), HOST_CLANG and MACLIB (the C and C++ library).
 set(CMAKE_SYSTEM_NAME ClassicMacOS)
 set(CMAKE_SYSTEM_PROCESSOR powerpc)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}")
