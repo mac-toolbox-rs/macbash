@@ -1,0 +1,3 @@
+The quick brown fox jumps over the lazy dog.
+A Macintosh from 1999 runs a shell from this decade.
+Pipes, redirects and loops work as they do on Unix.

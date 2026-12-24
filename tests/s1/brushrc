@@ -1,0 +1,38 @@
+PS1='\w \$ '
+t() { echo "-- $1"; }
+exec > /Work/out.txt 2>&1
+t args; FOO=bar kid args "a b" c; echo "status $?"
+t capture; x=$(kid seq 5); echo $x
+t redirect; kid seq 3 > /Work/three.txt; kid cat < /Work/three.txt
+t errs; kid both 2>&1 | wc -l; kid both 2>/Work/err.txt; cat /Work/err.txt
+t "ext|ext|ext"; kid seq 20000 | kid cat | kid sum
+t "ext|util"; kid seq 1000 | tail -2
+t "util|ext"; seq 1 20000 | kid sum
+t "util|ext|util"; seq 1 3000 | kid cat | wc -l
+t "yes|head"; kid yes | kid head 3; echo "${PIPESTATUS[@]}"
+t "rust"; kidrs args x; kidrs seq 5000 | kidrs sum
+t "task"; kidt seq 5000 | kidt sum
+t cwd; (cd /Work/tmp; kid args)
+t heredoc; kid cat <<X
+one
+two
+X
+t notfound; nosuch; echo $?
+t notprog; /Work/story.txt; echo $?
+t bg; kid sleep 1 & kid args; wait; echo waited
+t kill; kid sleep 1 & wait; echo "status $?"; kill -l 9
+t jobs; kid sleep 2 & jobs; wait; jobs
+t binary; seq 1 50000 > big.txt; kid cat < big.txt | sha256sum; sha256sum < big.txt; kidrs cat < big.txt > b2.txt; [ "$(sha256sum < big.txt)" = "$(sha256sum < b2.txt)" ] && echo same; ls -l big.txt b2.txt | wc -l
+t append; kid seq 2 >> app.txt; kid seq 2 >> app.txt; cat app.txt | tr '\n' ' '; echo
+t group; { kid seq 2; echo mid; kid seq 2; } > g.txt; cat g.txt | tr '\n' ' '; echo
+t while; kid seq 3 | while read x; do echo "got $x"; done
+t stdin; echo "one two" | { read a; kid args $a; }
+t and; kid args x > /dev/null || echo "failed as it should"; kid seq 1 && echo yes
+t path; /Work/bin/kid args; ./bin/kid args; (cd bin; ./kid args)
+t crash; kid abort; echo "status $?"; kid vanish; echo "status $?"
+t loop; memstat a; for i in 1 2 3 4 5 6 7 8 9 10; do kid seq $i > /dev/null; done; memstat b
+t uiapp; time "/Work/bin/SimpleText"; echo "status $?"
+echo "all steps ""done"
+exec > /dev/tty 2>&1
+echo hello from the window
+kid args window
