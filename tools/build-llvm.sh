@@ -16,7 +16,7 @@ if [ "$(cat "$work/commit" 2>/dev/null)" != "$commit" ]; then
   mkdir -p "$src"; rsync -rlc --delete "$src.new/" "$src/"; rm -rf "$src.new"      # only what changed is compiled again
   echo "$commit" > "$work/commit"
 fi
-if [ ! -f "$MACLIB/ppc/libc++.a" ] || [ "$ROOT/target/lib/ppc/libc.a" -nt "$MACLIB/ppc/libc.a" ]; then
+if [ ! -f "$MACLIB/ppc/libc++.a" ] || [ "$ROOT/target/lib/ppc/libc.a" -nt "$MACLIB/ppc/libc++.a" ]; then
   mkdir -p "$MACLIB"; rsync -a "$ROOT/target/lib/" "$MACLIB/"
   CPUS=ppc LLVM_SRC=$src sh "$ROOT/target/sdk/runtime/build-libcxx.sh" "$MACLIB" > "$work/libcxx.log" 2>&1 || { tail -20 "$work/libcxx.log"; exit 1; }
 fi

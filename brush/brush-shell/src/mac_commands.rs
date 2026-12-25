@@ -49,7 +49,7 @@ pub(crate) use mac::commands;
 
 #[cfg(target_os = "macosclassic")]
 #[path = "mac_ps.rs"]
-mod ps;
+pub(crate) mod ps;
 
 #[cfg(target_os = "macosclassic")]
 mod mac {

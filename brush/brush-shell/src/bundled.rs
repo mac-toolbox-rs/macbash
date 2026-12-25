@@ -205,9 +205,9 @@ fn shutdown(args: Vec<OsString>) -> i32 {
         }
     };
     // SAFETY: plain calls, on the main thread.
-    unsafe {
+    crate::mac_commands::ps::on_main_thread(|| unsafe {
         if again { ShutDwnStart() } else { ShutDwnPower() }
-    }
+    });
     0
 }
 

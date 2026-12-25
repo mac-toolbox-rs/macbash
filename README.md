@@ -188,7 +188,7 @@ There is no forwarding, no agent and no compression, and the client's variables 
 - `git/`: git, see above. `sshd/src/bin/ssh/` is the client: `ssh`, `scp`, `sftp` and `ssh-keygen`.
 - `tests/`: `s1/brushrc` is a script that tries everything a shell does with programs, `kid.c` and
   `kidrs/` are the programs that it starts.
-- `host/` (not in git): `pef-ld`, a linker for this Mac with a large TOC (mac-toolbox-rs/llvm PR 3), and `mac/`, the toolchain
+- `host/` (not in git): `pef-ld`, the linker for this Mac (since 2026-12-25 from the branch `preemptive-main` of mac-toolbox-rs/llvm), and `mac/`, the toolchain
   that runs in Mac OS 9: cargo (with TLS), rustc 1.102-dev (with proc macros), pef-ld, a sysroot, the C library and the Toolbox
   crates. `tools/take-toolchain.py DISC FOLDER` takes them from the disc of the self-hosting work
   (`../toolchain-macos9/test-programs/self-host/disc`). Since 2026-12-24 cargo, rustc and pef-ld are our own builds, for speed:
@@ -207,6 +207,30 @@ its cfgs leave `macosclassic` out of `unix`.
   descriptors 0 to 2 replaced for its time.
 - A pipe between two utilities is in memory; one with a program at an end is a real pipe
   (`mac_pipes.rs`).
+
+## Programs run beside each other
+
+Mac OS 9 gives the processor from one application to another only when that one asks. A program's `main` runs in a preemptive task
+of Multiprocessing Services instead, unless the program itself calls the Toolbox, which only the main thread may do. The linker
+`pef-ld` finds that out, here and on the Mac, so what `cc` and `cargo` build there is preemptive too. `--main-task` and
+`--no-main-task` override it, and `--verbose` names the Toolbox calls (`LDFLAGS_MAC=--verbose cc ...`). "Multitasking" in the
+SDK's `docs/posix.md` has the rules.
+
+- Preemptive: `bash`, the utilities, `git`, `make`, `cmake`, `clang`, `pef-ld`, `ar`, `ssh`, `nano`, `vi` and the other tools.
+  `bash` and `utils` call the Toolbox for `ps` and `shutdown`, through the main thread (`tools/link.sh`).
+- Cooperative: Terminal, `fetch`, `sshd` (its installer calls the Toolbox), the installers, and programs with windows.
+- cargo and rustc are not linked again yet. rustc compiles in threads of its own, which are preemptive.
+- Inside `bash` the utilities still run one after another.
+
+Measured on 2026-12-25 in Ptolemy 1.0, typing 36 characters into Terminal while a tool works, before and after:
+
+| While this runs | typical key | slowest key | Control-C stops it in | the tool's own time |
+|---|---|---|---|---|
+| `clang` | 1288 ms, now 83 ms | 2610 ms, now 615 ms | 416 ms, now 58 ms | 3.3 s, now 3.3 s |
+| `pef-ld` | 133 ms, now 58 ms | 416 ms, now 233 ms | 297 ms, now 143 ms | 0.85 s, now 0.67 s |
+| `xz` | 58 ms, now 17 ms | 200 ms, now 632 ms | 72 ms, now 449 ms | 1.1 s, now 0.9 to 3.0 s |
+
+In QEMU the tools took up to a quarter of a second or 15% longer. A program that waits costs what it did before.
 
 ## How fast cargo is
 
@@ -256,6 +280,8 @@ the environment makes each program print its use when it ends.
 - `cat FILE/..namedfork/rsrc` does not find the resource fork, as the C library's `stat` does not know such names. `< FILE/..namedfork/rsrc` works.
 - A program that runs cannot be overwritten ("Text file busy"). Rename it first.
 - SFTP writes about 200 KB/s in QEMU, and reads about 700 KB/s.
+- In Ptolemy, a very large program (`clang`, 104 MB) that is started straight from an inserted disk image freezes the Mac. Copy it to
+  the hard disk first, as the installers do.
 - QEMU cannot restart a Mac: its firmware hangs. `run.py --window` and `--no-window` start QEMU anew instead.
 
 ## Checked on 2026-12-24, the client (Mac OS 9.2.1 in QEMU)

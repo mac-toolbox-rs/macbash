@@ -258,7 +258,7 @@ def typing():
     s.type('\x04'); check('Control-D ends its input', s.until(prompt), lambda g: 'NOT SEEN' not in g)
     s.type('sleep 50\r'); time.sleep(1); t = time.time(); s.type('\x03'); check('Control-C', s.until(prompt, 10), lambda g: 'NOT SEEN' not in g)
     check('at once', time.time() - t < 5, True)
-    s.type('echo back\r'); check('the shell is still there', s.until('back\r\n'), lambda g: 'NOT SEEN' not in g); s.until(prompt)
+    s.type('echo $((6*8))y\r'); check('the shell is still there', s.until('48y'), lambda g: 'NOT SEEN' not in g); s.until(prompt)
     s.type('exit 3\r'); check('exit', s.end(), 3)
 def leaving():
     s = Typed(); s.until(r'\$ '); s.type('sleep 1234\r'); time.sleep(.7); os.kill(s.pid, 9)
