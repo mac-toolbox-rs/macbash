@@ -4,6 +4,7 @@ PROJECTS=${CLASSIC_MAC_PROJECTS:-$(dirname "$ROOT")}
 LLVM=$PROJECTS/clang-retro-llvm
 SDK=$PROJECTS/clang-retro-mac-sdk
 SDK_REF=${SDK_REF:-fork/main}              # what the C library is built from: main on GitHub, as fetched last
+PICOLIBC_REF=${PICOLIBC_REF:-fork/main}    # the same for its portable half, clang-retro-picolibc
 RUST=$PROJECTS/rust-lang-rust
 RUST_REF=${RUST_REF:-fork/main}            # the same for Rust's standard library
 TARGET_SPEC=$PROJECTS/toolchain-macos9/test-programs/rust-std/targets/powerpc-apple-macos9.json

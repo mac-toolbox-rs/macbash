@@ -4,9 +4,10 @@
 set -e
 . "$(dirname "$0")/env.sh"
 cd "$ROOT"; mkdir -p target
-rm -rf target/sdk target/lib target/std; mkdir target/sdk
+rm -rf target/sdk target/picolibc target/lib target/std; mkdir target/sdk target/picolibc
 git -C "$SDK" archive "$SDK_REF" | tar x -C target/sdk
-export LLVM_SRC=$LLVM PICOLIBC_SRC=${PICOLIBC_SRC:-$PROJECTS/clang-retro-picolibc}
+git -C "$PROJECTS/clang-retro-picolibc" archive "$PICOLIBC_REF" | tar x -C target/picolibc
+export LLVM_SRC=$LLVM PICOLIBC_SRC=${PICOLIBC_SRC:-$ROOT/target/picolibc}
 (cd target/sdk && sh runtime/build.sh "$ROOT/target/lib" && sh runtime/build-libc.sh "$ROOT/target/lib") > target/lib.log 2>&1 ||
   { tail -20 target/lib.log; exit 1; }
 mkdir -p target/std; git -C "$RUST" archive "$RUST_REF" library Cargo.toml Cargo.lock | tar x -C target/std

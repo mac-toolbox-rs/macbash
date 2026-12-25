@@ -188,7 +188,7 @@ There is no forwarding, no agent and no compression, and the client's variables 
 - `git/`: git, see above. `sshd/src/bin/ssh/` is the client: `ssh`, `scp`, `sftp` and `ssh-keygen`.
 - `tests/`: `s1/brushrc` is a script that tries everything a shell does with programs, `kid.c` and
   `kidrs/` are the programs that it starts.
-- `host/` (not in git): `pef-ld`, the linker for this Mac (since 2026-12-25 from the branch `preemptive-main` of mac-toolbox-rs/llvm), and `mac/`, the toolchain
+- `host/` (not in git): `pef-ld`, the linker for this Mac (`tools/build-host-ld.sh`, from `main` of mac-toolbox-rs/llvm), and `mac/`, the toolchain
   that runs in Mac OS 9: cargo (with TLS), rustc 1.102-dev (with proc macros), pef-ld, a sysroot, the C library and the Toolbox
   crates. `tools/take-toolchain.py DISC FOLDER` takes them from the disc of the self-hosting work
   (`../toolchain-macos9/test-programs/self-host/disc`). Since 2026-12-24 cargo, rustc and pef-ld are our own builds, for speed:
