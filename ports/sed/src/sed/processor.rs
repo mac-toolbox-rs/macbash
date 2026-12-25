@@ -1030,6 +1030,8 @@ pub fn process_all_files(
             output.write_bytes(&pending)?;
         }
 
+        // Classic Mac OS cannot replace a file that is open.
+        drop(reader);
         in_place.end()?;
 
         if context.stop_processing {

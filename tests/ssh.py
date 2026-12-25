@@ -86,6 +86,7 @@ def tools():
 grep -c t a; grep -n '^t[wh]' a | cut -d: -f1 | tr '\\n' ' '; echo; grep -q zzz a; echo $?; diff a b; echo $?; cmp a a; echo $?
 awk '{ n += length($0) } END { print n, NR }' a; find . -name '[ab]' | sort | xargs echo; tar cf t.tar a b; mkdir x; tar xf t.tar -C x; cmp a x/a && echo same
 gzip -c a | gunzip -c | cmp - a && echo same; diff -u a b > p; patch -s a p && cmp a b && echo patched; /usr/bin/grep -o hre b
+sed -i 's/three/3/' b && sed -i.old s/one/1/ b && cat b b.old | tr '\\n' ' '; echo; ls -A | wc -l; cmp a b | cut -c1-10
 printf 'all: c\\n\\t@echo made $<\\nc: b\\n\\t@sed s/2/II/ b > $@\\n' > Makefile; make; make -s; cat c; make -n -B"""
     check('grep, sed, awk, find, tar, gzip, patch, make', run(text).stdout, b'''2
 2 3 
@@ -102,11 +103,14 @@ same
 same
 patched
 hre
+1 2 3 one 2 3 
+6
+a b differ
 made c
 made c
-one
+1
 II
-three
+3
 sed s/2/II/ b > c
 echo made c
 ''')

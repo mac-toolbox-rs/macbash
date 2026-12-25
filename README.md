@@ -233,6 +233,7 @@ the environment makes each program print its use when it ends.
   write the same file leave a damaged one, and rustc then panics. `cargo clean` helps.
 - Names with Mac characters (`QuickDraw™ 3D`) reach programs in MacRoman, not UTF-8: `ls` shows them as
   `'QuickDraw'$'\252'' 3D'`, and `*` in the shell does not find such files to open. `cp -r` of their folder works.
+- There is no `df`, `du` or `/dev/urandom`.
 - `cat FILE/..namedfork/rsrc` does not find the resource fork, as the C library's `stat` does not know such names. `< FILE/..namedfork/rsrc` works.
 - A program that runs cannot be overwritten ("Text file busy"). Rename it first.
 - SFTP writes about 200 KB/s in QEMU, and reads about 700 KB/s.

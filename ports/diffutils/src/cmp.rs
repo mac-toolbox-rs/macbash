@@ -59,7 +59,8 @@ fn is_stdout_dev_null() -> bool {
         return false;
     };
 
-    let is_dev_null = stdout.dev() == dev_null.dev() && stdout.ino() == dev_null.ino();
+    // Classic Mac OS has no numbers for devices: a terminal, a pipe and /dev/null all have 0.
+    let is_dev_null = stdout.ino() != 0 && stdout.dev() == dev_null.dev() && stdout.ino() == dev_null.ino();
 
     // Don't let File close the fd. It's unfortunate that File doesn't have a leak_fd().
     std::mem::forget(stdout_file);

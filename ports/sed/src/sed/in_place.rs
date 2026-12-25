@@ -123,6 +123,10 @@ impl InPlace {
         let orig = self.original_path.take().expect("original_path unset");
         let temp = self.temp_file.take().expect("temp_file unset");
 
+        // Classic Mac OS cannot rename a file that is open: close both of its handles.
+        self.output = OutputBuffer::new(Box::new(stdout()));
+        let temp = temp.into_temp_path();
+
         // Backup original if suffix is provided
         if let Some(ref suffix) = self.in_place_suffix {
             let mut backup_path = orig.clone();
@@ -163,7 +167,7 @@ impl InPlace {
                     e.error.kind(),
                     format!(
                         "error persisting temporary file {} to {}",
-                        e.file.path().quote(),
+                        e.path.quote(),
                         orig.quote()
                     ),
                 ));
