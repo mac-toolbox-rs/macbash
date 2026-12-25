@@ -2693,6 +2693,9 @@ static void cmcmdProgressReport(std::string const& dir, std::string const& num)
   }
   int fileNum =
     static_cast<int>(cmsys::Directory::GetNumberOfFilesInDirectory(dirName));
+#ifdef macintosh
+  fileNum += 2; // classic Mac OS lists no "." and ".."
+#endif
   if (count > 0) {
     int const percent = ((fileNum - 3) * 100) / count;
     std::cout << '[' << std::setw(3) << percent << "%] ";

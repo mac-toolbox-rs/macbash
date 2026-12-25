@@ -203,4 +203,10 @@
 #define	__LA_FALLTHROUGH
 #endif
 
+#if defined(macintosh) && !defined(makedev)	/* classic Mac OS has no devices */
+#define	major(dev)	((unsigned)(dev) >> 8 & 0xff)
+#define	minor(dev)	((unsigned)(dev) & 0xff)
+#define	makedev(maj, min)	((dev_t)(((maj) & 0xff) << 8 | ((min) & 0xff)))
+#endif
+
 #endif /* !ARCHIVE_PLATFORM_H_INCLUDED */

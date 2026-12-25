@@ -140,7 +140,7 @@
 #  include "config-win32.h"
 #endif
 
-#ifdef macintosh
+#if defined(macintosh) && !defined(__clang__)
 #  include "config-mac.h"
 #endif
 
@@ -392,7 +392,7 @@
 #  include <lwip/netdb.h>
 #endif
 
-#ifdef macintosh
+#if defined(macintosh) && !defined(__clang__)
 #  include <extra/stricmp.h>
 #  include <extra/strdup.h>
 #endif

@@ -36,7 +36,7 @@
 #include <termios.h>
 #include <pwd.h>
 
-#if !defined(__MVS__)
+#if !defined(__MVS__) && !defined(macintosh)
 #include <semaphore.h>
 #include <sys/param.h> /* MAXHOSTNAMELEN on Linux and the BSDs */
 #endif
@@ -45,7 +45,7 @@
 
 #include "threadpool.h"
 
-#ifdef CMAKE_BOOTSTRAP
+#if defined(CMAKE_BOOTSTRAP) || defined(macintosh)
 # include "posix.h"
 # if defined(__APPLE__)
 #  include <TargetConditionals.h>
@@ -131,7 +131,7 @@ typedef int uv_os_sock_t;
 typedef int uv_os_fd_t;
 typedef pid_t uv_pid_t;
 
-#ifdef CMAKE_BOOTSTRAP
+#if defined(CMAKE_BOOTSTRAP) || defined(macintosh)
 #define UV_ONCE_INIT 0
 typedef int uv_once_t;
 typedef int uv_thread_t;

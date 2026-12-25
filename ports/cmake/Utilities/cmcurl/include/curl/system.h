@@ -100,7 +100,7 @@
 #    define CURL_TYPEOF_CURL_SOCKLEN_T int
 #  endif
 
-#elif defined(macintosh)
+#elif defined(macintosh) && !defined(__clang__)
 #  include <ConditionalMacros.h>
 #  if TYPE_LONGLONG
 #    define CURL_TYPEOF_CURL_OFF_T     long long

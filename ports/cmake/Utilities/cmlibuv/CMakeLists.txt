@@ -337,6 +337,35 @@ if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
     )
 endif()
 
+# Classic Mac OS: no threads in libuv, as in CMake's own bootstrap.
+if(CMAKE_SYSTEM_NAME STREQUAL "MacOS")
+  list(APPEND uv_defines CMAKE_BOOTSTRAP)
+  set(uv_sources
+    src/strscpy.c
+    src/strtok.c
+    src/timer.c
+    src/uv-common.c
+    src/version.c
+    src/unix/async.c
+    src/unix/cmake-bootstrap.c
+    src/unix/core.c
+    src/unix/fs.c
+    src/unix/loop-watcher.c
+    src/unix/loop.c
+    src/unix/macos-classic.c
+    src/unix/no-fsevents.c
+    src/unix/pipe.c
+    src/unix/poll.c
+    src/unix/posix-hrtime.c
+    src/unix/posix-poll.c
+    src/unix/process.c
+    src/unix/signal.c
+    src/unix/stream.c
+    src/unix/tcp.c
+    src/unix/tty.c
+    )
+endif()
+
 include_directories(
   ${uv_includes}
   ${KWSYS_HEADER_ROOT}

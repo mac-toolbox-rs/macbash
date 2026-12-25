@@ -196,6 +196,29 @@ void uv__io_poll(uv_loop_t* loop, int timeout) {
    */
   for (;;) {
     uv__io_poll_prepare(loop, pset, timeout);
+#ifdef macintosh
+    /* No SIGCHLD in classic Mac OS: ask for programs that ended, between
+     * short waits. Their callbacks can change the loop, so return then. */
+    if (!uv__queue_empty(&loop->process_handles)) {
+      int slice = timeout < 0 || timeout > 5 ? 5 : timeout;
+      struct uv__queue* first = uv__queue_head(&loop->process_handles);
+      struct uv__queue* last = loop->process_handles.prev;
+
+      nfds = poll(loop->poll_fds, (nfds_t)loop->poll_fds_used, slice);
+      if (nfds == 0) {
+        uv__wait_children(loop);
+        if (uv__queue_empty(&loop->process_handles) ||
+            first != uv__queue_head(&loop->process_handles) ||
+            last != loop->process_handles.prev)
+          return;
+        if (timeout < 0)
+          continue;
+        timeout -= slice;
+        if (timeout > 0)
+          continue;
+      }
+    } else
+#endif
     nfds = poll(loop->poll_fds, (nfds_t)loop->poll_fds_used, timeout);
     uv__io_poll_check(loop, pset);
 

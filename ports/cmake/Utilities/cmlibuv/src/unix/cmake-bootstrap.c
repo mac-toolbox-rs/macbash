@@ -6,8 +6,10 @@ void uv__ahafs_event(uv_loop_t* loop, uv__io_t* w, unsigned int events) {
 }
 #endif
 
+#ifndef macintosh	/* it has async.c */
 void uv__async_io(uv_loop_t* loop, uv__io_t* w, unsigned int events) {
 }
+#endif
 
 #ifndef uv__inotify_read
 void uv__inotify_read(uv_loop_t* loop, uv__io_t* w, unsigned int events) {
@@ -48,6 +50,7 @@ void uv__fs_event_read(uv_loop_t* loop, uv__io_t* w, unsigned int events) {
 void uv__fs_poll_close(uv_fs_poll_t* handle) {
 }
 
+#ifndef macintosh
 int uv_async_init(uv_loop_t* loop, uv_async_t* handle, uv_async_cb async_cb) {
   return 0;
 }
@@ -64,6 +67,7 @@ void uv__async_notify(uv_async_t* handle) {
 
 void uv__async_stop(uv_loop_t* loop) {
 }
+#endif
 
 void uv__work_submit(uv_loop_t* loop, struct uv__work* w,
                      enum uv__work_kind kind,

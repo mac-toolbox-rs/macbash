@@ -310,7 +310,9 @@ macro(CMAKE_SETUP_TESTING)
   endif()
 
   # configure some files for testing
-  configure_file(Tests/.NoDartCoverage Tests/.NoDartCoverage)
+  if(BUILD_TESTING)
+    configure_file(Tests/.NoDartCoverage Tests/.NoDartCoverage)
+  endif()
   configure_file(CTestCustom.cmake.in CTestCustom.cmake @ONLY)
 endmacro()
 
@@ -575,7 +577,9 @@ if(NOT CMake_TEST_EXTERNAL_CMAKE)
   add_subdirectory(Utilities)
 endif()
 
-add_subdirectory(Tests)
+if(BUILD_TESTING)
+  add_subdirectory(Tests)
+endif()
 
 if(NOT CMake_TEST_EXTERNAL_CMAKE)
   if(BUILD_TESTING)

@@ -33,7 +33,11 @@
 #if defined(_WIN32)
 # include <malloc.h> /* malloc */
 #else
-# include <net/if.h> /* if_nametoindex */
+# ifdef macintosh
+#  include "unix/macos-classic.h"
+# else
+#  include <net/if.h> /* if_nametoindex */
+# endif
 # include <sched.h>  /* sched_yield() */
 # include <sys/un.h> /* AF_UNIX, sockaddr_un */
 #endif

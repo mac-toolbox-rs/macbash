@@ -961,7 +961,9 @@ bool SystemInformation::GetProcessResourceUsage(
     return false;
   }
   usage = SystemInformation::ProcessResourceUsage{};
+#  ifndef macintosh // its struct has only the times
   usage.ru_maxrss = rusage.ru_maxrss;
+#  endif
 #  if defined(__APPLE__)
   // Apple platforms report bytes.  Convert to KiB.
   usage.ru_maxrss /= 1024;

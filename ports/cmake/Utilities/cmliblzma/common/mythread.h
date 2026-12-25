@@ -164,7 +164,7 @@ static inline void
 mythread_sigmask(int how, const sigset_t *restrict set,
 		sigset_t *restrict oset)
 {
-#if defined(__VMS) || defined(__MINGW32__)
+#if defined(__VMS) || defined(__MINGW32__) || defined(macintosh)
 	(void)how;
 	(void)set;
 	(void)oset;

@@ -7,6 +7,7 @@ The GNU ones were checked with their signatures and the GNU keyring; the others 
 |---|---|---|---|---|
 | `awk` | 20261106 | https://github.com/onetrueawk/awk | its own, permissive | `1b354fe6fa0089a959ef912085e7a064236d15a7d3c9e6ce86456c3b87d3f464` |
 | `bzip2` | 1.0.8 | https://crates.io/crates/bzip2-sys, 0.1.13+1.0.8 | its own, permissive | `225bff33b2141874fe80d71e07d6eec4f85c5c216453dd96388240f96e1acc14` |
+| `cmake` | 4.5.2 | https://github.com/Kitware/CMake/releases | BSD 3-clause | `643d30d1e939eaf827a9a8c4f1ec3ff67c2f6df9f8b90dc523f2c37eb545a2a7` |
 | `curl` | 8.21.0 | https://crates.io/crates/curl-sys, 0.4.90+curl-8.21.0 | its own, permissive | `97799a0d220bfb3361e0fe4936966ff8c4b24d65c3f06dfc70d7b680b44e7897` |
 | `diffutils` | 0.6.0 | https://github.com/uutils/diffutils | MIT or Apache 2.0 | `74f9c60ae86a63433bc82190e473b943057153d63f6ad39e646cc84350a3d9fa` |
 | `file` | 5.48 | https://astron.com/pub/file/ | its own, permissive | `ed14656883b23a364b4057c05595d93252da9bc473d30106519519d0da141283` |
@@ -37,11 +38,16 @@ The sums of `less` and `file` are also Homebrew's.
   `tools/mac-cc` as the compiler; `tools/ports.cache` has the answers that `configure` cannot find out on another computer, and
   `compat/` the few functions that our C library lacks. ncurses has the terminals built in, from this computer's `infocmp`.
 
+- **CMake** (C++): `tools/build-cmake.sh`, with the CMake of this computer and `tools/cmake/macos9.cmake`. Its libraries are the copies that it brings along.
+  `Modules/Platform/MacOS.cmake` is what it needs to know to build for the Mac, on the Mac.
+
 What was changed: `git log -p -- ports/NAME` after the import. The larger ones:
 
 - `make`: `main` has no third argument on the Mac (`environ` instead), and no signal ends a wait for a free job, so it looks every 30 ms.
 - `file`: its list of file types (`/usr/share/misc/magic.mgc`, 11 MB) is made by the same version, built for this computer.
 - `less`: nothing.
+- `cmake`: libuv has a part for Mac OS 9 (`Utilities/cmlibuv/src/unix/macos-classic.c`; it waits with `poll`), and its C++ compiler is `c++`, never `CC`,
+  which is `cc` on a disk that does not tell capitals from small letters.
 - `vi`: the C library has another `itoa`, and Control-Z does nothing, as SIGSTOP ends a program on the Mac.
 - `sed`: reads files instead of mapping them, as a mapped file stays open, and `mv` and `patch` cannot replace an open file.
 - `tar`: has `-C` now, and `-j` and `-J`, for which it starts `bzip2` and `xz`. It sees by itself what an archive needs.

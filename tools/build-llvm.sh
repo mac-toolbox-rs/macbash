@@ -1,11 +1,11 @@
 #!/bin/bash
-# build-llvm.sh [pef-ld] [clang]: builds the linker and the C compiler that run in Mac OS 9, out/pef-ld.bin and out/clang.bin
-# (both, if none is named), from main of the forks: LLVM (LLVM_REF), and self-host/pefld.cpp of the toolchain repository (TOOLCHAIN_REF). After tools/prepare.sh, whose C library it takes.
+# build-llvm.sh [pef-ld] [clang] [ar]: builds the linker, the C and C++ compiler and ar that run in Mac OS 9, out/pef-ld.bin,
+# out/clang.bin and out/ar.bin (all, if none is named), from main of the forks: LLVM (LLVM_REF), and self-host/pefld.cpp of the toolchain repository (TOOLCHAIN_REF). After tools/prepare.sh, whose C library it takes.
 # Everything it makes is in target/pef-ld. JOBS=N: so many compilers at once. HOST_CLANG=FOLDER: the folder of the clang and
 # clang++ to compile with, when the ones in clang-retro-llvm/build are from before llvm pull request 2 (2026-12-24): those
 # stop at LLVM's FunctionComparator.cpp.
 set -e
-what=" ${*:-pef-ld clang} "
+what=" ${*:-pef-ld clang ar} "
 . "$(dirname "$0")/env.sh"
 export LLVM_REF=${LLVM_REF:-fork/main} BINDIR=$LLVM/build/bin HOST_CLANG=${HOST_CLANG:-$LLVM/build/bin}
 work=$ROOT/target/pef-ld; src=$work/src; build=$work/build; export MACLIB=$work/lib; mkdir -p "$work"
@@ -58,4 +58,9 @@ if [[ $what == *" clang "* ]]; then
   libraries=(clangFrontendTool clangCodeGen clangDriver clangFrontend clangSerialization LLVMPowerPCCodeGen LLVMPowerPCAsmParser LLVMPowerPCDesc LLVMPowerPCInfo)
   compile "${objects[@]}" "${libraries[@]}"
   link clang 98304 65536 "${objects[@]/#/$build/}" "$build"/lib/libclang*.a
+fi
+if [[ $what == *" ar "* ]]; then
+  driver=tools/llvm-ar/CMakeFiles/llvm-ar.dir; objects=($driver/llvm-ar.cpp.o $driver/llvm-ar-driver.cpp.o)
+  compile "${objects[@]}" LLVMLibDriver LLVMDlltoolDriver LLVMObject LLVMBitReader LLVMPowerPCAsmParser LLVMPowerPCDesc LLVMPowerPCInfo
+  link ar 16384 8192 "${objects[@]/#/$build/}"
 fi

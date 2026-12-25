@@ -90,7 +90,7 @@ def put_unix(put, top='', rust=False, clang=False):
     put(root / 'out/share/magic.mgc', top + 'usr/share/misc/magic.mgc')      # the file types that file knows
     put(root / 'out/git-remote-http.bin', top + 'usr/lib/git-core/git-remote-http')
     for name in ('sshd', 'sftp-server'): put(root / f'out/{name}.bin', f'{top}usr/lib/macbash/{name}')     # for Terminal's menu Special
-    if clang: put_clang(put, top)
+    if clang: put_clang(put, top); put_cmake(put, top)
     if rust:
         put_rust(put, top + 'usr/bin/', top + 'usr/lib/rust/')
         put(root / 'host/mac/config.toml', top + 'home/mac/.cargo/config.toml'); put(root / 'host/mac/window', top + 'home/mac/window')
@@ -99,13 +99,25 @@ def put_unix(put, top='', rust=False, clang=False):
 def put_clang(put, top):
     """clang, cc (tools/cc.sh), and the headers and libraries of C programs."""
     for name in ('clang', 'pef-ld'): put(root / f'host/mac/{name}.bin', f'{top}usr/bin/{name}')
-    put((root / 'tools/cc.sh').read_text(), top + 'usr/bin/cc'); put(root / 'target/lib/include', top + 'usr/include')
+    put((root / 'tools/cc.sh').read_text(), top + 'usr/bin/cc'); put('#!/usr/bin/bash\nexec /usr/bin/cc --c++ "$@"\n', top + 'usr/bin/c++')
+    put(root / 'out/ar.bin', top + 'usr/bin/ar'); put('#!/usr/bin/sh\nexec ar s "$@"\n', top + 'usr/bin/ranlib')
+    cxx = root / 'target/pef-ld/lib'      # libc++, without its copy for C++03
+    for f in (cxx / 'include/c++/v1').iterdir():
+        if f.name != '__cxx03': put(f, f'{top}usr/include/c++/v1/{f.name}')
+    for name in ('libc++.a', 'libc++abi.a'): put(cxx / 'ppc' / name, f'{top}usr/lib/macos/{name}')
+    put(root / 'target/lib/include', top + 'usr/include')
     put(root / 'examples/hello-c', top + 'home/mac/hello-c')
     put(root / 'target/sdk/include', top + 'usr/include/toolbox')
     own = max((projects / 'clang-retro-llvm/build/lib/clang').glob('*/include'))      # the compiler's: no other processor's
     for f in own.iterdir():
         if f.name.startswith(('std', '__std', 'float', 'limits', 'iso646', 'altivec', 'tgmath', 'unwind', 'varargs')): put(f, f'{top}usr/lib/clang/include/{f.name}')
     for name in ('libc.a', 'libmacos.a', 'libmacconsole.a', 'libmacrt.a', 'libunwind.a', 'imports.json'): put(root / 'host/mac/maclib' / name, f'{top}usr/lib/macos/{name}')
+
+def put_cmake(put, top):
+    """CMake, which makes the makefiles for cc and make."""
+    put(root / 'out/cmake.bin', top + 'usr/bin/cmake'); share = top + 'usr/share/cmake-4.5/'
+    for name in ('Modules', 'Templates'): put(root / 'ports/cmake' / name, share + name)
+    for name in ('hello-cmake', 'shapes-cmake'): put(root / 'examples' / name, f'{top}home/mac/{name}')
 
 def put_rust(put, programs, libraries):
     for name in ('cargo', 'rustc', 'pef-ld'): put(root / f'host/mac/{name}.bin', programs + name)

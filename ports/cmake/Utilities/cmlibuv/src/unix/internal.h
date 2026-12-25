@@ -23,6 +23,9 @@
 #define UV_UNIX_INTERNAL_H_
 
 #include "uv-common.h"
+#ifdef macintosh
+# include "macos-classic.h"
+#endif
 
 #include <assert.h>
 #include <limits.h> /* _POSIX_PATH_MAX, PATH_MAX */

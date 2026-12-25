@@ -128,14 +128,14 @@ no network. The disks `Install bash` and `Install Rust` of today do the same wit
 1. **Foundation**: `sh`, scripts, `chmod +x`, utilities for other programs, windows for programs that `cargo` makes. *Done on 2026-12-24.*
 2. **Build a C program on the Mac**: grep, sed, awk, find, diff, tar, gzip, patch, make; Clang as an add-on (`cc`). Done when `make`
    builds a program from a tarball with clang. The tools: *done on 2026-12-24*. Still open: pipelines whose parts run beside each other.
-3. **Work in it**: nano (*done on 2026-12-24*), vi, less; Terminal with scrolling back and windows of any size.
+3. **Work in it**: nano (*done on 2026-12-24*), vi, less, and Terminal with scrolling back and windows of any size (*done on 2026-12-24*).
 4. **Packages**: the format, the manager, the repository with its build on GitHub.
 5. **The CD**: the installer, with everything above as packages.
 6. **Network tools**: `ssh` with passwords, `scp`, `sftp` (*done on 2026-12-24*); `curl` (*done*); other kinds of keys.
 7. **rustup**: the `toolchain` repository has a rustup channel for other computers. It needs builds of `rustc` and `cargo` that run on the Mac in
    it, and `rustup` ported (it wants links for `cargo` and `rustc`: the one-line scripts do).
 8. **68K**: programs that start programs, then bash.
-9. Later: CMake with ninja, more languages (MicroPython or CPython, QuickJS for JavaScript), and the IDE: an editor, a file browser, the terminal and
+9. Later: ninja for CMake (CMake with `make`, C and C++: *done on 2026-12-24*), more languages (MicroPython or CPython, QuickJS for JavaScript), and the IDE: an editor, a file browser, the terminal and
    the compilers in one application.
 
 ## Risks
