@@ -13,6 +13,10 @@ use sunset::{ChanData, ChanHandle, Runner, Server, SessionEnd};
 use crate::config::Config;
 use crate::system;
 
+/// How often to ask whether a program has ended. The main thread has to ask Mac OS, and that takes so long that a copy
+/// was four times slower when every pass asked.
+const ASK: Duration = Duration::from_millis(50);
+
 /// A program that has ended, but left its output open to one that runs on: how long to wait for
 /// more of it.
 const LINGER: Duration = Duration::from_secs(1);
@@ -36,6 +40,7 @@ struct Program {
     status: Option<ExitStatus>,
     /// When it last ended, or its output moved.
     quiet_since: Instant,
+    asked: Instant,
 }
 
 /// Output that the program wrote and the connection has not taken.
@@ -162,7 +167,7 @@ impl Session {
             (child, Io::Pipes { input, output, errors })
         };
         crate::log!("started program {}", child.id());
-        self.program = Some(Program { child, io, status: None, quiet_since: Instant::now() });
+        self.program = Some(Program { child, io, status: None, quiet_since: Instant::now(), asked: Instant::now() });
         Ok(())
     }
 
@@ -237,7 +242,9 @@ impl Session {
         }
 
         // From the program. Its status is asked for before the last look at its output.
-        if program.status.is_none() {
+        let closed = matches!(program.io, Io::Pipes { output: None, errors: None, .. });
+        if program.status.is_none() && (closed || program.asked.elapsed() >= ASK) {
+            program.asked = Instant::now();
             program.status = program.child.try_wait().unwrap_or_else(|_| Some(ExitStatus::from_raw(0xff00)));
             if let Some(status) = program.status {
                 crate::log!("program {}: {status}", program.child.id());
@@ -327,7 +334,7 @@ impl Session {
 
 /// Programs that were told to end, and that nobody waits for.
 #[derive(Default)]
-pub struct Ended(Vec<Child>);
+pub struct Ended(Vec<Child>, Option<Instant>);
 
 impl Ended {
     pub fn is_empty(&self) -> bool {
@@ -335,6 +342,10 @@ impl Ended {
     }
 
     pub fn collect(&mut self) {
+        if self.0.is_empty() || self.1.is_some_and(|asked| asked.elapsed() < ASK) {
+            return;
+        }
+        self.1 = Some(Instant::now());
         self.0.retain_mut(|c| matches!(c.try_wait(), Ok(None)));
     }
 }
