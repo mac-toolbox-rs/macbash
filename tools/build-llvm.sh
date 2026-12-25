@@ -35,9 +35,10 @@ compile() {   # compile TARGETS...
 }
 link() {      # link NAME KILOBYTES POOL_KILOBYTES WORDS...: KILOBYTES is the memory it gets, POOL_KILOBYTES what it takes at once
   local name=$1 size=$2 pool=$3; shift 3
+  # --main-task: LLVM has dlopen for plug-ins, for which pef-ld would keep main on the main thread. Nothing loads one here.
   "$PEF_LD" -o "$ROOT/out/$name.bin" --pef "$work/$name.pef" --map "$work/$name.map" --entry __crt_main \
     --imports "$ROOT/target/sdk/tools/link/imports.json" --background-only --size $size --min-size $size --pool $pool \
-    --stack 1048576 --name $name --gc-sections "$@" "$build"/lib/libLLVM*.a -L"$MACLIB/ppc" -lc++ -lc++abi -lunwind -lmacos -lc -lmacrt
+    --stack 1048576 --name $name --gc-sections --main-task "$@" "$build"/lib/libLLVM*.a -L"$MACLIB/ppc" -lc++ -lc++abi -lunwind -lmacos -lc -lmacrt
   ls -l "$ROOT/out/$name.bin"
 }
 mkdir -p "$ROOT/out"

@@ -1,6 +1,6 @@
 //! sshd: a small SSH server, for a shell on Mac OS 9.
 //!
-//! One thread serves every connection. It logs in with a public key only (ssh-ed25519), and gives
+//! One thread serves every connection. On Mac OS it is a preemptive task, so what it computes holds up no other program. It logs in with a public key only (ssh-ed25519), and gives
 //! each session a program of its own: the shell on a terminal (`openpty`), or a command with pipes
 //! for its input, output and errors. SFTP is a program too (`sftp-server`). There is no forwarding and
 //! no agent.
@@ -12,6 +12,7 @@
 mod config;
 mod connection;
 mod install;
+mod main_thread;
 mod session;
 mod system;
 

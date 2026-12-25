@@ -216,10 +216,12 @@ of Multiprocessing Services instead, unless the program itself calls the Toolbox
 `--no-main-task` override it, and `--verbose` names the Toolbox calls (`LDFLAGS_MAC=--verbose cc ...`). "Multitasking" in the
 SDK's `docs/posix.md` has the rules.
 
-- Preemptive: `bash`, the utilities, `git`, `make`, `cmake`, `clang`, `pef-ld`, `ar`, `ssh`, `nano`, `vi` and the other tools.
-  `bash` and `utils` call the Toolbox for `ps` and `shutdown`, through the main thread (`tools/link.sh`).
-- Cooperative: Terminal, `fetch`, `sshd` (its installer calls the Toolbox), the installers, and programs with windows.
-- cargo and rustc are not linked again yet. rustc compiles in threads of its own, which are preemptive.
+- Preemptive: `bash`, the utilities, the SSH server, `git`, `make`, `cmake`, `clang`, `pef-ld`, `ar`, `cargo`, `rustc`, `ssh`,
+  `nano`, `vi` and the other tools. `bash`, `utils` and `sshd` send their few Toolbox calls to the main thread, and `clang`, `cargo`
+  and `rustc` contain `dlopen` but load nothing that calls the Toolbox: these six are linked with `--main-task`.
+- Cooperative: Terminal, `fetch`, the installers, and programs with windows.
+- A program that you build with `cc` or `cargo` is cooperative when its own code or a library linked into it calls the Toolbox, or
+  when it uses `dlopen` (the linker cannot see what a library calls that is loaded later). Otherwise it is preemptive.
 - Inside `bash` the utilities still run one after another.
 
 Measured on 2026-12-25 in Ptolemy 1.0, typing 36 characters into Terminal while a tool works, before and after:

@@ -156,7 +156,13 @@ impl Connection {
         loop {
             let mut now = false;
             if self.taken < self.received.len() {
-                let n = self.runner.input(&self.received[self.taken..]).map_err(|e| e.to_string())?;
+                let n = self.runner.input(&self.received[self.taken..]).map_err(|e| match e {
+                    sunset::Error::NotSSH => {
+                        let start = &self.received[..self.received.len().min(64)];
+                        format!("{e}: \"{}\"", start.escape_ascii())
+                    }
+                    e => e.to_string(),
+                })?;
                 self.taken += n;
                 now |= n > 0;
             }

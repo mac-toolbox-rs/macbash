@@ -3,6 +3,9 @@
 
 use std::path::{Path, PathBuf};
 
+#[cfg(target_os = "macosclassic")]
+use crate::main_thread::on_main_thread;
+
 /// The server's name in Extensions, and of its folder in Preferences.
 #[cfg(target_os = "macosclassic")]
 const NAME: &str = "SSH Server";
@@ -41,6 +44,11 @@ pub fn install(_: &str, _: Option<&str>) -> Result<(), String> {
 /// A folder of the system that is running, by the Folder Manager's name for it.
 #[cfg(target_os = "macosclassic")]
 fn system_folder(kind: &[u8; 4]) -> Result<PathBuf, String> {
+    on_main_thread(|| find_system_folder(kind))
+}
+
+#[cfg(target_os = "macosclassic")]
+fn find_system_folder(kind: &[u8; 4]) -> Result<PathBuf, String> {
     use std::os::unix::ffi::OsStringExt;
     unsafe extern "C" {
         fn FindFolder(volume: i16, kind: u32, create: u8, found: *mut i16, folder: *mut i32) -> i16;
@@ -84,6 +92,11 @@ fn places() -> Result<(PathBuf, PathBuf), String> {
 /// The process IDs of the server that started with the Mac, or that `turn_on` started.
 #[cfg(target_os = "macosclassic")]
 fn running() -> Vec<i32> {
+    on_main_thread(find_running)
+}
+
+#[cfg(target_os = "macosclassic")]
+fn find_running() -> Vec<i32> {
     #[repr(C)]
     struct Info {
         length: u32, name: *mut u8, number: [u32; 2], kind: u32, signature: u32, mode: u32, location: *mut u8, size: u32, free: u32,
@@ -289,6 +302,11 @@ fn take_old(old: &Path, home: &Path) -> Result<(), String> {
 /// Makes the alias file `file` for a folder.
 #[cfg(target_os = "macosclassic")]
 fn make_alias(folder: &Path, file: &Path) -> Result<(), String> {
+    on_main_thread(|| write_alias(folder, file))
+}
+
+#[cfg(target_os = "macosclassic")]
+fn write_alias(folder: &Path, file: &Path) -> Result<(), String> {
     use std::os::unix::ffi::OsStrExt;
     type Handle = *mut *mut u8;
     #[repr(C)]
