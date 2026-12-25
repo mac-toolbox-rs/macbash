@@ -233,7 +233,11 @@ the environment makes each program print its use when it ends.
   write the same file leave a damaged one, and rustc then panics. `cargo clean` helps.
 - Names with Mac characters (`QuickDraw™ 3D`) reach programs in MacRoman, not UTF-8: `ls` shows them as
   `'QuickDraw'$'\252'' 3D'`, and `*` in the shell does not find such files to open. `cp -r` of their folder works.
-- There is no `df`, `du` or `/dev/urandom`.
+- There is no `/dev/urandom`.
+- `xz` needs about 94 MB of memory to compress and 9 MB to decompress; `xz -1` compresses with 9 MB. `xz -9` does not fit.
+- `ps` numbers programs as the Process Manager does. The shell's own utilities are not programs, so `ps` does not show them.
+- `zip` and `unzip` have the options that are used most, not all of Info-ZIP's, and no passwords. A file's resource fork is in
+  the archive as macOS puts it there (`__MACOSX/`).
 - `cat FILE/..namedfork/rsrc` does not find the resource fork, as the C library's `stat` does not know such names. `< FILE/..namedfork/rsrc` works.
 - A program that runs cannot be overwritten ("Text file busy"). Rename it first.
 - SFTP writes about 200 KB/s in QEMU, and reads about 700 KB/s.

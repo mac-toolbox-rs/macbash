@@ -24,6 +24,10 @@ static MOUNT_OPT_BIND: &str = "bind";
     target_os = "openbsd"
 ))]
 use crate::os_str_from_bytes;
+#[cfg(target_os = "macosclassic")]
+mod macos_classic;
+#[cfg(target_os = "macosclassic")]
+pub use macos_classic::volume_usage;
 
 #[cfg(all(unix, not(target_os = "macosclassic")))]
 use std::ffi::OsStr;
@@ -421,12 +425,16 @@ pub fn read_fs_list() -> UResult<Vec<MountInfo>> {
     {
         windows::read_fs_list()
     }
+    #[cfg(target_os = "macosclassic")]
+    {
+        Ok(macos_classic::read_fs_list())
+    }
     #[cfg(any(
         target_os = "aix",
         target_os = "redox",
         target_os = "illumos",
         target_os = "solaris",
-        any(target_os = "wasi", target_os = "macosclassic")
+        target_os = "wasi"
     ))]
     {
         // No method to read mounts on these platforms

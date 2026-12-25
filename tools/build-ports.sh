@@ -1,5 +1,5 @@
 #!/bin/bash
-# build-ports.sh [NAME...]: builds the C tools in ports/ for Mac OS 9: awk, make, patch, gzip, nano (with ncurses).
+# build-ports.sh [NAME...]: builds the C tools in ports/ for Mac OS 9: awk, make, patch, gzip, nano (with ncurses), bzip2, xz, curl.
 # Each is built in target/ports/NAME; the programs go to out/. Delete that folder to configure a tool anew.
 set -e
 . "$(dirname "$0")/env.sh"
@@ -51,5 +51,30 @@ nano() {
   run -C lib; run -C src; cp src/nano "$ROOT/out/nano.bin"
 }
 
+# program NAME FLAGS SOURCES...: compiles the sources side by side and links them to out/NAME.bin, with the archives in $libs.
+program() {
+  local name=$1 flags=$2 dir=$ROOT/target/ports/$1; shift 2; mkdir -p "$dir"; cd "$ROOT/ports/$name"
+  { echo "all: program"; echo "objects ="; for f in "$@"; do o=$dir/$(echo "${f%.c}" | tr / _).o; printf 'objects += %s\n%s: %s\n\t"$(CC)" $(CFLAGS) $(FLAGS) -c $< -o $@\n' "$o" "$o" "$f"; done
+    printf 'program: $(objects)\n\t"$(CC)" $(CFLAGS) -o "%s" $(objects) $(LIBS)\n' "$dir/$name"; } > "$dir/rules.mk"
+  command make -j8 -f "$dir/rules.mk" FLAGS="$flags" LIBS="$libs $LIBS" > "$dir/make.log" 2>&1 || { grep -E "error|undefined|\*\*\*" -A6 "$dir/make.log" | head -60; exit 1; }
+  cp "$dir/$name" "$ROOT/out/$name.bin"
+}
+bzip2() { libs= program bzip2 "-D_FILE_OFFSET_BITS=64" {blocksort,huffman,crctable,randtable,compress,decompress,bzlib,bzip2}.c; }
+# The archive has no configure script: ports/compat/xz/config.h has what it would find. One thread.
+xz() {
+  local d=src/liblzma; cd "$ROOT/ports/xz"
+  libs= program xz "-DHAVE_CONFIG_H -DTUKLIB_SYMBOL_PREFIX=lzma_ -I$ROOT/ports/compat/xz -Isrc/common $(printf -- '-I%s ' $d/{api,common,check,lz,rangecoder,lzma,delta,simple})" \
+    $(ls src/xz/*.c $d/{common,check,lz,rangecoder,lzma,delta,simple}/*.c src/common/{tuklib_physmem,tuklib_cpucores,tuklib_exit,tuklib_open_stdxxx,tuklib_progname,tuklib_mbstr_width,tuklib_mbstr_fw}.c |
+      grep -vE "tablegen|_small|crc32_x86|_mt\.c|outqueue|fastpos_table_|hardware_cputhreads")
+}
+# The command over the library that tools/build-cargo.sh built for cargo, which git uses too, with the same settings.
+curl() {
+  local c=$ROOT/target/cargo-cargo/powerpc-apple-macos9/release; cd "$ROOT/ports/curl"
+  one() { ls -td $1 | head -1; }
+  export MAC_LINK='--size 6144 --min-size 4096 --stack 262144'
+  libs="$(one "$c/build/curl-sys-*/out/build/libcurl.a") $(one "$c/build/libnghttp2-sys-*/out/i/lib/libnghttp2.a") $(one "$c/deps/librustls_ffi-*.a") $(one "$c/build/libz-sys-*/out/lib/libz.a")" \
+  program curl "-Umacintosh -UMacintosh -DHAVE_CONFIG_H -I$ROOT/ports/compat/curl -Iinclude -Ilib -Isrc" $(ls src/*.c src/toolx/*.c | grep -vE "tool_vms|tool_doswin|curlinfo")
+}
+
 mkdir -p "$ROOT/out"
-for tool in "${@:-awk make gzip patch nano}"; do for t in $tool; do case $t in make) (make_);; *) ($t);; esac; done; done
+for tool in "${@:-awk make gzip patch nano bzip2 xz curl}"; do for t in $tool; do case $t in make) (make_);; *) ($t);; esac; done; done

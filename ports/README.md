@@ -6,6 +6,8 @@ The GNU ones were checked with their signatures and the GNU keyring; the others 
 | Folder | Version | From | Licence | SHA-256 of the archive |
 |---|---|---|---|---|
 | `awk` | 20261106 | https://github.com/onetrueawk/awk | its own, permissive | `1b354fe6fa0089a959ef912085e7a064236d15a7d3c9e6ce86456c3b87d3f464` |
+| `bzip2` | 1.0.8 | https://crates.io/crates/bzip2-sys, 0.1.13+1.0.8 | its own, permissive | `225bff33b2141874fe80d71e07d6eec4f85c5c216453dd96388240f96e1acc14` |
+| `curl` | 8.21.0 | https://crates.io/crates/curl-sys, 0.4.90+curl-8.21.0 | its own, permissive | `97799a0d220bfb3361e0fe4936966ff8c4b24d65c3f06dfc70d7b680b44e7897` |
 | `diffutils` | 0.6.0 | https://github.com/uutils/diffutils | MIT or Apache 2.0 | `74f9c60ae86a63433bc82190e473b943057153d63f6ad39e646cc84350a3d9fa` |
 | `findutils` | 0.11.0 | https://github.com/uutils/findutils | MIT | `43d1fbb69a0e67e708435bd104966d1dd61357755452b733db9dabfd66cbf974` |
 | `grep` | 0.2.0 | https://github.com/uutils/grep | MIT | `aabb48c5f14aa46befa4b0b2848889d3ca2ff819d5855acfab590f7f47d223b9` |
@@ -16,11 +18,17 @@ The GNU ones were checked with their signatures and the GNU keyring; the others 
 | `patch` | 2.8 | https://ftp.gnu.org/gnu/patch/ | GPL 3 or later | `308a4983ff324521b9b21310bfc2398ca861798f02307c79eb99bb0e0d2bf980` |
 | `sed` | 0.3.0 | https://github.com/uutils/sed | MIT | `d879d292ff93f4f769f299fb183be69d3ea6bcedeb2a698d944595ebc3a8dd6c` |
 | `tar` | c7d45d2 | https://github.com/uutils/tar | MIT | `0b4611ab2c040afd6c9234c929b02317c3631ae3fc5c2b0774a1f9d198837c84` |
+| `xz` | 5.2.5 | https://crates.io/crates/lzma-sys, 0.1.20 | public domain, and GPL 2 or later for parts | `5fda04ab3764e6cde78b9974eec4f779acaba7c4e84b36eca3cf77c581b85d27` |
+
+`bzip2`, `curl` and `xz` are from the packages with which cargo builds itself, so they were here already; the SHA-256 is the package's, as in `Cargo.lock`.
 
 ## How they are built
 
 - **Rust** (`grep`, `sed`, `findutils`, `diffutils`, `tar`): the crate `tools/` gives them to the shell and to `utils` as functions, so
-  `tools/build.sh` builds them. The shell runs them inside itself: none may call `exit`. `tar` is only in `utils`.
+  `tools/build.sh` builds them. The shell runs them inside itself: none may call `exit`. `tar`, `zip` and `unzip`
+  are only in `utils`. The last two are ours (`tools/src/zip.rs`), over the crate `zip`.
+- **C, without `configure`** (`bzip2`, `curl`, `xz`): the same script compiles their sources with the settings in `compat/`. `curl` takes its
+  TLS (rustls), nghttp2 and zlib from `tools/build-cargo.sh`.
 - **C** (`awk`, `gzip`, `make`, `nano` over `ncurses`, `patch`): `tools/build-ports.sh [NAME...]`, a program each in `out/`. It runs their `configure` with
   `tools/mac-cc` as the compiler; `tools/ports.cache` has the answers that `configure` cannot find out on another computer, and
   `compat/` the few functions that our C library lacks. ncurses has the terminals built in, from this computer's `infocmp`.
@@ -29,4 +37,4 @@ What was changed: `git log -p -- ports/NAME` after the import. The larger ones:
 
 - `make`: `main` has no third argument on the Mac (`environ` instead), and no signal ends a wait for a free job, so it looks every 30 ms.
 - `sed`: reads files instead of mapping them, as a mapped file stays open, and `mv` and `patch` cannot replace an open file.
-- `tar`: has `-C` now.
+- `tar`: has `-C` now, and `-j` and `-J`, for which it starts `bzip2` and `xz`. It sees by itself what an archive needs.

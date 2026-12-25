@@ -4,6 +4,8 @@
 
 use std::ffi::OsString;
 
+mod zip;
+
 fn egrep(mut args: Vec<OsString>) -> i32 {
     args.insert(1, "-E".into());
     grep(args)
@@ -67,7 +69,7 @@ pub fn commands() -> [(&'static str, fn(Vec<OsString>) -> i32); 8] {
     [("grep", grep), ("egrep", egrep), ("fgrep", fgrep), ("sed", sed), ("find", find), ("xargs", xargs), ("diff", diff), ("cmp", cmp)]
 }
 
-/// Those that are only programs: tar brings two compression libraries, and the Mac reads the shell whole each time it starts.
-pub fn programs() -> [(&'static str, fn(Vec<OsString>) -> i32); 1] {
-    [("tar", tar)]
+/// Those that are only programs: tar and zip bring compression libraries, and the Mac reads the shell whole each time it starts.
+pub fn programs() -> [(&'static str, fn(Vec<OsString>) -> i32); 3] {
+    [("tar", tar), ("zip", zip::zip), ("unzip", zip::unzip)]
 }

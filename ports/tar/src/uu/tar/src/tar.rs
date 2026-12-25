@@ -5,12 +5,14 @@
 
 pub mod compression;
 pub mod errors;
+mod filter;
 pub mod operations;
 
 use crate::errors::TarError;
 use clap::{arg, crate_version, ArgAction, ArgMatches, Command};
 use std::fs::{self, File};
 use std::io::{self, IsTerminal, Read};
+use std::process::Stdio;
 use std::path::{Path, PathBuf};
 use uucore::error::UResult;
 use uucore::format_usage;
@@ -35,11 +37,11 @@ fn is_posix_keystring(s: &str) -> bool {
     if s.is_empty() || s.starts_with('-') {
         return false;
     }
-    let valid_chars = "cxturvwfblmoz";
+    let valid_chars = "cxturvwfblmozjJ";
     // function letters: c=create, x=extract, t=list, u=update, r=append
     // modifier letters: v=verbose, w=interactive, f=file, b=blocking-factor,
     //                   l=one-file-system, m=modification-time, o=no-same-owner,
-    //                   z=gzip
+    //                   z=gzip, j=bzip2, J=xz
     s.chars().all(|c| valid_chars.contains(c)) && s.chars().any(|c| "cxtur".contains(c))
 }
 
@@ -194,6 +196,19 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
         None
     };
 
+    let filter = if matches.get_flag("bzip2") {
+        Some("bzip2")
+    } else if matches.get_flag("xz") {
+        Some("xz")
+    } else {
+        None
+    };
+    // The program that unpacks a file: the one asked for, or by what is in the file.
+    let filter_for = |file: &mut File| match (filter, explicit_compression) {
+        (None, None) => filter::needed(file).map_err(TarError::Io),
+        _ => Ok(filter),
+    };
+
     // Handle extract operation
     if matches.get_flag("extract") {
         let archive_path = matches.get_one::<PathBuf>("file").ok_or_else(|| {
@@ -203,11 +218,19 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
         let compression = explicit_compression.unwrap_or(CompressionMode::Auto);
         return if archive_path == Path::new("-") {
             enter(&matches)?;
+            if let Some(program) = filter {
+                let input = filter::Unpacked::new(program, Stdio::inherit())?;
+                return operations::extract::extract_archive(input, verbose, compression);
+            }
             operations::extract::extract_archive(io::stdin(), verbose, compression)
         } else {
-            let file =
+            let mut file =
                 File::open(archive_path).map_err(|e| TarError::from_io_error(e, archive_path))?;
             enter(&matches)?;
+            if let Some(program) = filter_for(&mut file)? {
+                let input = filter::Unpacked::new(program, file.into())?;
+                return operations::extract::extract_archive(input, verbose, compression);
+            }
             operations::extract::extract_archive(file, verbose, compression)
         };
     }
@@ -241,8 +264,13 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
                 Err(TarError::RefuseWriteArchiveToTerminal.into())
             } else {
                 enter(&matches)?;
-                let output = io::stdout().lock();
                 let status_output = io::stderr();
+                if let Some(program) = filter {
+                    let mut output = filter::Packed::new(program, Stdio::inherit())?;
+                    operations::create::create_archive(&mut output, status_output, &files, &options)?;
+                    return Ok(output.finish()?);
+                }
+                let output = io::stdout().lock();
                 operations::create::create_archive(output, status_output, &files, &options)
             }
         } else {
@@ -252,6 +280,11 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
             })?;
             enter(&matches)?;
             let status_output = io::stdout().lock();
+            if let Some(program) = filter {
+                let mut output = filter::Packed::new(program, output.into())?;
+                operations::create::create_archive(&mut output, status_output, &files, &options)?;
+                return Ok(output.finish()?);
+            }
             operations::create::create_archive(output, status_output, &files, &options)
         };
     }
@@ -264,10 +297,18 @@ pub fn uumain(args: impl uucore::Args) -> UResult<()> {
 
         let compression = explicit_compression.unwrap_or(CompressionMode::Auto);
         return if archive_path == Path::new("-") {
+            if let Some(program) = filter {
+                let input = filter::Unpacked::new(program, Stdio::inherit())?;
+                return operations::list::list_archive(input, archive_path, verbose, compression);
+            }
             operations::list::list_archive(io::stdin(), archive_path, verbose, compression)
         } else {
-            let file =
+            let mut file =
                 File::open(archive_path).map_err(|e| TarError::from_io_error(e, archive_path))?;
+            if let Some(program) = filter_for(&mut file)? {
+                let input = filter::Unpacked::new(program, file.into())?;
+                return operations::list::list_archive(input, archive_path, verbose, compression);
+            }
             operations::list::list_archive(file, archive_path, verbose, compression)
         };
     }
@@ -355,8 +396,8 @@ pub fn uu_app() -> Command {
                 .value_parser(clap::value_parser!(PathBuf)),
             // Compression options
             arg!(-z --gzip "Filter through gzip").conflicts_with("zstd"),
-            // arg!(-j --bzip2 "Filter through bzip2"),
-            // arg!(-J --xz "Filter through xz"),
+            arg!(-j --bzip2 "Filter through bzip2").conflicts_with_all(["gzip", "zstd"]),
+            arg!(-J --xz "Filter through xz").conflicts_with_all(["bzip2", "gzip", "zstd"]),
             arg!(--zstd "Filter through zstd").conflicts_with("gzip"),
             // Common options
             arg!(-v --verbose "Verbosely list files processed"),

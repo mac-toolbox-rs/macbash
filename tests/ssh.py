@@ -115,6 +115,48 @@ sed s/2/II/ b > c
 echo made c
 ''')
 
+def archives():
+    """bzip2, xz, zip, unzip and tar with them, with archives made here and there, which curl gets from this computer."""
+    import functools, http.server, io, threading, zipfile
+    folder = pathlib.Path(tempfile.mkdtemp()); (folder / 'pkg/src').mkdir(parents=True)
+    (folder / 'pkg/list').write_text(''.join(f'line {n}\n' for n in range(5000))); (folder / 'pkg/src/a.c').write_text('int x;\n')
+    env = os.environ | {'COPYFILE_DISABLE': '1'}
+    for option, name in ('-cjf', 'p.tar.bz2'), ('-cJf', 'p.tar.xz'): subprocess.run(['tar', option, name, 'pkg'], cwd=folder, env=env, check=True)
+    subprocess.run(['zip', '-qr', 'p.zip', 'pkg'], cwd=folder, check=True)
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=folder))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f'http://10.0.2.2:{server.server_port}'; want = hashlib.md5((folder / 'pkg/list').read_bytes()).hexdigest().encode()
+    try:
+        check('curl', run(f"""cd /tmp; rm -rf ar; mkdir ar; cd ar; for f in p.tar.bz2 p.tar.xz p.zip; do curl -sSO {url}/$f || echo bad; done; ls
+curl -sf {url}/none; echo $?; curl -s -o /dev/null -w '%{{http_code}}\\n' {url}/none; curl -s {url}/pkg/src/a.c""").stdout, b'p.tar.bz2\np.tar.xz\np.zip\n22\n404\nint x;\n')
+        check('archives made elsewhere', run("""cd /tmp/ar; for f in p.tar.bz2 p.tar.xz; do rm -rf pkg; tar -xf $f; md5sum < pkg/list; tar -tf $f | wc -l; done
+rm -rf pkg; unzip -q p.zip; md5sum < pkg/list; cat pkg/src/a.c; unzip -l p.zip | tail -1""").stdout,
+              lambda g: g.count(want) == 3 and g.count(b'\n4\n') == 2 and b'int x;\n' in g and g.endswith(b'4 files\n'))
+        check('archives made there', run("""cd /tmp/ar; tar -cJf q.tar.xz pkg; tar cjf q.tar.bz2 pkg; xz -t q.tar.xz && bzip2 -t q.tar.bz2 && echo good; mkdir y; tar xf q.tar.xz -C y; cmp pkg/list y/pkg/list && echo same
+bzip2 -k pkg/list; bunzip2 -c pkg/list.bz2 | cmp - pkg/list && echo same; xz -c pkg/list | xzcat | cmp - pkg/list && echo same; rm pkg/list.bz2
+cp /usr/bin/awk T; zip -qr q pkg T; mkdir z; cd z; unzip -q ../q; cmp T ../T && cmp T/..namedfork/rsrc ../T/..namedfork/rsrc && echo forks; ./T 'BEGIN { print 6 * 7 }'
+cd ..; zip -d q.zip T; echo n | unzip q pkg/src/a.c > /dev/null 2>&1; echo $?; tar -xf p.zip 2> /dev/null; echo $?""").stdout,
+              b'good\nsame\nsame\nsame\nforks\n42\ndeleting: T\ndeleting: __MACOSX/._T\n0\n2\n')
+        got = run('cat /tmp/ar/q.zip').stdout; z = zipfile.ZipFile(io.BytesIO(got))
+        check('a zip from there, here', (z.testzip(), hashlib.md5(z.read('pkg/list')).hexdigest().encode(), len(z.namelist())), (None, want, 4))
+        for name, option in ('q.tar.xz', '-xJOf'), ('q.tar.bz2', '-xjOf'):
+            got = run(f'cat /tmp/ar/{name}').stdout
+            check(f'{name} from there, here', hashlib.md5(subprocess.run(['tar', option, '-', 'pkg/list'], input=got, capture_output=True).stdout).hexdigest().encode(), want)
+    finally: server.shutdown()
+
+def system():
+    """df, du and ps."""
+    text = """cd /tmp; rm -rf du; mkdir -p du/s; cd du; head -c 100000 /usr/bin/awk > a; head -c 9000 /usr/bin/awk > s/b
+du -a | sort -k2 | sed -n 2p; du -s --apparent-size -B1 a; du -sk nothing; echo $?; cp a f; cat a > f/..namedfork/rsrc; du -k f
+df . | sed -n '1s/ .*//p'; df --output=fstype . | tail -1; df -h > /dev/null && df nothing; echo $?
+df --output=size,used,avail -k . | tail -1 | awk '{ print ($1 >= $2 && $1 >= $3 && $2 > 0) }'"""
+    check('df, du', run(text).stdout, b'100\t./a\n100000\ta\n1\n200\tf\nFilesystem\nhfs+\n1\n1\n')
+    text = """ps -o pid= -p $$ | tr -d ' ' | grep -c "^$$\\$"; ps -e -o comm= | grep -c Finder; ps -o comm=,args= -p $$ | cut -c1-20; ps -p 1 > /dev/null; echo $?
+bash -c 'sleep 3; :' name & for i in 1 2 3 4 5 6 7 8; do sleep .5; n=$(ps -e -o ppid= | tr -d ' ' | grep -cx $$); test $n = 1 && break; done; echo $n; wait; ps -C none; echo $?; ps aux | head -1 | cut -c1-4; /usr/bin/ps -C utils,ps | wc -l"""
+    check('ps', run(text).stdout, b'1\n1\nbash /usr/bin/bash -\n1\n1\nPID TIME COMMAND\n1\nUSER\n2\n')
+
 def keys():
     refused = lambda r: (r.returncode, r.stdout, b'Permission denied' in r.stderr); no = (255, b'', True)
     check('another key', refused(run('echo in', k=other)), no)
@@ -189,7 +231,7 @@ def leaving():
     check('the server goes on', run('echo yes').stdout, b'yes\n')
     if host: check('the programs of a lost connection are gone', subprocess.run(['pgrep', '-f', 'sleep 1234'], capture_output=True).stdout, b'')
 
-tests = [commands, scripts, tools, keys, files, sftp, both, several, many, typing, leaving]
+tests = [commands, scripts, tools] + ([] if host else [archives, system]) + [keys, files, sftp, both, several, many, typing, leaving]
 try:
     for t in tests:
         if only and t.__name__ not in only: continue

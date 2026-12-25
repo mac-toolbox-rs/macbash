@@ -226,9 +226,30 @@ impl Stat {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macosclassic")))]
 fn get_blocks(_path: &Path, metadata: &Metadata) -> u64 {
     metadata.blocks()
+}
+
+/// A Mac file has two forks, and `st_blocks` is the data fork's: this adds the resource fork.
+#[cfg(target_os = "macosclassic")]
+fn get_blocks(path: &Path, metadata: &Metadata) -> u64 {
+    use std::os::unix::ffi::OsStrExt;
+    unsafe extern "C" {
+        /// The C library's PBGetCatInfo for a path (`runtime/libc/macos.h`).
+        fn __mac_cat_info(path: *const std::ffi::c_char, block: *mut u16, name: *mut u8) -> i16;
+    }
+    if !metadata.is_file() {
+        return metadata.blocks();
+    }
+    let Ok(path) = std::ffi::CString::new(path.as_os_str().as_bytes()) else { return metadata.blocks() };
+    let (mut block, mut name) = ([0u16; 64], [0u8; 256]);   // a CInfoPBRec has 108 bytes
+    // SAFETY: both buffers are large enough, and the call is over before they go.
+    if unsafe { __mac_cat_info(path.as_ptr(), block.as_mut_ptr(), name.as_mut_ptr()) } != 0 {
+        return metadata.blocks();
+    }
+    let resource = u64::from(block[34]) << 16 | u64::from(block[35]);     // ioFlRPyLen, at 68
+    metadata.blocks() + resource.div_ceil(512)
 }
 
 // `File::open()` alone cannot open directories on Windows (`CreateFile`

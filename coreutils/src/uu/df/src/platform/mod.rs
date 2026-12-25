@@ -18,3 +18,8 @@ pub(crate) use unix::*;
 mod windows;
 #[cfg(windows)]
 pub(crate) use windows::*;
+
+#[cfg(target_os = "macosclassic")]
+mod macos_classic;
+#[cfg(target_os = "macosclassic")]
+pub(crate) use macos_classic::*;

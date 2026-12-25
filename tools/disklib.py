@@ -62,14 +62,14 @@ def mark(script):
     """Marks a text file as one to run on the Mac, as chmod +x does there: a Finder flag, the SDK's MAC_EXEC."""
     run('xattr', '-wx', 'com.apple.FinderInfo', (b'TEXTttxt\0\x40' + bytes(22)).hex(), script)
 
-PORTS = ('awk', 'gzip', 'make', 'nano', 'patch')     # programs that tools/build-ports.sh builds
+PORTS = ('awk', 'bzip2', 'curl', 'gzip', 'make', 'nano', 'patch', 'xz')     # programs that tools/build-ports.sh builds
 
 def utilities():
     """The names that out/utils.bin answers to: uutils' (brush-coreutils-builtins) and ours (bundled.rs), and those of ports/tools."""
     features = (root / 'brush/brush-shell/Cargo.toml').read_text().split('\nexperimental-bundled-coreutils = [')[1].split('\n]')[0]
     ours = (root / 'brush/brush-shell/src/mac_commands.rs').read_text().split('pub(crate) fn commands()')[1].split('\n    }')[0]
-    names = re.findall(r'builtins/coreutils\.([^"]+)"', features) + re.findall(r'\("(\w+)", \w+\)', ours)
-    names += re.findall(r'\("(\w+)", \w+\)', (root / 'ports/tools/src/lib.rs').read_text())
+    names = re.findall(r'builtins/coreutils\.([^"]+)"', features) + re.findall(r'\("(\w+)", [\w:]+\)', ours)
+    names += re.findall(r'\("(\w+)", [\w:]+\)', (root / 'ports/tools/src/lib.rs').read_text())
     return sorted({*names, '[', 'clear', 'mac2unix', 'memstat', 'open', 'shutdown', 'unix2mac', 'which'})
 
 def put_unix(put, top='', rust=False, clang=False):
@@ -85,7 +85,8 @@ def put_unix(put, top='', rust=False, clang=False):
     # The Mac has no symbolic links: one-line scripts give a program its other names.
     put(root / 'out/utils.bin', top + 'usr/lib/macbash/utils'); put('#!/usr/bin/bash --as-sh\n', top + 'usr/bin/sh')
     for name in utilities(): put(f'#!/usr/lib/macbash/utils {name}\n', f'{top}usr/bin/{name}')
-    for name, option in ('gunzip', '-d'), ('zcat', '-cd'): put(f'#!/usr/bin/sh\nexec gzip {option} "$@"\n', f'{top}usr/bin/{name}')
+    for name, words in ('gunzip', 'gzip -d'), ('zcat', 'gzip -cd'), ('bunzip2', 'bzip2 -d'), ('bzcat', 'bzip2 -cd'), ('unxz', 'xz -d'), ('xzcat', 'xz -cd'):
+        put(f'#!/usr/bin/sh\nexec {words} "$@"\n', f'{top}usr/bin/{name}')
     put(root / 'out/git-remote-http.bin', top + 'usr/lib/git-core/git-remote-http')
     for name in ('sshd', 'sftp-server'): put(root / f'out/{name}.bin', f'{top}usr/lib/macbash/{name}')     # for Terminal's menu Special
     if clang: put_clang(put, top)

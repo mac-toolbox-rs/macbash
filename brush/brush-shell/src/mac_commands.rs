@@ -1,5 +1,5 @@
 //! Utilities that uutils has only for systems with users and permission bits, in the form that makes sense on the Mac:
-//! `chmod`, `env`, `install`, `nice`, `nohup`, `id`, `whoami`, `hostname`, `nproc` and `tty`.
+//! `chmod`, `env`, `install`, `nice`, `nohup`, `id`, `whoami`, `hostname`, `nproc`, `tty` and `ps`.
 
 /// The mode that a `chmod` word makes of a file's mode: `755`, `+x`, `u=rw,go-w`. `None` for a word that is no mode.
 #[cfg_attr(not(target_os = "macosclassic"), allow(dead_code))]
@@ -48,6 +48,10 @@ fn is_mode(word: &str) -> bool {
 pub(crate) use mac::commands;
 
 #[cfg(target_os = "macosclassic")]
+#[path = "mac_ps.rs"]
+mod ps;
+
+#[cfg(target_os = "macosclassic")]
 mod mac {
     use super::{is_mode, new_mode};
     use std::ffi::OsString;
@@ -62,9 +66,9 @@ mod mac {
     }
 
     /// Each name and what it runs.
-    pub(crate) fn commands() -> [(&'static str, crate::bundled::BundledFn); 10] {
+    pub(crate) fn commands() -> [(&'static str, crate::bundled::BundledFn); 11] {
         [("chmod", chmod), ("env", env), ("install", install), ("nice", nice), ("nohup", nohup), ("id", id),
-            ("whoami", whoami), ("hostname", hostname), ("nproc", nproc), ("tty", tty)]
+            ("whoami", whoami), ("hostname", hostname), ("nproc", nproc), ("tty", tty), ("ps", super::ps::ps)]
     }
 
     fn set_mode(path: &Path, mode: u32) -> std::io::Result<()> {

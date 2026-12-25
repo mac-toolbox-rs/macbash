@@ -1,6 +1,6 @@
 [package]
 name = "macbash-tools"
-description = "grep, sed, find, xargs, diff, cmp and tar for MacBash's utilities"
+description = "grep, sed, find, xargs, diff, cmp, tar, zip and unzip for MacBash's utilities"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
@@ -12,6 +12,10 @@ sed = { path = "../sed" }
 findutils = { path = "../findutils" }
 diffutils = { path = "../diffutils" }
 uu_tar = { path = "../tar/src/uu/tar" }
+# as in Cargo's registry, unchanged
+zip = { version = "9.1.0", default-features = false, features = ["deflate-flate2"] }
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+libc = "0.2"
 uucore = { version = "0.13.0", path = "../../coreutils/src/uucore" }
 
 [workspace]

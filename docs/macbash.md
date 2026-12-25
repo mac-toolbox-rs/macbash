@@ -24,7 +24,7 @@ that works; `rustup` as a package. Programs never need MacBash to run.
 ## The tools
 
 The commands are in `bash` or programs of their own. Added on 2026-12-24 (`ports/`, with versions and licences in `ports/README.md`): `grep sed find xargs diff cmp tar awk make
-patch gzip nano`. Missing: `bzip2 xz zip vi less file strings stty ps timeout stat m4 bc curl ar nm`. `scp` and `sftp` are part of our `ssh`.
+patch gzip nano bzip2 xz zip unzip curl df du ps`. Missing: `vi less file strings stty timeout stat m4 bc ar nm`. `scp` and `sftp` are part of our `ssh`.
 
 | Tools | From | Licence |
 |---|---|---|
@@ -34,7 +34,7 @@ patch gzip nano`. Missing: `bzip2 xz zip vi less file strings stty ps timeout st
 | `make` | GNU make: real makefiles need its extensions | GPL 3 |
 | `nano`, `less` | GNU nano over ncurses; less | GPL 3; own |
 | `vi` | [nextvi](https://github.com/kyx0r/nextvi) (C, needs no ncurses), or vim, much larger | own |
-| `gzip`, `xz`, `zip`, `patch`, `m4`, `bc` | C programs, with the C library | mixed |
+| `gzip`, `xz`, `bzip2`, `patch`, `m4`, `bc` | C programs, with the C library | mixed |
 | `ar`, `nm`, `strip` | LLVM's, in one program | Apache |
 
 GPL programs are separate files and may be on the CD, if we offer their source with it (as for git now).
@@ -131,7 +131,7 @@ no network. The disks `Install bash` and `Install Rust` of today do the same wit
 3. **Work in it**: nano (*done on 2026-12-24*), vi, less; Terminal with scrolling back and windows of any size.
 4. **Packages**: the format, the manager, the repository with its build on GitHub.
 5. **The CD**: the installer, with everything above as packages.
-6. **Network tools**: `ssh` with passwords, `scp`, `sftp` (*done on 2026-12-24*); other kinds of keys, `curl`.
+6. **Network tools**: `ssh` with passwords, `scp`, `sftp` (*done on 2026-12-24*); `curl` (*done*); other kinds of keys.
 7. **rustup**: the `toolchain` repository has a rustup channel for other computers. It needs builds of `rustc` and `cargo` that run on the Mac in
    it, and `rustup` ported (it wants links for `cargo` and `rustc`: the one-line scripts do).
 8. **68K**: programs that start programs, then bash.
