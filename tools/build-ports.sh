@@ -1,5 +1,5 @@
 #!/bin/bash
-# build-ports.sh [NAME...]: builds the C tools in ports/ for Mac OS 9: awk, make, patch, gzip, nano (with ncurses), bzip2, xz, curl.
+# build-ports.sh [NAME...]: builds the C tools in ports/ for Mac OS 9: awk, make, patch, gzip, nano (with ncurses), bzip2, xz, curl, less, file, vi.
 # Each is built in target/ports/NAME; the programs go to out/. Delete that folder to configure a tool anew.
 set -e
 . "$(dirname "$0")/env.sh"
@@ -76,5 +76,22 @@ curl() {
   program curl "-Umacintosh -UMacintosh -DHAVE_CONFIG_H -I$ROOT/ports/compat/curl -Iinclude -Ilib -Isrc" $(ls src/*.c src/toolx/*.c | grep -vE "tool_vms|tool_doswin|curlinfo")
 }
 
+less() {
+  [ -f "$ROOT/target/ports/ncurses/lib/libncursesw.a" ] || (ncurses); local n=$ROOT/target/ports/ncurses
+  configure less --with-regex=posix CFLAGS="$CFLAGS -I$n/include" LDFLAGS="-L$n/lib"
+  run less; cp less "$ROOT/out/less.bin"
+}
+# The list of file types is made by the same version of file, built for this computer.
+file() {
+  local h=$ROOT/target/ports/file-host; mkdir -p "$h"; cd "$h"
+  [ -f magic/magic.mgc ] || { env -u CC -u AR -u RANLIB -u NM -u STRIP -u CFLAGS -u CPPFLAGS -u LIBS "$ROOT/ports/file/configure" --disable-shared --disable-dependency-tracking \
+    --disable-zlib --disable-bzlib --disable-xzlib --disable-zstdlib --disable-lzlib > configure.log 2>&1 || { tail -20 configure.log; exit 1; }
+    env -u CC -u AR -u RANLIB -u CFLAGS -u CPPFLAGS -u LIBS make -j8 > make.log 2>&1 || { tail -20 make.log; exit 1; }; }
+  configure file --disable-shared --disable-zlib --disable-bzlib --disable-xzlib --disable-zstdlib --disable-lzlib --disable-libseccomp --datadir=/usr/share
+  run -C src magic.h; run -C src LIBS= libmagic.la; run -C src file; cp src/file "$ROOT/out/file.bin"
+  mkdir -p "$ROOT/out/share"; cp "$h/magic/magic.mgc" "$ROOT/out/share/magic.mgc"
+}
+vi() { rm -f "$ROOT/target/ports/vi/vi.o"; libs= program vi "-D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE" vi.c; }     # vi.c includes the others
+
 mkdir -p "$ROOT/out"
-for tool in "${@:-awk make gzip patch nano bzip2 xz curl}"; do for t in $tool; do case $t in make) (make_);; *) ($t);; esac; done; done
+for tool in "${@:-awk make gzip patch nano bzip2 xz curl less file vi}"; do for t in $tool; do case $t in make) (make_);; *) ($t);; esac; done; done

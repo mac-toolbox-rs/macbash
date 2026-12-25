@@ -3,8 +3,7 @@
 	symlinks = false
 	fileMode = false
 	ignoreCase = true
-# There is no pager here: "git log -10" fits a window.
-	pager = cat
+	pager = less
 [init]
 	defaultBranch = main
 [safe]

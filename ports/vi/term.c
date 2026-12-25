@@ -51,6 +51,9 @@ void term_clean(void)
 
 void term_suspend(void)
 {
+#ifdef macintosh
+	return;		/* Mac OS cannot stop a program: SIGSTOP would end it, and what is not saved */
+#endif
 	if (xvis & 8)
 		term_scrl()
 	term_done();

@@ -226,7 +226,9 @@ the environment makes each program print its use when it ends.
 - Utilities run one after another: `yes | head` with the built-in `yes` never ends (Command-period or Control-C
   stops it).
 - `&` jobs have no process number, so `kill %1` does not work.
-- Terminal has no scrolling back. No `vi` or `less`.
+- Terminal has no scrolling back: `COMMAND | less` instead.
+- `vi` is nextvi, a small one: `:help` and most of vim's commands are not there, and `:r !COMMAND` is `:r \!COMMAND`.
+- Control-Z does nothing: no program can be stopped and go on later.
 - rustc takes a 400 MB partition, and pef-ld runs beside it. With 1 GB even a new project does not link: pef-ld
   ends with `std::bad_alloc` (QEMU, 2026-12-24). With 1472 MB it does. A proc macro crate with `syn` (`~/window`) needs that too.
 - If a build is cut off (an SSH connection that ends), its rustc may still run. Wait for it before the next `cargo build`: two that

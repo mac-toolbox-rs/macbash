@@ -146,6 +146,42 @@ cd ..; zip -d q.zip T; echo n | unzip q pkg/src/a.c > /dev/null 2>&1; echo $?; t
             check(f'{name} from there, here', hashlib.md5(subprocess.run(['tar', option, '-', 'pkg/list'], input=got, capture_output=True).stdout).hexdigest().encode(), want)
     finally: server.shutdown()
 
+def reading():
+    """less, vi (as ex) and file."""
+    text = r"""cd /tmp; rm -rf rd; mkdir rd; cd rd; printf 'one\ntwo\nthree\n' > v; vi -es v <<< '%s/two/2/
+wq' > /dev/null; ex -s v <<< '$d
+wq' > /dev/null; cat v; less v | wc -l; more v | head -1; printf 'int x;\n' > a.c; echo '#include <stdio.h>
+int main(void) { return 0; }' > b.c; xz -k b.c; zip -q b.zip b.c; printf '\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x10\0\0\0\x20\x08\x02\0\0\0' > p.png
+file b.c b.c.xz p.png | tr -s ' '; file -b b.zip | cut -c1-16; echo hello | file -; file -b --mime-type p.png /usr/bin/sh; file -b /usr/bin/make; xz -dc - < b.c.xz | cmp - b.c && echo same; tar -cf - v | xz -c - | tar -tJf -"""
+    check('less, vi, file', run(text).stdout, b'''one
+2
+2
+one
+b.c: C source, ASCII text
+b.c.xz: XZ compressed data, checksum CRC64
+p.png: PNG image data, 16 x 32, 8-bit/color RGB, non-interlaced
+Zip archive data
+/dev/stdin: ASCII text
+image/png
+text/x-shellscript
+header for PowerPC PEF executable
+same
+v
+''')
+
+def screens():
+    """vi, less and git's pager in a window."""
+    s = Typed(); prompt = r'\$ (\x1b\[[0-9;?]*[A-Za-z])*'; s.until(prompt)
+    seen = lambda g: 'NOT SEEN' not in g
+    s.type('export TERM=xterm; cd /tmp; rm -rf scr; mkdir scr; cd scr; seq 1 500 > n; vi n\r'); check('vi opens a file', s.until('500L'), seen)
+    s.type('3Gdd'); time.sleep(.5); s.type('\x1a'); time.sleep(.5); s.type('ochanged\x1b'); time.sleep(1); s.type(':wq\r'); s.until(prompt)
+    s.type('sed -n 2,4p n | xargs echo\r'); check('and changes it', s.until('2 4 changed'), seen); s.until(prompt)
+    s.type('less n\r'); s.until('changed'); s.type('/^321\r'); check('less finds a line', s.until(r'\x1b\[7m321\x1b\[[0-9;]*m\r\n322'), seen); s.type('q'); s.until(prompt)
+    s.type('export GIT_AUTHOR_NAME=T GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=T GIT_COMMITTER_EMAIL=t@t\r'); s.until(prompt)
+    s.type('git init -q; git add n; git commit -qm first; for i in 1 2 3 4 5 6 7 8; do git commit -qm c$i --allow-empty; done; git log\r'); check('git log goes through less', s.until(r'    c8(\x1b\[m)?\r\n[^$]*\n:', 60), seen)
+    s.type('G'); check('to its end', s.until(r'    first(\x1b\[m)?\r\n', 20), seen); s.type('q'); s.until(prompt)
+    s.type('git log -1 --format=ab%s\r'); check('and a short one ends by itself', s.until(r'\rabc8[^$]*\$ ', 20), seen); s.type('exit\r'); s.end()
+
 def system():
     """df, du and ps."""
     text = """cd /tmp; rm -rf du; mkdir -p du/s; cd du; head -c 100000 /usr/bin/awk > a; head -c 9000 /usr/bin/awk > s/b
@@ -231,7 +267,7 @@ def leaving():
     check('the server goes on', run('echo yes').stdout, b'yes\n')
     if host: check('the programs of a lost connection are gone', subprocess.run(['pgrep', '-f', 'sleep 1234'], capture_output=True).stdout, b'')
 
-tests = [commands, scripts, tools] + ([] if host else [archives, system]) + [keys, files, sftp, both, several, many, typing, leaving]
+tests = [commands, scripts, tools] + ([] if host else [archives, system, reading, screens]) + [keys, files, sftp, both, several, many, typing, leaving]
 try:
     for t in tests:
         if only and t.__name__ not in only: continue

@@ -29,7 +29,7 @@ if not addresses: p.error('this computer has no network address now: name one wi
 answer = ' '.join(shlex.quote(str(x)).replace('%', '%%') for x in (root / 'tools/answer.py', a.port, *addresses))
 keys = make_keys(out, f'ProxyCommand {answer}')
 image = out / 'Install bash.img'
-with volume(out, image, 80, 'Install bash') as put, tempfile.TemporaryDirectory() as box:
+with volume(out, image, 120, 'Install bash') as put, tempfile.TemporaryDirectory() as box:
     settings = pathlib.Path(box) / 'settings'; settings.write_text(''.join(f'connect {x}:{a.port}\n' for x in addresses))
     put(root / 'out/installer.bin', 'Install')
     put_unix(put, 'Unix/'); put_ssh(put, keys); put(settings, 'ssh/settings')

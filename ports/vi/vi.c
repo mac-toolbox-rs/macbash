@@ -13,6 +13,7 @@
 #include <sys/stat.h>
 #include <sys/ioctl.h>
 #include <sys/wait.h>
+#define itoa vi_itoa	/* the C library has another */
 #include "vi.h"
 #include "conf.c"
 #include "ex.c"

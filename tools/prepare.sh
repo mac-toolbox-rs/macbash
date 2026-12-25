@@ -6,7 +6,7 @@ set -e
 cd "$ROOT"; mkdir -p target
 rm -rf target/sdk target/lib target/std; mkdir target/sdk
 git -C "$SDK" archive "$SDK_REF" | tar x -C target/sdk
-export LLVM_SRC=$LLVM PICOLIBC_SRC=$PROJECTS/clang-retro-picolibc
+export LLVM_SRC=$LLVM PICOLIBC_SRC=${PICOLIBC_SRC:-$PROJECTS/clang-retro-picolibc}
 (cd target/sdk && sh runtime/build.sh "$ROOT/target/lib" && sh runtime/build-libc.sh "$ROOT/target/lib") > target/lib.log 2>&1 ||
   { tail -20 target/lib.log; exit 1; }
 mkdir -p target/std; git -C "$RUST" archive "$RUST_REF" library Cargo.toml Cargo.lock | tar x -C target/std

@@ -1,6 +1,6 @@
 # For every user, when a session begins. Your own settings go into .profile and .bashrc in your home folder.
 export PATH="$HOME/bin:/usr/local/bin:/usr/bin" TMPDIR=/tmp SHELL=/usr/bin/bash
-export EDITOR=nano
+export EDITOR=nano PAGER=less
 # "git pull" merges without asking for a message.
 export GIT_MERGE_AUTOEDIT=no
 

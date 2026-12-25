@@ -24,7 +24,7 @@ that works; `rustup` as a package. Programs never need MacBash to run.
 ## The tools
 
 The commands are in `bash` or programs of their own. Added on 2026-12-24 (`ports/`, with versions and licences in `ports/README.md`): `grep sed find xargs diff cmp tar awk make
-patch gzip nano bzip2 xz zip unzip curl df du ps`. Missing: `vi less file strings stty timeout stat m4 bc ar nm`. `scp` and `sftp` are part of our `ssh`.
+patch gzip nano bzip2 xz zip unzip curl df du ps less vi file`. Missing: `strings stty timeout stat m4 bc ar nm`. `scp` and `sftp` are part of our `ssh`.
 
 | Tools | From | Licence |
 |---|---|---|

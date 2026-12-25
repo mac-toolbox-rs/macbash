@@ -3,3 +3,5 @@
 ac_cv_header_glob_h=${ac_cv_header_glob_h=no}
 # make's named pipe for parallel jobs: it opens both ends itself, which does not come back on the Mac. An unnamed one does.
 ac_cv_func_mkfifo=${ac_cv_func_mkfifo=no}
+# clang has the header, and what is in it only for C23.
+ac_cv_header_stdckdint_h=${ac_cv_header_stdckdint_h=no}
