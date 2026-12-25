@@ -219,7 +219,8 @@ SDK's `docs/posix.md` has the rules.
 - Preemptive: `bash`, the utilities, the SSH server, `git`, `make`, `cmake`, `clang`, `pef-ld`, `ar`, `cargo`, `rustc`, `ssh`,
   `nano`, `vi` and the other tools. `bash`, `utils` and `sshd` send their few Toolbox calls to the main thread, and `clang`, `cargo`
   and `rustc` contain `dlopen` but load nothing that calls the Toolbox: these six are linked with `--main-task`.
-- Cooperative: Terminal, `fetch`, the installers, and programs with windows.
+- Cooperative: Terminal, `fetch`, the installers, programs with windows, and `less`, whose handler of Control-C jumps out with `longjmp`: signal
+  handlers run on the main thread, and such a jump only works when `main` is there too (`--no-main-task`).
 - A program that you build with `cc` or `cargo` is cooperative when its own code or a library linked into it calls the Toolbox, or
   when it uses `dlopen` (the linker cannot see what a library calls that is loaded later). Otherwise it is preemptive.
 - Inside `bash` the utilities still run one after another.
