@@ -80,24 +80,25 @@ pub fn remember(name: &str, key: &str) -> std::io::Result<()> {
     writeln!(file, "{name} {key}")
 }
 
-/// The keys to try. A file that was named must be there.
+/// The keys to try. A file that was named must be there; without the usual one there may be a password.
 pub fn keys(named: &[String], verbose: bool) -> Result<Vec<SignKey>, String> {
-    let mut keys = vec![];
-    let usual = folder().join("id_ed25519");
-    let files: Vec<PathBuf> = if named.is_empty() { vec![usual.clone()] } else { named.iter().map(|n| n.strip_prefix("~/").map_or_else(|| n.into(), |n| std::env::home_dir().unwrap_or_default().join(n))).collect() };
-    for file in files {
-        match text(file.clone()) {
-            Ok(t) => keys.push(SignKey::from_openssh(t).map_err(|_| format!("{}: not an ed25519 key without a passphrase", file.display()))?),
-            Err(e) if named.is_empty() => {
-                if verbose {
-                    eprintln!("ssh: {}: {e}", file.display());
+    let read = |file: &Path| {
+        let text = text(file.into()).map_err(|e| format!("{}: {e}", file.display()))?;
+        SignKey::from_openssh(text).map_err(|_| format!("{}: not an ed25519 key without a passphrase", file.display()))
+    };
+    if named.is_empty() {
+        let usual = folder().join("id_ed25519");
+        return Ok(match read(&usual) {
+            Ok(key) => vec![key],
+            Err(e) => {
+                if verbose || usual.exists() {
+                    eprintln!("ssh: {e}");
                 }
-                return Err("you have no key yet. Make one with ssh-keygen, and give the other computer the line that it shows".into());
+                vec![]
             }
-            Err(e) => return Err(format!("{}: {e}", file.display())),
-        }
+        });
     }
-    Ok(keys)
+    named.iter().map(|n| read(&n.strip_prefix("~/").map_or_else(|| n.into(), |n| std::env::home_dir().unwrap_or_default().join(n)))).collect()
 }
 
 /// The text in a file, or with "-" what the program is given.

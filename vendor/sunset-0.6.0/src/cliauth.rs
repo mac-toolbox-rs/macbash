@@ -11,8 +11,8 @@ use heapless::String;
 use crate::{packets::UserauthPkOk, *};
 use auth::AuthType;
 use kex::SessId;
-use packets::{AuthMethod, MethodPubKey, ParseContext};
-use packets::{Packet, Userauth60};
+use packets::{AuthMethod, MethodInteractive, MethodPubKey, ParseContext};
+use packets::{Packet, Userauth60, UserauthInfoResponse};
 use sign::{OwnedSig, SignKey};
 use sshnames::*;
 use traffic::TrafSend;
@@ -40,9 +40,19 @@ pub(crate) struct CliAuth {
     /// Set to false if hook.next_authkey() returns None.
     try_pubkey: bool,
 
+    /// Set to false when the application gives no answers, or after INTERACTIVE_TRIES.
+    try_interactive: bool,
+    interactive_tries: u8,
+
+    /// What the server offered last: publickey, keyboard-interactive, password
+    offered: [bool; 3],
+
     /// Set once we are OKed from MSG_EXT_INFO
     allow_rsa_sha2: bool,
 }
+
+/// A server that refuses without a question would be asked forever.
+const INTERACTIVE_TRIES: u8 = 3;
 
 impl Default for CliAuth {
     fn default() -> Self {
@@ -51,6 +61,9 @@ impl Default for CliAuth {
             username: String::new(),
             try_password: true,
             try_pubkey: true,
+            try_interactive: true,
+            interactive_tries: 0,
+            offered: [false; 3],
             allow_rsa_sha2: false,
         }
     }
@@ -100,7 +113,59 @@ impl CliAuth {
                 parse_ctx.cli_auth_type = None;
                 Ok(DispatchEvent::None)
             }
+            // Another may follow the answers, so cli_auth_type stays.
+            Userauth60::InfoRequest(_) => {
+                Ok(DispatchEvent::CliEvent(CliEventId::Interactive))
+            }
         }
+    }
+
+    /// The next way to log in that the server offers and the application has not given up.
+    /// The order is OpenSSH's.
+    fn next_method(
+        &mut self,
+        s: &mut TrafSend,
+        parse_ctx: &mut ParseContext,
+    ) -> Result<DispatchEvent> {
+        let [pubkey, interactive, password] = self.offered;
+        if self.try_pubkey && pubkey {
+            return Ok(DispatchEvent::CliEvent(CliEventId::Pubkey));
+        }
+        if self.try_interactive && interactive {
+            self.interactive_tries += 1;
+            self.try_interactive = self.interactive_tries < INTERACTIVE_TRIES;
+            s.send(packets::UserauthRequest {
+                username: self.username.as_str().into(),
+                service: SSH_SERVICE_CONNECTION,
+                method: AuthMethod::Interactive(MethodInteractive {
+                    lang: "".into(),
+                    submethods: "".into(),
+                }),
+            })?;
+            parse_ctx.cli_auth_type = Some(AuthType::Interactive);
+            self.state = AuthState::Request;
+            return Ok(DispatchEvent::None);
+        }
+        if self.try_password && password {
+            return Ok(DispatchEvent::CliEvent(CliEventId::Password));
+        }
+        error::NoAuthMethods.fail()
+    }
+
+    /// Without answers, the next method is tried.
+    pub fn resume_interactive(
+        &mut self,
+        s: &mut TrafSend,
+        answers: Option<&[&str]>,
+        parse_ctx: &mut ParseContext,
+    ) -> Result<DispatchEvent> {
+        let Some(answers) = answers else {
+            self.try_interactive = false;
+            parse_ctx.cli_auth_type = None;
+            return self.next_method(s, parse_ctx);
+        };
+        s.send(UserauthInfoResponse { answers })?;
+        Ok(DispatchEvent::None)
     }
 
     fn auth_sig_msg<'b>(
@@ -175,24 +240,19 @@ impl CliAuth {
     pub fn failure(
         &mut self,
         failure: &packets::UserauthFailure,
+        s: &mut TrafSend,
         parse_ctx: &mut ParseContext,
     ) -> Result<DispatchEvent> {
         parse_ctx.cli_auth_type = None;
         // TODO: look at existing self.state, handle the failure.
         self.state = AuthState::Idle;
 
-        if self.try_pubkey && failure.methods.has_algo(SSH_AUTHMETHOD_PUBLICKEY)? {
-            return Ok(DispatchEvent::CliEvent(event::CliEventId::Pubkey));
-        }
-
-        if matches!(self.state, AuthState::Idle)
-            && self.try_password
-            && failure.methods.has_algo(SSH_AUTHMETHOD_PASSWORD)?
-        {
-            return Ok(DispatchEvent::CliEvent(event::CliEventId::Password));
-        }
-
-        error::NoAuthMethods.fail()
+        self.offered = [
+            failure.methods.has_algo(SSH_AUTHMETHOD_PUBLICKEY)?,
+            failure.methods.has_algo(SSH_AUTHMETHOD_INTERACTIVE)?,
+            failure.methods.has_algo(SSH_AUTHMETHOD_PASSWORD)?,
+        ];
+        self.next_method(s, parse_ctx)
     }
 
     pub fn resume_password(
@@ -222,10 +282,7 @@ impl CliAuth {
     ) -> Result<DispatchEvent> {
         let Some(key) = key else {
             self.try_pubkey = false;
-            if self.try_password {
-                return Ok(DispatchEvent::CliEvent(CliEventId::Password));
-            }
-            return error::NoAuthMethods.fail();
+            return self.next_method(s, parse_ctx);
         };
 
         #[cfg(feature = "rsa")]

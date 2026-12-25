@@ -4,7 +4,7 @@ MacBash is this project's name as a product since 2026-12-24; `docs/macbash.md` 
 [brush](https://github.com/reubeno/brush) 0.5.0, a shell compatible with GNU Bash but not GNU Bash itself, with 74 utilities of
 [uutils coreutils](https://github.com/uutils/coreutils) built in, and `grep`, `sed`, `find`, `xargs`, `diff` and `cmp`. `awk`, `make`, `tar`, `gzip`, `patch` and
 the editor `nano` are programs beside it (`ports/README.md`). It starts Mac applications, and
-command-line programs with standard input and output, pipes, signals and exit statuses. `git`, `ssh`, `cargo`,
+command-line programs with standard input and output, pipes, signals and exit statuses. `git`, `ssh`, `scp`, `sftp`, `cargo`,
 `rustc` and `pef-ld` run from its prompt. An SSH server that starts with the Mac gives the same shell, and the
 Mac's files (SFTP), to other computers.
 
@@ -54,7 +54,7 @@ characters, 16 colors, and no scrolling back.
 
 ```bash
 git clone https://github.com/OWNER/NAME.git          # on the Mac; pull and push too
-git clone USER@HOST:NAME                             # over SSH, with the key of ssh-keygen
+git clone USER@HOST:NAME                             # over SSH, with a key or a password
 GIT_SSH_COMMAND="ssh -F $PWD/target/ptolemy/ssh/config" git clone mac:NAME    # on this computer, from the Mac
 ```
 
@@ -73,6 +73,31 @@ The last one also pushes to the Mac. Push to another branch than the one that is
 git is `git/` (2.55.0), changed for the Mac in `config.mak.uname`, `run-command.c`, `transport-helper.c` and `compat/macosclassic/`.
 `tools/build-git.sh` builds it, after `tools/build-cargo.sh`, whose curl it uses. git is under GPL version 2: who gives
 the program to others must offer this source.
+
+## To other computers: ssh, scp and sftp
+
+On the Mac:
+
+```bash
+ssh sam@192.168.1.20                                # a shell there; ssh HOST COMMAND runs one command
+scp notes.txt sam@192.168.1.20:                     # a file there; -r for folders, -p keeps dates
+scp 'sam@192.168.1.20:src/*.c' .                    # and back; the quotes leave the * to the other computer
+sftp sam@192.168.1.20                               # a prompt: ls, cd, get, put, help
+```
+
+- **Logging in**: with `~/.ssh/id_ed25519` (Terminal's menu SSH makes or installs it) if the other computer takes it, else it asks for the
+  password, three times at most. Servers that ask their own questions (keyboard-interactive) work too. `~/.ssh/config` is read: `Host`, `HostName`, `User`, `Port`, `IdentityFile`
+  and the options for passwords.
+- **The other computer's key** is shown the first time, and kept in `~/.ssh/known_hosts` after a yes. It must be an ed25519 key, which very old servers don't have.
+- **In a session**, Return `~.` cuts a connection that hangs.
+- **Whole Mac files**: `scp` and `sftp` send the resource fork and the type as a file `._NAME` beside `NAME`, and put them together again on the way back.
+  `COPYFILE_DISABLE=1` before the command leaves them out.
+- **Safety**: Mac OS 9 has no good source of random numbers, so somebody who records a connection might find its keys, and a password in it. Use
+  passwords only in a network that you trust.
+- **Not there**: forwarding, an agent, compression, keys with a passphrase or of other kinds, copies between two other computers.
+
+`sshd/src/bin/ssh/` is one program for all four; `scp` and `sftp` are scripts of one line that start it (`#!/usr/bin/ssh --as-scp`).
+`tests/client.py host` checks them on this computer against OpenSSH's server and ours, `tests/client.py FOLDER` the ones in Mac OS 9.
 
 ## The SSH server
 
@@ -147,7 +172,7 @@ There is no forwarding, no agent and no compression, and the client's variables 
 - `fetch/`: [fastfetch](https://github.com/fastfetch-cli/fastfetch) 2.73.1 (MIT), as the command `fetch`. The Mac's part is
   `src/macosclassic/`; `tools/build-fetch.py` builds it. `git log -- fetch` has the published source and our changes.
 - `unix/`: the text files of the folder `Unix`; `docs/layout.md` explains the folders.
-- `git/`: git, see above. `sshd/src/bin/ssh/` is the client `ssh` and `ssh-keygen`.
+- `git/`: git, see above. `sshd/src/bin/ssh/` is the client: `ssh`, `scp`, `sftp` and `ssh-keygen`.
 - `tests/`: `s1/brushrc` is a script that tries everything a shell does with programs, `kid.c` and
   `kidrs/` are the programs that it starts.
 - `host/` (not in git): `pef-ld`, a linker for this Mac with a large TOC (mac-toolbox-rs/llvm PR 3), and `mac/`, the toolchain
@@ -208,9 +233,16 @@ the environment makes each program print its use when it ends.
   write the same file leave a damaged one, and rustc then panics. `cargo clean` helps.
 - Names with Mac characters (`QuickDraw™ 3D`) reach programs in MacRoman, not UTF-8: `ls` shows them as
   `'QuickDraw'$'\252'' 3D'`, and `*` in the shell does not find such files to open. `cp -r` of their folder works.
+- `cat FILE/..namedfork/rsrc` does not find the resource fork, as the C library's `stat` does not know such names. `< FILE/..namedfork/rsrc` works.
 - A program that runs cannot be overwritten ("Text file busy"). Rename it first.
 - SFTP writes about 200 KB/s in QEMU, and reads about 700 KB/s.
 - QEMU cannot restart a Mac: its firmware hangs. `run.py --window` and `--no-window` start QEMU anew instead.
+
+## Checked on 2026-12-24, the client (Mac OS 9.2.1 in QEMU)
+
+All suites of `tests/client.py` against OpenSSH and our server: password logins, wrong ones, Control-C at the question; a session with `vi`, another window
+size and `~.`; files, folders, patterns, dates and whole programs with `scp` and `sftp`; git push and clone. The same by hand in Terminal's window.
+Keyboard-interactive only as far as the question and a refused answer. Not tried: Ptolemy, and other servers than these two.
 
 ## Checked on 2026-12-24 (Mac OS 9.2.1 in QEMU, a copy of a hard disk)
 

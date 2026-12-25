@@ -275,6 +275,10 @@ impl Channels {
         Ok(())
     }
 
+    pub(crate) fn is_refused(&self, num: ChanNum) -> bool {
+        self.get(num).is_ok_and(|c| c.refused)
+    }
+
     pub(crate) fn have_recv_eof(&self, num: ChanNum) -> bool {
         self.get(num).is_ok_and(|c| c.have_recv_eof())
     }
@@ -564,8 +568,10 @@ impl Channels {
             Packet::ChannelSuccess(_p) => {
                 trace!("channel success, TODO");
             }
-            Packet::ChannelFailure(_p) => {
-                trace!("channel failure, TODO");
+            Packet::ChannelFailure(p) => {
+                if let Ok(ch) = self.get_mut(ChanNum(p.num)) {
+                    ch.refused = true;
+                }
             }
             _ => Error::bug_msg("unreachable")?,
         };
@@ -758,8 +764,13 @@ impl Req<'_> {
 
         let p = ChannelRequest {
             num: ch.send_num()?,
-            // we aren't handling responses for anything
-            want_reply: false,
+            // brush-classic-mac: a refusal of these is kept in Channel::refused.
+            want_reply: matches!(
+                req,
+                ChannelReqType::Shell
+                    | ChannelReqType::Exec(_)
+                    | ChannelReqType::Subsystem(_)
+            ),
             req,
         };
         let p: Packet = p.into();
@@ -840,6 +851,8 @@ pub(crate) struct Channel {
 
     /// brush-classic-mac: a size that the server has not taken yet.
     window_change: Option<packets::WinChange>,
+    /// brush-classic-mac: the server did not start what was asked for.
+    refused: bool,
 
     // Wakers for notifying readyness. Usually used for async.
     read_waker: Option<Waker>,
@@ -868,6 +881,7 @@ impl Channel {
             open_confirmed: false,
             app_done: false,
             window_change: None,
+            refused: false,
             read_waker: None,
             write_waker: None,
             ext_waker: None,

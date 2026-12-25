@@ -200,9 +200,11 @@ impl Connection {
         match event {
             ServEvent::Hostkeys(h) => h.hostkeys(&[&config.host_key])?,
             ServEvent::FirstAuth(mut a) => {
-                a.set_auth_methods(false, true)?;
+                a.set_auth_methods(cfg!(feature = "test-password"), true)?;
                 a.reject()?;
             }
+            // The server takes no passwords. This is for the tests of the client (tests/client.py).
+            ServEvent::PasswordAuth(a) if cfg!(feature = "test-password") && a.password()? == "a test" => a.allow()?,
             ServEvent::PasswordAuth(a) => a.reject()?,
             ServEvent::PubkeyAuth(a) => {
                 self.tries += 1;

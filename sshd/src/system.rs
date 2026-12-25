@@ -147,6 +147,10 @@ pub fn on_terminal(command: &mut Command) {
         command.pre_exec(|| {
             check(libc::setsid())?;
             check(libc::ioctl(0, libc::TIOCSCTTY as _, 0))?;
+            // A server that a script started in the background has these ignored, and so would the shell's programs.
+            for signal in [libc::SIGINT, libc::SIGQUIT] {
+                libc::signal(signal, libc::SIG_DFL);
+            }
             Ok(())
         });
     }

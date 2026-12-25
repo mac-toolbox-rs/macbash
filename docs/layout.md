@@ -10,7 +10,7 @@ where they are:
 | Path | On the disk |
 |---|---|
 | `/` | lists the folders below, and the disks |
-| `/bin`, `/usr/bin` | `Unix:usr:bin`: `bash`, `git`, `ssh`, `fetch`, `cargo`, `rustc`, `pef-ld`. One folder: the Mac has no symbolic links |
+| `/bin`, `/usr/bin` | `Unix:usr:bin`: `bash`, `git`, `ssh`, `scp`, `sftp`, `fetch`, `cargo`, `rustc`, `pef-ld`. One folder: the Mac has no symbolic links |
 | `/usr/lib`, `/usr/share`, `/usr/include` | `Unix:usr:…`: the Rust sysroot, the C library, the Toolbox crates |
 | `/usr/local/…` | `Unix:usr:local:…`: what the user installs; an update never touches it |
 | `/etc` | `Unix:etc`: `profile`, `bashrc`, `profile.d` and `gitconfig` (for every user), `skel` (a new home's first files). An update leaves files that are there |

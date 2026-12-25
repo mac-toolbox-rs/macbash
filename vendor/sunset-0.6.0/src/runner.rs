@@ -88,6 +88,26 @@ impl<'a> Runner<'a, client::Client> {
         self.conn.fetch_cli_session_exit(payload)
     }
 
+    pub(crate) fn fetch_cli_interactive(
+        &mut self,
+    ) -> Result<packets::UserauthInfoRequest<'_>> {
+        self.check_resume(&DispatchEvent::CliEvent(CliEventId::Interactive));
+        let (payload, _seq) = self.traf_in.payload().trap()?;
+        self.conn.fetch_cli_interactive(payload)
+    }
+
+    pub(crate) fn resume_cliinteractive(
+        &mut self,
+        answers: Option<&[&str]>,
+    ) -> Result<()> {
+        let mut s = self.traf_out.sender(&mut self.keys);
+        let (cliauth, ctx) = self.conn.mut_cliauth()?;
+        let ev = cliauth.resume_interactive(&mut s, answers, ctx)?;
+        self.set_extra_resume(ev);
+        self.resume(&DispatchEvent::CliEvent(CliEventId::Interactive));
+        Ok(())
+    }
+
     pub(crate) fn fetch_cli_banner(&mut self) -> Result<event::Banner<'_>> {
         let (payload, _seq) = self.traf_in.payload().trap()?;
         self.conn.fetch_cli_banner(payload)
@@ -667,6 +687,11 @@ impl<'a, CS: CliServ> Runner<'a, CS> {
     /// Returns `None` if no data ready.
     pub fn read_channel_ready(&self) -> Option<(ChanNum, ChanData, usize)> {
         self.traf_in.read_channel_ready()
+    }
+
+    /// brush-classic-mac: whether the server refused the shell, command or subsystem.
+    pub fn is_channel_refused(&self, chan: &ChanHandle) -> bool {
+        self.conn.channels.is_refused(chan.0)
     }
 
     pub fn is_channel_eof(&self, chan: &ChanHandle) -> bool {

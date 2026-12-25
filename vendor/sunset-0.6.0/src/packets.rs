@@ -186,10 +186,20 @@ pub enum AuthMethod<'a> {
     Password(MethodPassword<'a>),
     #[sshwire(variant = SSH_AUTHMETHOD_PUBLICKEY)]
     PubKey(MethodPubKey<'a>),
+    #[sshwire(variant = SSH_AUTHMETHOD_INTERACTIVE)]
+    Interactive(MethodInteractive<'a>),
     #[sshwire(variant = SSH_NAME_NONE)]
     None,
     #[sshwire(unknown)]
     Unknown(Unknown<'a>),
+}
+
+/// [RFC4256](https://tools.ietf.org/html/rfc4256) keyboard-interactive
+#[derive(Debug, SSHEncode, SSHDecode, Clone)]
+#[cfg_attr(feature = "arbitrary", derive(Arbitrary))]
+pub struct MethodInteractive<'a> {
+    pub lang: TextString<'a>,
+    pub submethods: TextString<'a>,
 }
 
 #[derive(Debug, SSHEncode)]
@@ -198,7 +208,7 @@ pub enum AuthMethod<'a> {
 pub enum Userauth60<'a> {
     PkOk(UserauthPkOk<'a>),
     PwChangeReq(UserauthPwChangeReq<'a>),
-    // TODO keyboard interactive
+    InfoRequest(UserauthInfoRequest<'a>),
 }
 
 impl<'de: 'a, 'a> SSHDecode<'de> for Userauth60<'a> {
@@ -211,6 +221,9 @@ impl<'de: 'a, 'a> SSHDecode<'de> for Userauth60<'a> {
                 Ok(Self::PwChangeReq(SSHDecode::dec(s)?))
             }
             Some(auth::AuthType::PubKey) => Ok(Self::PkOk(SSHDecode::dec(s)?)),
+            Some(auth::AuthType::Interactive) => {
+                Ok(Self::InfoRequest(SSHDecode::dec(s)?))
+            }
             _ => {
                 trace!("Wrong packet state for userauth60");
                 Err(WireError::PacketWrong)
@@ -231,6 +244,91 @@ pub struct UserauthPkOk<'a> {
 pub struct UserauthPwChangeReq<'a> {
     pub prompt: TextString<'a>,
     pub lang: TextString<'a>,
+}
+
+/// The most questions that a server may ask at a time.
+pub const MAX_PROMPTS: usize = 8;
+
+/// A question of a [`UserauthInfoRequest`]
+#[derive(Debug, SSHEncode, SSHDecode, Clone, Copy)]
+#[cfg_attr(feature = "arbitrary", derive(Arbitrary))]
+pub struct InfoPrompt<'a> {
+    pub prompt: TextString<'a>,
+    /// Whether the answer may be shown while it is typed
+    pub echo: bool,
+}
+
+/// What a server asks in keyboard-interactive authentication
+#[derive(Debug, Clone)]
+#[cfg_attr(feature = "arbitrary", derive(Arbitrary))]
+pub struct UserauthInfoRequest<'a> {
+    pub name: TextString<'a>,
+    pub instruction: TextString<'a>,
+    pub lang: TextString<'a>,
+    // An array, as a packet must not need to be dropped
+    list: [Option<InfoPrompt<'a>>; MAX_PROMPTS],
+}
+
+impl<'a> UserauthInfoRequest<'a> {
+    /// The questions, of which there may be none
+    pub fn prompts(&self) -> impl Iterator<Item = &InfoPrompt<'a>> {
+        self.list.iter().flatten()
+    }
+}
+
+impl SSHEncode for UserauthInfoRequest<'_> {
+    fn enc(&self, s: &mut dyn SSHSink) -> WireResult<()> {
+        self.name.enc(s)?;
+        self.instruction.enc(s)?;
+        self.lang.enc(s)?;
+        (self.prompts().count() as u32).enc(s)?;
+        self.prompts().try_for_each(|p| p.enc(s))
+    }
+}
+
+impl<'de: 'a, 'a> SSHDecode<'de> for UserauthInfoRequest<'a> {
+    fn dec<S>(s: &mut S) -> WireResult<Self>
+    where
+        S: SSHSource<'de>,
+    {
+        let (name, instruction, lang) =
+            (SSHDecode::dec(s)?, SSHDecode::dec(s)?, SSHDecode::dec(s)?);
+        let mut list = [None; MAX_PROMPTS];
+        for i in 0..u32::dec(s)? as usize {
+            let place = list.get_mut(i).ok_or(WireError::PacketWrong)?;
+            *place = Some(SSHDecode::dec(s)?);
+        }
+        Ok(Self { name, instruction, lang, list })
+    }
+}
+
+/// The answers to a [`UserauthInfoRequest`]. Only a client uses it, so it is never decoded.
+#[derive(Clone)]
+pub struct UserauthInfoResponse<'a> {
+    pub answers: &'a [&'a str],
+}
+
+// Don't print passwords
+impl Debug for UserauthInfoResponse<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("UserauthInfoResponse").finish_non_exhaustive()
+    }
+}
+
+impl SSHEncode for UserauthInfoResponse<'_> {
+    fn enc(&self, s: &mut dyn SSHSink) -> WireResult<()> {
+        (self.answers.len() as u32).enc(s)?;
+        self.answers.iter().try_for_each(|a| a.enc(s))
+    }
+}
+
+impl<'de: 'a, 'a> SSHDecode<'de> for UserauthInfoResponse<'a> {
+    fn dec<S>(_: &mut S) -> WireResult<Self>
+    where
+        S: SSHSource<'de>,
+    {
+        Err(WireError::PacketWrong)
+    }
 }
 
 #[derive(SSHEncode, SSHDecode, Clone)]
@@ -1142,7 +1240,7 @@ messagetypes![
 // SSH_MSG_USERAUTH_PK_OK
 // SSH_MSG_USERAUTH_INFO_REQUEST
 (60, Userauth60, Userauth60<'a>, SSH_MSG_USERAUTH_60, Auth),
-// (61, SSH_MSG_USERAUTH_INFO_RESPONSE),
+(61, UserauthInfoResponse, UserauthInfoResponse<'a>, SSH_MSG_USERAUTH_INFO_RESPONSE, Auth),
 
 (80, GlobalRequest, GlobalRequest<'a>, SSH_MSG_GLOBAL_REQUEST, Sess),
 (81, RequestSuccess, RequestSuccess, SSH_MSG_REQUEST_SUCCESS, Sess),

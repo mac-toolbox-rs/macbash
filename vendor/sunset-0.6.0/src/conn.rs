@@ -496,7 +496,7 @@ impl<CS: CliServ> Conn<CS> {
                     debug!("Received UserauthFailure as a server");
                     return error::SSHProto.fail();
                 };
-                disp.event = cli.auth.failure(&p, &mut self.parse_ctx)?;
+                disp.event = cli.auth.failure(&p, s, &mut self.parse_ctx)?;
             }
             Packet::UserauthSuccess(_) => {
                 let Some(cli) = self.cliserv.try_mut_client() else {
@@ -524,6 +524,10 @@ impl<CS: CliServ> Conn<CS> {
                 };
                 let sess_id = self.sess_id.as_ref().trap()?;
                 disp.event = cli.auth.auth60(&p, sess_id, &mut self.parse_ctx, s)?;
+            }
+            Packet::UserauthInfoResponse(_) => {
+                debug!("Received answers that were not asked for");
+                return error::SSHProto.fail();
             }
             Packet::ChannelOpen(_)
             | Packet::ChannelOpenConfirmation(_)
@@ -610,6 +614,19 @@ impl Conn<Client> {
     ) -> Result<CliSessionExit<'p>> {
         let packet = self.packet(payload)?;
         CliSessionExit::new(&packet)
+    }
+
+    pub(crate) fn fetch_cli_interactive<'p>(
+        &mut self,
+        payload: &'p [u8],
+    ) -> Result<packets::UserauthInfoRequest<'p>> {
+        if let Packet::Userauth60(packets::Userauth60::InfoRequest(r)) =
+            self.packet(payload)?
+        {
+            Ok(r)
+        } else {
+            Error::bug()
+        }
     }
 
     pub(crate) fn fetch_cli_banner<'p>(

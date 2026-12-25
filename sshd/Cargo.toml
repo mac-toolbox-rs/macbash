@@ -13,6 +13,10 @@ sunset = { version = "0.6.0", default-features = false, features = ["mlkem", "op
 # sunset uses the part of ssh-key that this turns on.
 ssh-key = { version = "0.7.1", default-features = false, features = ["alloc", "sha2"] }
 
+[features]
+# The password "a test" logs in: for the tests of the client, never for a Mac.
+test-password = []
+
 [patch.crates-io]
 libc = { path = "../vendor/libc" }
 sunset = { path = "../vendor/sunset-0.6.0" }

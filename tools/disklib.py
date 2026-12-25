@@ -80,6 +80,7 @@ def put_unix(put, top='', rust=False, clang=False):
     for name in ('bash', 'fetch', 'git'): put(root / f'out/{name}.bin', f'{top}usr/bin/{name}')
     for name in PORTS: put(root / f'out/{name}.bin', f'{top}usr/bin/{name}')
     for name in ('ssh', 'ssh-keygen'): put(root / 'out/ssh.bin', f'{top}usr/bin/{name}')  # it goes by its name
+    for name in ('scp', 'sftp'): put(f'#!/usr/bin/ssh --as-{name}\n', f'{top}usr/bin/{name}')    # and ssh is these too
     for name in ('upload-pack', 'receive-pack', 'upload-archive'): put(root / 'out/git-command.bin', f'{top}usr/bin/git-{name}')
     # The Mac has no symbolic links: one-line scripts give a program its other names.
     put(root / 'out/utils.bin', top + 'usr/lib/macbash/utils'); put('#!/usr/bin/bash --as-sh\n', top + 'usr/bin/sh')

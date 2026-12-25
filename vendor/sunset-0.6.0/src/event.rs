@@ -41,6 +41,8 @@ pub enum CliEvent<'g, 'a> {
     Banner(Banner<'g>),
     Username(RequestUsername<'g, 'a>),
     Password(RequestPassword<'g, 'a>),
+    /// Questions of the server (keyboard-interactive)
+    Interactive(RequestInteractive<'g, 'a>),
     Pubkey(RequestPubkey<'g, 'a>),
     AgentSign(RequestSign<'g, 'a>),
     Authenticated,
@@ -67,6 +69,7 @@ impl Debug for CliEvent<'_, '_> {
             Self::Hostkey(_) => "Hostkey",
             Self::Username(_) => "Username",
             Self::Password(_) => "Password",
+            Self::Interactive(_) => "Interactive",
             Self::Pubkey(_) => "Pubkey",
             Self::Authenticated => "Authenticated",
             Self::SessionOpened(_) => "SessionOpened",
@@ -105,6 +108,27 @@ impl RequestPassword<'_, '_> {
     /// `RequestPassword` will not be returned again.
     pub fn skip(self) -> Result<()> {
         self.runner.resume_clipassword(None)
+    }
+}
+
+pub struct RequestInteractive<'g, 'a> {
+    runner: &'g mut CliRunner<'a>,
+}
+
+impl RequestInteractive<'_, '_> {
+    /// What the server asks. There may be no question at all, only something to tell.
+    pub fn request(&mut self) -> Result<packets::UserauthInfoRequest<'_>> {
+        self.runner.fetch_cli_interactive()
+    }
+
+    /// One answer for each question, in their order
+    pub fn answer(self, answers: &[&str]) -> Result<()> {
+        self.runner.resume_cliinteractive(Some(answers))
+    }
+
+    /// Don't answer, and try the next method.
+    pub fn skip(self) -> Result<()> {
+        self.runner.resume_cliinteractive(None)
     }
 }
 
@@ -182,6 +206,7 @@ pub(crate) enum CliEventId {
     Hostkey,
     Username,
     Password,
+    Interactive,
     Pubkey,
     AgentSign,
     Authenticated,
@@ -206,6 +231,9 @@ impl CliEventId {
         match self {
             Self::Username => Ok(CliEvent::Username(RequestUsername { runner })),
             Self::Password => Ok(CliEvent::Password(RequestPassword { runner })),
+            Self::Interactive => {
+                Ok(CliEvent::Interactive(RequestInteractive { runner }))
+            }
             Self::Pubkey => Ok(CliEvent::Pubkey(RequestPubkey { runner })),
             Self::AgentSign => Ok(CliEvent::AgentSign(RequestSign { runner })),
             Self::Hostkey => {
@@ -242,6 +270,7 @@ impl CliEventId {
             Self::Hostkey
             | Self::Username
             | Self::Password
+            | Self::Interactive
             | Self::Pubkey
             | Self::AgentSign => true,
         }

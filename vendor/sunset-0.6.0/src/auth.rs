@@ -38,4 +38,5 @@ impl<'a> AuthSigMsg<'a> {
 pub enum AuthType {
     Password,
     PubKey,
+    Interactive,
 }
