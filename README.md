@@ -242,6 +242,9 @@ The SSH server, copying a file of 96 MB on the same day with `sftp`, before and 
 | from the Mac | 7.7 to 9.0 s | 5.5 and 7.2 s |
 | slowest key in Terminal during the copy to / from the Mac | 33 / 50 ms | 50 / 67 ms |
 
+Ptolemy's use of this computer's processor, with the Mac idle: 35% of a core before and 52% now with nobody connected, 86% and 66% with an
+idle SSH session.
+
 So typing during a copy was not a problem before either. A call that needs the main thread takes 10 ms or more from a task when other
 programs run: a program that makes one for every few kilobytes gets slower as a task. `waitpid`, starting programs and `fcntl` are such calls.
 
