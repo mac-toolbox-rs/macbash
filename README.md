@@ -301,6 +301,17 @@ the environment makes each program print its use when it ends.
   the hard disk first, as the installers do.
 - QEMU cannot restart a Mac: its firmware hangs. `run.py --window` and `--no-window` start QEMU anew instead.
 
+## Checked on 2026-12-25, all programs over mac-sdk 6f95a33 (Mac OS 9.2.1 in QEMU)
+
+Everything was built anew after mac-sdk pull requests 18 and 19 (a listener that hears again; local sockets and named pipes). All suites of
+`tests/ssh.py` and `tests/client.py`; `tests/terminal-text.py` and `tests/keygen.sh`; the SDK's `tests/net.c`, cooperative and preemptive;
+`make` with clang, a CMake project, `cargo new` and `cargo run` (12 s, 5 s after a change), `fetch` in Terminal's window; git push and clone
+to a folder and over SSH, and a clone over https. Not tried: Ptolemy.
+
+git had been broken since its `main` became preemptive the night before (`cd79a230`): each push, and each clone that sends a pack, ended with
+"thread crashed". Its threads had 32 KB of stack and a buffer of 64 KB on it; they have 256 KB now (`--thread-stack` in `tools/build-git.sh`).
+Run `tests/client.py` too, not only `tests/ssh.py`, after a change like that.
+
 ## Checked on 2026-12-24, the client (Mac OS 9.2.1 in QEMU)
 
 All suites of `tests/client.py` against OpenSSH and our server: password logins, wrong ones, Control-C at the question; a session with `vi`, another window

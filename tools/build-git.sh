@@ -24,7 +24,10 @@ ZLIB_PATH = $O
 EXTLIBS = $(one "$C/build/libz-sys-*/out/lib/libz.a")
 END
 # git keeps big files in memory: it takes what it needs from the system beyond this
-export MAC_LINK='--size 12288 --min-size 8192 --pool 4096 --stack 524288'
+# --thread-stack: 256 KB for each of its threads; a push or a clone has a buffer of 64 KB on the stack of one, and the 32 KB of
+# the C library then ended it ("thread crashed") when main is preemptive too.
+export MAC_LINK='--size 12288 --min-size 8192 --pool 4096 --stack 524288 --thread-stack 256'
+rm -f "$O/src/git" "$O/src/git-remote-http"      # make does not see that MAC_LINK or the C library has changed
 make -C "$O/src" -j8 uname_S=MacOS uname_M=powerpc uname_R=9 "$@" git git-remote-http
 for p in git git-remote-http; do cp "$O/src/$p" "$ROOT/out/$p.bin"; done
 o=$O/git-command.o; "$ROOT/tools/mac-cc" -Os -Wall -Werror -c -o "$o" "$ROOT/git/compat/macosclassic/git-command.c"
