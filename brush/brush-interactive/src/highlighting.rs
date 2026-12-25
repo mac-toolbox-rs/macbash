@@ -131,6 +131,17 @@ pub fn highlight_command<'a>(
     }
 }
 
+thread_local! {
+    /// The commands of the line that is being typed, and whether they were found in `PATH`.
+    static COMMANDS: std::cell::RefCell<std::collections::HashMap<String, bool>> =
+        std::cell::RefCell::default();
+}
+
+/// Looks for the commands in `PATH` anew: a new line begins.
+pub fn forget_commands() {
+    COMMANDS.with_borrow_mut(std::collections::HashMap::clear);
+}
+
 enum CommandType {
     Function,
     Keyword,
@@ -348,6 +359,21 @@ impl<'a, SE: brush_core::ShellExtensions> Highlighter<'a, SE> {
         }
     }
 
+    /// Whether a command is in the folders of `PATH`. The files of a Mac are slow to ask for,
+    /// and every key asks again about each command of the line: the answers are kept until
+    /// [`forget_commands`].
+    fn is_in_path(&self, name: &str) -> bool {
+        if !cfg!(target_os = "macosclassic") {
+            return self.shell.find_first_executable_in_path(name).is_some();
+        }
+        if let Some(known) = COMMANDS.with_borrow(|c| c.get(name).copied()) {
+            return known;
+        }
+        let found = self.shell.find_first_executable_in_path(name).is_some();
+        COMMANDS.with_borrow_mut(|c| c.insert(name.to_owned(), found));
+        found
+    }
+
     fn classify_possible_command(
         &self,
         name: &str,
@@ -378,7 +404,7 @@ impl<'a, SE: brush_core::ShellExtensions> Highlighter<'a, SE> {
                 CommandType::NotFound
             }
         } else {
-            if self.shell.find_first_executable_in_path(name).is_some() {
+            if self.is_in_path(name) {
                 CommandType::External
             } else {
                 CommandType::NotFound

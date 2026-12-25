@@ -119,10 +119,8 @@ impl LineReader {
             Some((above, last)) => (printable(above), last),
             None => (String::new(), prompt),
         };
-        // The terminal's width is read once per line, not on every redraw: a line
-        // being entered while the terminal is resized is drawn for the old width
-        // until the next line.
-        let columns = columns(terminal);
+        crate::highlighting::forget_commands();
+        let mut columns = columns(terminal);
         let mut editor = LineEditor::new(prompt, prompt_above, self.style);
         // Output (e.g., from the last command) may not have ended with a newline.
         editor.start_on_own_row(out, columns)?;
@@ -144,6 +142,12 @@ impl LineReader {
             };
             if !key.from_macro {
                 self.macro_expansions = 0;
+            }
+            // The window may have another size since the last key.
+            let now = self::columns(terminal);
+            if now != columns {
+                columns = now;
+                editor.resized(columns);
             }
 
             // As at a terminal's own line editing, whatever they're bound to, Ctrl-C

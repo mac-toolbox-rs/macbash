@@ -110,6 +110,13 @@ impl Renderer {
         }
     }
 
+    /// The terminal's width has changed since the last draw.
+    pub fn resized(&mut self, columns: usize) {
+        if let Self::Vt(r) = self {
+            r.resized(columns);
+        }
+    }
+
     /// Forgets what was drawn; the next draw starts afresh where the cursor is.
     pub fn reset(&mut self) {
         match self {
@@ -128,6 +135,9 @@ impl Renderer {
 pub(crate) struct VtRenderer {
     /// How many rows the cursor is below the row the prompt starts on.
     cursor_row: usize,
+    /// What is shown before the cursor, prompt included, to find `cursor_row` anew
+    /// when the terminal's width changes.
+    before_cursor: String,
     /// Plain display text paired with its styled form. Only reuse styling while
     /// the text matches, including during completion lists and final redraws.
     highlighted: Option<(String, String)>,
@@ -156,9 +166,11 @@ impl VtRenderer {
         let columns = columns.max(1);
         let mut seq = String::new();
 
-        // Go back to where the prompt starts, and clear from there on.
+        // Go back to where the prompt starts, and write over what is there. What is left
+        // of it is cleared afterwards: a terminal that repaints only what changes then has
+        // little to do for a key.
         move_up(&mut seq, self.cursor_row);
-        seq.push_str("\r\x1b[J");
+        seq.push('\r');
 
         seq.push_str(&printable(prompt));
         seq.push_str(
@@ -177,6 +189,7 @@ impl VtRenderer {
             // `position_after` has it.
             seq.push('\n');
         }
+        seq.push_str("\x1b[J");
 
         let before_cursor = text.get(..cursor).unwrap_or_default();
         let (mut target_row, mut target_column) =
@@ -196,8 +209,15 @@ impl VtRenderer {
         }
 
         self.cursor_row = target_row;
+        self.before_cursor = format!("{shown_prompt}{before_cursor}");
         out.write_all(seq.as_bytes())?;
         out.flush()
+    }
+
+    /// The terminal has another width now, and has wrapped the lines it shows anew, as
+    /// terminals do.
+    pub fn resized(&mut self, columns: usize) {
+        self.cursor_row = position_after(self.before_cursor.chars(), columns.max(1)).0;
     }
 
     /// Redraws the line with the cursor at its end, then moves to the start of the
@@ -231,6 +251,7 @@ impl VtRenderer {
         seq.push_str("\r\x1b[J");
 
         self.cursor_row = 0;
+        self.before_cursor.clear();
         out.write_all(seq.as_bytes())?;
         out.flush()
     }
@@ -247,8 +268,9 @@ impl VtRenderer {
     }
 
     /// Forgets what was drawn; the next draw starts at the cursor's row.
-    pub const fn reset(&mut self) {
+    pub fn reset(&mut self) {
         self.cursor_row = 0;
+        self.before_cursor.clear();
     }
 }
 

@@ -20,15 +20,17 @@ configure() {
       --prefix=/usr --sysconfdir=/etc --disable-nls --disable-dependency-tracking "$@" > configure.log 2>&1 || { tail -20 configure.log; exit 1; }; }
 }
 # run WORDS...: make, showing only what goes wrong
+# make does not know that the C library has changed: relink PROGRAM...: these are linked anew when they are older than it.
+relink() { local f; for f in "$@"; do [ "$f" -nt "$ROOT/target/lib/ppc/libmacos.a" ] && [ "$f" -nt "$ROOT/target/lib/ppc/libc.a" ] || rm -f "$f"; done; }
 run() { command make -j8 "$@" > make.log 2>&1 || { grep -E "error|\*\*\*" -A6 make.log | head -60; exit 1; }; }
 
 awk() {
   mkdir -p "$ROOT/target/ports/awk"; rsync -a "$ROOT/ports/awk/" "$ROOT/target/ports/awk/"; cd "$ROOT/target/ports/awk"
-  run YACC="bison -d" HOSTCC="cc -w" CC="$CC" CFLAGS="$CFLAGS"; cp a.out "$ROOT/out/awk.bin"
+  relink a.out; run YACC="bison -d" HOSTCC="cc -w" CC="$CC" CFLAGS="$CFLAGS"; cp a.out "$ROOT/out/awk.bin"
 }
-make_() { configure make --without-guile --disable-load; run; cp make "$ROOT/out/make.bin"; }
-gzip() { configure gzip; run -C lib; run version.h; run gzip; cp gzip "$ROOT/out/gzip.bin"; }
-patch() { configure patch; run -C lib; run -C src patch; cp src/patch "$ROOT/out/patch.bin"; }
+make_() { configure make --without-guile --disable-load; relink make; run; cp make "$ROOT/out/make.bin"; }
+gzip() { configure gzip; run -C lib; run version.h; relink gzip; run gzip; cp gzip "$ROOT/out/gzip.bin"; }
+patch() { configure patch; run -C lib; relink src/patch; run -C src patch; cp src/patch "$ROOT/out/patch.bin"; }
 
 # The terminals that ncurses knows by itself; others would come from /usr/share/terminfo.
 ncurses() {
@@ -48,7 +50,7 @@ nano() {
   (ncurses); local n=$ROOT/target/ports/ncurses
   configure nano --enable-utf8 --disable-libmagic --disable-speller --sysconfdir=/etc NCURSESW_CFLAGS="-I$n/include -DNCURSES_WIDECHAR" \
     NCURSESW_LIBS="-L$n/lib -lncursesw" CFLAGS="$CFLAGS -I$n/include"
-  run -C lib; run -C src; cp src/nano "$ROOT/out/nano.bin"
+  run -C lib; relink src/nano; run -C src; cp src/nano "$ROOT/out/nano.bin"
 }
 
 # program NAME FLAGS SOURCES...: compiles the sources side by side and links them to out/NAME.bin, with the archives in $libs.
@@ -79,7 +81,7 @@ curl() {
 less() {
   [ -f "$ROOT/target/ports/ncurses/lib/libncursesw.a" ] || (ncurses); local n=$ROOT/target/ports/ncurses
   configure less --with-regex=posix CFLAGS="$CFLAGS -I$n/include" LDFLAGS="-L$n/lib"
-  run less; cp less "$ROOT/out/less.bin"
+  relink less; run less; cp less "$ROOT/out/less.bin"
 }
 # The list of file types is made by the same version of file, built for this computer.
 file() {
@@ -88,7 +90,7 @@ file() {
     --disable-zlib --disable-bzlib --disable-xzlib --disable-zstdlib --disable-lzlib > configure.log 2>&1 || { tail -20 configure.log; exit 1; }
     env -u CC -u AR -u RANLIB -u CFLAGS -u CPPFLAGS -u LIBS make -j8 > make.log 2>&1 || { tail -20 make.log; exit 1; }; }
   configure file --disable-shared --disable-zlib --disable-bzlib --disable-xzlib --disable-zstdlib --disable-lzlib --disable-libseccomp --datadir=/usr/share
-  run -C src magic.h; run -C src LIBS= libmagic.la; run -C src file; cp src/file "$ROOT/out/file.bin"
+  run -C src magic.h; run -C src LIBS= libmagic.la; relink src/file; run -C src file; cp src/file "$ROOT/out/file.bin"
   mkdir -p "$ROOT/out/share"; cp "$h/magic/magic.mgc" "$ROOT/out/share/magic.mgc"
 }
 vi() { rm -f "$ROOT/target/ports/vi/vi.o"; libs= program vi "-D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE" vi.c; }     # vi.c includes the others

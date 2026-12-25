@@ -1857,6 +1857,10 @@ int main(int argc, char *argv[])
 			}
 		}
 	}
+#ifdef macintosh
+	if (!(xvis & 3))
+		xvis |= 8;	/* as with -a: the shell's text comes back at the end */
+#endif
 	tibuf = emalloc(tibuf_sz);
 	if (!(xvis & 1))
 		term_init();

@@ -39,13 +39,26 @@ Mac has no symbolic links, so `/usr/bin/cp` is a script of one line for `/usr/li
 **C programs** (disks made with `--clang`): `cc -o hello hello.c` compiles with clang and links with `pef-ld`, and `make` works. `~/hello-c` is an
 example. The headers are in `/usr/include`, those of the Toolbox too. `make -j3` runs three commands at a time, but one processor does all of them.
 
+**C++ and CMake** (the same disks): `c++` compiles C++ with the standard library, exceptions and threads, and `ar` makes static libraries.
+CMake 4.5.2 makes the makefiles, and builds with them:
+
+```bash
+cd ~/hello-cmake && cmake -B build && cmake --build build      # ~/shapes-cmake is one in C++ with a library
+```
+
+It has no `ccmake` or `cmake-gui`, and no ninja. Setting up a new project takes most of the time, as CMake compiles its small tests then: in QEMU
+35 to 50 seconds, and about 20 seconds for a build after a change to one file.
+
 **Differences from GNU's tools**: `tar` has one `-C` for all files, and no `-j`, `-J` or `--strip-components`. A change to a file within a second of
 a build can escape `make`, because the Mac's file dates are in whole seconds.
 
 **Terminal**: File > New (Command-N) opens another session, up to 12. Closing a window ends its session and what runs in it at
 once; Terminal stays open without windows. The menu Window lists the sessions (Command-1 to 9). The menu SSH turns the SSH server on and off
-and manages keys, see below. Drag over text and choose Edit > Copy; Paste types the clipboard, also several lines. The windows have 80 by 24
-characters, 16 colors, and no scrolling back.
+and manages keys, see below. Drag over text and choose Edit > Copy; Paste types the clipboard, also several lines. A new window has 80 by 24
+characters; drag its corner or click its zoom box for another size, from 20 by 4 to 320 by 200. Long lines wrap anew, and full-screen programs such as `nano`
+draw for the new size at once. What has scrolled off stays, about 4000 lines in each window: use the scroll bar, Page Up and Page Down, or Shift-Home for the
+oldest and Shift-End for the last lines. Typing goes back to the prompt. While a full-screen program runs, those keys go to it. `clear` cleans the screen, and
+`printf '\e[3J'` forgets the older lines.
 
 **Text files**: the tools end lines as Unix does (LF), and the Mac's programs with CR, so SimpleText shows a box at each line end.
 `unix2mac FILE...` changes a file for SimpleText, `mac2unix` back.
@@ -67,7 +80,7 @@ The last one also pushes to the Mac. Push to another branch than the one that is
 - **https with a login**: git asks for the name and a token, and `git config --global credential.helper store` keeps them, readable for anyone at the Mac.
 - **Mac files**: git keeps a file's data, not its resource fork or type. An application in a repository does not start after a clone.
   Text comes with Unix line ends (see "Text files").
-- **Editor and pager**: `git commit` opens `nano` for the message. There is no pager: look at the log with `git log -10`.
+- **Editor and pager**: `git commit` opens `nano` for the message. `git log` and `git diff` show long output with `less`.
 - **What is left out**: `gitk` and the Perl parts, `git daemon`, big-file extensions.
 
 git is `git/` (2.55.0), changed for the Mac in `config.mak.uname`, `run-command.c`, `transport-helper.c` and `compat/macosclassic/`.
@@ -168,7 +181,7 @@ There is no forwarding, no agent and no compression, and the client's variables 
   matter what those folders have checked out. `SDK_REF` and `RUST_REF` name another commit. The compiler, clang and
   picolibc are what is built or checked out in the folders beside this one.
 - `tools/run.py`: also runs without a window and types: `run.py FOLDER SECONDS "ls -l" "@wait 2" "@shot a"`.
-- `terminal/`: Terminal, one file of C (`tools/build-terminal.sh`). `tools/icon.py` draws MacBash's icon and puts it into programs. Its memory is static, so sessions that come and go leave no holes.
+- `terminal/`: Terminal, one file of C (`tools/build-terminal.sh`). `tools/icon.py` draws MacBash's icon and puts it into programs. `tests/terminal-text.py` checks how it keeps its text, on this computer.
 - `fetch/`: [fastfetch](https://github.com/fastfetch-cli/fastfetch) 2.73.1 (MIT), as the command `fetch`. The Mac's part is
   `src/macosclassic/`; `tools/build-fetch.py` builds it. `git log -- fetch` has the published source and our changes.
 - `unix/`: the text files of the folder `Unix`; `docs/layout.md` explains the folders.
@@ -226,7 +239,7 @@ the environment makes each program print its use when it ends.
 - Utilities run one after another: `yes | head` with the built-in `yes` never ends (Command-period or Control-C
   stops it).
 - `&` jobs have no process number, so `kill %1` does not work.
-- Terminal has no scrolling back: `COMMAND | less` instead.
+- While the mouse holds a window's corner or a menu, the other programs stand still: Mac OS 9 gives them no time then.
 - `vi` is nextvi, a small one: `:help` and most of vim's commands are not there, and `:r !COMMAND` is `:r \!COMMAND`.
 - Control-Z does nothing: no program can be stopped and go on later.
 - rustc takes a 400 MB partition, and pef-ld runs beside it. With 1 GB even a new project does not link: pef-ld

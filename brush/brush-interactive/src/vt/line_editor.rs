@@ -205,6 +205,11 @@ impl<'a> LineEditor<'a> {
         self.renderer.set_highlighting(&highlighted, program.len());
     }
 
+    /// The terminal's width has changed since the last draw.
+    pub fn resized(&mut self, columns: usize) {
+        self.renderer.resized(columns);
+    }
+
     /// Draws the line, replacing what was drawn before.
     pub fn draw(&mut self, out: &mut impl Write, columns: usize) -> std::io::Result<()> {
         let prompt = self.search_prompt();
