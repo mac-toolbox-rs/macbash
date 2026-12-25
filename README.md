@@ -234,6 +234,17 @@ Measured on 2026-12-25 in Ptolemy 1.0, typing 36 characters into Terminal while 
 
 In QEMU the tools took up to a quarter of a second or 15% longer. A program that waits costs what it did before.
 
+The SSH server, copying a file of 96 MB on the same day with `sftp`, before and after it became preemptive:
+
+| | before | now |
+|---|---|---|
+| to the Mac | 16.1 to 17.5 s | 6.8 and 7.0 s |
+| from the Mac | 7.7 to 9.0 s | 5.5 and 7.2 s |
+| slowest key in Terminal during the copy to / from the Mac | 33 / 50 ms | 50 / 67 ms |
+
+So typing during a copy was not a problem before either. A call that needs the main thread takes 10 ms or more from a task when other
+programs run: a program that makes one for every few kilobytes gets slower as a task. `waitpid`, starting programs and `fcntl` are such calls.
+
 ## How fast cargo is
 
 Measured on 2026-12-24 in Ptolemy 1.0 on this computer (an M-series Mac), Mac OS 9.2.1, 1472 MB. In QEMU it is about four times slower.
