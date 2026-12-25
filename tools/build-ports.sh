@@ -26,6 +26,8 @@ run() { command make -j8 "$@" > make.log 2>&1 || { grep -E "error|\*\*\*" -A6 ma
 
 awk() {
   mkdir -p "$ROOT/target/ports/awk"; rsync -a "$ROOT/ports/awk/" "$ROOT/target/ports/awk/"; cd "$ROOT/target/ports/awk"
+  # It uses signal and longjmp, but does not jump out of a handler: its main can be in a preemptive task.
+  export MAC_LINK='--size 8192 --main-task'
   relink a.out; run YACC="bison -d" HOSTCC="cc -w" CC="$CC" CFLAGS="$CFLAGS"; cp a.out "$ROOT/out/awk.bin"
 }
 make_() { configure make --without-guile --disable-load; relink make; run; cp make "$ROOT/out/make.bin"; }
@@ -81,6 +83,8 @@ curl() {
 less() {
   [ -f "$ROOT/target/ports/ncurses/lib/libncursesw.a" ] || (ncurses); local n=$ROOT/target/ports/ncurses
   configure less --with-regex=posix CFLAGS="$CFLAGS -I$n/include" LDFLAGS="-L$n/lib"
+  # Control-C jumps out of the signal's handler (longjmp). Handlers run on the main thread, so main has to be there too.
+  export MAC_LINK='--size 8192 --no-main-task'
   relink less; run less; cp less "$ROOT/out/less.bin"
 }
 # The list of file types is made by the same version of file, built for this computer.
