@@ -11,6 +11,8 @@ use std::process::{Child, Command};
 #[cfg(not(target_os = "macosclassic"))]
 use libc::openpty;
 
+use crate::accounts::Login;
+
 #[cfg(target_os = "macosclassic")]
 unsafe extern "C" {
     fn openpty(master: *mut i32, slave: *mut i32, name: *mut libc::c_char, t: *const libc::termios,
@@ -190,7 +192,17 @@ pub fn set_unix_root(path: &str) {
     unix_root_again();
 }
 
-/// The name and the home folder of who uses the Mac (docs/layout.md).
+/// From here on this program, and what it starts, runs for the owner of the Mac, also while another user of Multiple
+/// Users is logged in: the keys that may log in are the owner's. The C library goes by LOGNAME.
+pub fn for_owner() {
+    #[cfg(target_os = "macosclassic")]
+    if let Some(name) = std::fs::read_to_string("/etc/passwd").ok().and_then(|t| t.split(':').next().map(str::to_owned)) {
+        // SAFETY: called before there are threads.
+        unsafe { std::env::set_var("LOGNAME", name) };
+    }
+}
+
+/// The name and the home folder of who this program runs for (docs/layout.md).
 pub fn user() -> (String, std::path::PathBuf) {
     // SAFETY: the C library keeps the record, and its strings, until the next call.
     unsafe {
@@ -203,26 +215,76 @@ pub fn user() -> (String, std::path::PathBuf) {
     }
 }
 
-fn for_home(c: &mut Command, home: &Path) {
-    c.current_dir(home).env("HOME", home);
+/// Whether this Mac asks who logs in (the control panel Multiple Users).
+pub fn multiple_users() -> bool {
+    #[cfg(target_os = "macosclassic")]
+    {
+        unsafe extern "C" {
+            fn mac_multiple_users() -> libc::c_int;
+        }
+        // SAFETY: a plain call.
+        unsafe { mac_multiple_users() != 0 }
+    }
+    #[cfg(not(target_os = "macosclassic"))]
+    false
+}
+
+/// The home of another user of this Mac, and the account's own name.
+#[cfg(target_os = "macosclassic")]
+pub fn account(name: &str) -> Option<(std::path::PathBuf, Vec<u8>)> {
+    unsafe extern "C" {
+        fn mac_user_account(name: *const libc::c_char) -> *const libc::c_char;
+    }
+    let text = std::ffi::CString::new(name).ok()?;
+    // SAFETY: a string; the C library's is there until the next call.
+    let full = unsafe { std::ffi::CStr::from_ptr(mac_user_account(text.as_ptr()).as_ref()?) };
+    Some((Path::new("/home").join(name), full.to_bytes().to_vec()))
+}
+#[cfg(not(target_os = "macosclassic"))]
+pub fn account(_: &str) -> Option<(std::path::PathBuf, Vec<u8>)> {
+    None
+}
+
+/// Starts a program for `who`. What it starts runs for the same user.
+pub fn spawn(command: &mut Command, who: &Login) -> io::Result<Child> {
+    #[cfg(target_os = "macosclassic")]
+    if who.account.is_some() {
+        unsafe extern "C" {
+            fn mac_spawn_user(name: *const libc::c_char) -> libc::c_int;
+        }
+        let name = std::ffi::CString::new(who.name.as_str())?;
+        // SAFETY: a string, or null. One thread starts all programs.
+        check(unsafe { mac_spawn_user(name.as_ptr()) })?;
+        let child = command.spawn();
+        // SAFETY: as above.
+        check(unsafe { mac_spawn_user(std::ptr::null()) })?;
+        return child;
+    }
+    let _ = who;
+    command.spawn()
+}
+
+fn for_user(c: &mut Command, who: &Login) {
+    c.current_dir(&who.home).env("HOME", &who.home);
     if cfg!(target_os = "macosclassic") {
-        let _ = std::fs::create_dir_all(home);
-        // /etc/profile sets the rest
-        c.env("TMPDIR", "/tmp").env("PATH", "/usr/bin").env("USER", user().0).env("TERM_PROGRAM", "ssh");
+        let _ = std::fs::create_dir_all(&who.home);
+        // /etc/profile sets the rest. MAC_CREATOR: Terminal opens the text files that are made (docs/layout.md).
+        c.env("TMPDIR", "/tmp").env("PATH", "/usr/bin").env("USER", &who.name).env("LOGNAME", &who.name);
+        c.env("TERM_PROGRAM", "ssh").env("MAC_CREATOR", "bTrm");
     }
 }
 
 /// The server for files.
-pub fn sftp(program: &Path, home: &Path) -> Command {
+pub fn sftp(program: &Path, who: &Login) -> Command {
     let mut c = Command::new(program);
-    for_home(&mut c, home);
+    for_user(&mut c, who);
     c
 }
 
 /// The shell, for typing at (`run` is `None`) or for one command.
-pub fn shell(shell: &Path, home: &Path, run: Option<&str>) -> Command {
+pub fn shell(shell: &Path, who: &Login, run: Option<&str>) -> Command {
     let mut c = Command::new(shell);
-    for_home(&mut c, home);
+    for_user(&mut c, who);
     if cfg!(target_os = "macosclassic") {
         // A command gets the settings of a login too: it finds the programs that a prompt finds.
         c.args(["--login", "--no-config"]);

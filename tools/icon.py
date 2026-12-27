@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """icon.py FILE.bin CREATOR            puts MacBash's icon into a program (MacBinary), in place
-icon.py --preview FOLDER            writes pictures of it: large.png and small.png, one pixel as 8
+icon.py --preview FOLDER            writes pictures of it: large.png, small.png, page.png and page-small.png, one pixel as 8
 
-The icon is a compact Macintosh with the shell's prompt on its screen: 32 by 32 pixels for the Finder, and 16 by 16 for the
+The icon is a compact Macintosh with the shell's prompt on its screen, and that of its text files a page with the prompt on it: 32 by 32 pixels for the Finder, and 16 by 16 for the
 menu bar and lists, each in 256 colors, 16 colors and black and white. It is drawn here, by draw().
 """
 import pathlib, struct, sys, zlib
@@ -49,6 +49,31 @@ def draw(size):
         box(9, 12, 12, 12, 'line'); box(3, 12, 4, 12, 'mark')
     return p
 
+def page(size):
+    """As draw(), of a text file."""
+    p = [[None] * size for _ in range(size)]
+    x0, x1, y1, fold = (5, 26, 31, 7) if size == 32 else (2, 12, 15, 4)
+    for y in range(y1 + 1):
+        for x in range(x0, x1 + 1):
+            cut = x - (x1 - fold) - y           # over 0: outside of the folded corner
+            if cut > 0: continue
+            edge = x in (x0, x1) or y in (0, y1) or cut == 0 or (y == fold and x >= x1 - fold) or (x == x1 - fold and y <= fold)
+            p[y][x] = 'line' if edge else 'body' if y < fold and x > x1 - fold else 'light'
+    if size == 32:
+        for y, end in (22, 23), (25, 21), (28, 23):
+            for x in range(8, end): p[y][x] = 'shade'
+        for y in range(9, 20):
+            for x in range(8, 24): p[y][x] = 'screen'
+        for y, row in enumerate(DOLLAR):
+            for x, on in enumerate(row):
+                if on == '#': p[11 + y][10 + x] = 'prompt'
+        for x in range(17, 21): p[17][x] = 'prompt'
+    else:
+        for y in range(6, 13):
+            for x in range(4, 11): p[y][x] = 'screen'
+        for x, y in (5, 7), (6, 8), (7, 9), (6, 10), (5, 11), (8, 11), (9, 11): p[y][x] = 'prompt'
+    return p
+
 def nearest(color, table):
     d = lambda c: sum(((c >> s & 255) - (color >> s & 255)) ** 2 for s in (16, 8, 0))
     return min(range(len(table)), key=lambda i: d(table[i]))
@@ -57,14 +82,17 @@ def bits(rows): return b''.join(int(''.join('1' if x else '0' for x in r), 2).to
 
 def resources(creator):
     out = []
-    for size, one, four, eight in (32, b'ICN#', b'icl4', b'icl8'), (16, b'ics#', b'ics4', b'ics8'):
-        p = draw(size)
-        out.append((one, 128, bits([[c in ('line', 'black', 'screen', 'glow', 'mark') for c in r] for r in p]) + bits([[c is not None for c in r] for r in p])))
+    kinds = (32, b'ICN#', b'icl4', b'icl8'), (16, b'ics#', b'ics4', b'ics8')
+    for number, picture, (size, one, four, eight) in [(n, f, k) for n, f in ((128, draw), (129, page)) for k in kinds]:
+        p = picture(size)
+        out.append((one, number, bits([[c in ('line', 'black', 'screen', 'glow', 'mark') for c in r] for r in p]) + bits([[c is not None for c in r] for r in p])))
         n4 = [[nearest(COLORS[c], FOUR) if c else 0 for c in r] for r in p]
-        out.append((four, 128, bytes(r[x] << 4 | r[x + 1] for r in n4 for x in range(0, size, 2))))
-        out.append((eight, 128, bytes(nearest(COLORS[c], EIGHT) if c else 0 for r in p for c in r)))
+        out.append((four, number, bytes(r[x] << 4 | r[x + 1] for r in n4 for x in range(0, size, 2))))
+        out.append((eight, number, bytes(nearest(COLORS[c], EIGHT) if c else 0 for r in p for c in r)))
+    both = struct.pack('>hhhhh', 1, 0, 128, 1, 129)     # the program, and its text files
     out.append((b'FREF', 128, struct.pack('>4shB', b'APPL', 0, 0)))
-    out.append((b'BNDL', 128, struct.pack('>4shh', creator, 0, 1) + struct.pack('>4shhh', b'ICN#', 0, 0, 128) + struct.pack('>4shhh', b'FREF', 0, 0, 128)))
+    out.append((b'FREF', 129, struct.pack('>4shB', b'TEXT', 1, 0)))
+    out.append((b'BNDL', 128, struct.pack('>4shh', creator, 0, 1) + b'ICN#' + both + b'FREF' + both))
     out.append((creator, 0, b'\x07MacBash'))
     return out
 
@@ -80,7 +108,7 @@ if __name__ == '__main__':
     if len(sys.argv) != 3: sys.exit(__doc__)
     if sys.argv[1] == '--preview':
         folder = pathlib.Path(sys.argv[2])
-        for name, size in ('large', 32), ('small', 16): png(folder / f'{name}.png', draw(size), 8)
+        for name, p in ('large', draw(32)), ('small', draw(16)), ('page', page(32)), ('page-small', page(16)): png(folder / f'{name}.png', p, 8)
         sys.exit()
     import macres
     file = pathlib.Path(sys.argv[1]); creator = sys.argv[2].encode('mac_roman')

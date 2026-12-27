@@ -37,6 +37,7 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include "finder.h"
 
 enum { COLS = 80, ROWS = 24, MARGIN = 4, SESSIONS = 12, NOTES = 16 };    /* COLS, ROWS: of a new window */
 enum { LEAST_COLS = 20, LEAST_ROWS = 4, MOST_COLS = 320, MOST_ROWS = 200, BAR = 15 };
@@ -92,6 +93,8 @@ struct session {
   long from, to;                /* the selection: cells from <= i < to, none when equal; a cell is its row's number
                                    (of pushed) times cols, plus its column */
 };
+char *__mac_folder_path(short vol, long dir, char *buf, size_t size);   /* the SDK's: a folder's path, as programs write it */
+
 static struct session sessions[SESSIONS];
 static pid_t ended[NOTES];      /* closed, and not waited for yet */
 
@@ -933,11 +936,15 @@ static void say(struct session *s, const char *text) {
 
 static int alert(AlertType kind, StringPtr title, const char *text, StringPtr action);
 
-static int start_shell(struct session *s) {
+/* Starts bash in a session, or the editor with the file at path when that is not NULL. The text files that are made in
+   a session belong to this program (MAC_CREATOR): the Finder opens them here (on_documents). */
+static int start_shell(struct session *s, const char *path) {
+  static char edit[] = "cd \"${1%/*}/\"; [ -z \"$EDITOR\" ] || exec \"$EDITOR\" \"$1\"; "
+                       "echo 'There is no editor here. Open Install MacBash, and check nano or vi.'; read -r";
   char var[4][1200];
-  char *args[] = {"bash", "--login", "--no-config", "-i", NULL};
+  char *args[] = {"bash", "--login", "--no-config", path ? "-c" : "-i", path ? edit : NULL, "edit", (char *)path, NULL};
   char *env[] = {var[0], var[1], var[2], "PATH=/usr/bin", "TMPDIR=/tmp", "TERM=xterm", "TERM_PROGRAM=Terminal",
-                 getenv("UNIX_ROOT") ? var[3] : NULL, NULL};
+                 "MAC_CREATOR=bTrm", getenv("UNIX_ROOT") ? var[3] : NULL, NULL};
   struct passwd *user = getpwuid(getuid());
   const char *home = user ? user->pw_dir : "/";
   posix_spawn_file_actions_t a;
@@ -1017,7 +1024,8 @@ static int on_screen(int at, int points, int end, int least) {
   return at < least ? least : at;
 }
 
-static void new_session(void) {
+/* Opens a window with bash, or with the file at path in the editor. */
+static void open_session(const char *path) {
   static int count;
   struct session *s = NULL;
   Rect bounds;
@@ -1047,7 +1055,12 @@ static void new_session(void) {
   left = on_screen(8 + step, window_width(cols), screen.screenBits.bounds.right, 7);
   top = on_screen(44 + step, window_height(rows), screen.screenBits.bounds.bottom, LMGetMBarHeight() + 24);
   SetRect(&bounds, (short)left, (short)top, (short)(left + window_width(cols)), (short)(top + window_height(rows)));
-  title[0] = (unsigned char)sprintf((char *)title + 1, "bash %d", count);
+  if (path)                     /* the programs' titles come in UTF-8 too: see set_title */
+    title[0] = (unsigned char)snprintf((char *)title + 1, 64, "%s", strrchr(path, '/') + 1);
+  else
+    title[0] = (unsigned char)sprintf((char *)title + 1, "bash %d", count);
+  if (title[0] > 63)
+    title[0] = 63;
   NewCWindow(&s->record, &bounds, title, false, 8 /* zoomDocProc */, (WindowPtr)-1, true, 0);
   s->used = 1;
   s->began = TickCount();
@@ -1063,7 +1076,7 @@ static void new_session(void) {
     ShowControl(s->bar);
   }
   ShowWindow((WindowPtr)&s->record);
-  err = start_shell(s);
+  err = start_shell(s, path);
   if (err) {
     snprintf(text, sizeof text, "Can't start bash: %s\r\n\r\n%s", strerror(err),
              err == ENOENT   ? "The folder Unix is missing. Open Install MacBash on its disk."
@@ -1072,6 +1085,8 @@ static void new_session(void) {
     say(s, text);
   }
 }
+
+static void new_session(void) { open_session(NULL); }
 
 static void remember(pid_t pid) {
   int i;
@@ -1261,6 +1276,13 @@ static int in_folder(OSType folder, ConstStr255Param name) {
 /* 1: on, 0: off, -1: not installed */
 static int server_state(void) {
   return in_folder('extn', "\pSSH Server") ? 1 : in_folder('extD', "\pSSH Server") ? 0 : -1;
+}
+
+/* Whether another user of Multiple Users than the owner of the Mac is logged in. The server is the owner's. */
+static int other_user(void) {
+  short volume;
+  long id;
+  return FindFolder(kOnSystemDisk, 'cusr', kDontCreateFolder, &volume, &id) == noErr;
 }
 
 static unsigned char copy_it[] = "\pCopy Public";       /* a button of alerts about something done: the other is Done */
@@ -1804,13 +1826,13 @@ static void text_item(short item);
 static void adjust_menus(void) {
   struct session *s = front();
   SInt32 offset;
-  int i, room = 0, state = server_state();
+  int i, room = 0, state = server_state(), other = other_user();
   for (i = 0; i < SESSIONS; i++)
     room |= !sessions[i].used;
-  enable(ssh_menu, S_ENABLE, state >= 0 && access(SERVER, F_OK) == 0);
+  enable(ssh_menu, S_ENABLE, state >= 0 && !other && access(SERVER, F_OK) == 0);
   CheckItem(ssh_menu, S_ENABLE, state > 0);
-  enable(ssh_menu, S_INSTALL, access(SERVER, F_OK) == 0);
-  enable(ssh_menu, S_ALLOW, access(KEYGEN, F_OK) == 0);
+  enable(ssh_menu, S_INSTALL, !other && access(SERVER, F_OK) == 0);
+  enable(ssh_menu, S_ALLOW, !other && access(KEYGEN, F_OK) == 0);
   enable(ssh_menu, S_KEYS, access(KEYGEN, F_OK) == 0);
   enable(ssh_menu, S_TAKE, access(KEYGEN, F_OK) == 0);
   enable(ssh_menu, S_COPY, access(public_key(), F_OK) == 0);
@@ -2264,6 +2286,59 @@ static pascal OSErr on_open(const AppleEvent *ev, AppleEvent *reply, long ref) {
   return noErr;
 }
 
+/* Whether the start of a file is text: no byte is 0. */
+static int is_text(const char *path) {
+  char start[1024];
+  int fd = open(path, O_RDONLY);
+  ssize_t n = fd < 0 ? 0 : read(fd, start, sizeof start);
+  if (fd >= 0)
+    close(fd);
+  return n <= 0 || !memchr(start, 0, (size_t)n);
+}
+
+/* Files that were opened in the Finder: each in the editor, in a window of its own. */
+static pascal OSErr on_documents(const AppleEvent *ev, AppleEvent *reply, long ref) {
+  AEDescList list;
+  long i, count = 0;
+  OSErr err = AEGetParamDesc((AppleEvent *)ev, keyDirectObject, typeAEList, &list);
+  (void)reply, (void)ref;
+  if (err != noErr)
+    return err;
+  AECountItems(&list, &count);
+  for (i = 1; i <= count; i++) {
+    FSSpec file;
+    AEKeyword word;
+    DescType type;
+    Size got;
+    char path[1200], *folder, text[400];
+    size_t n;
+    int k;
+    if (AEGetNthPtr(&list, i, typeFSS, &word, &type, &file, sizeof file, &got) != noErr ||
+        !(folder = __mac_folder_path(file.vRefNum, file.parID, NULL, 0)))
+      continue;
+    n = strlen(folder);
+    if (n + file.name[0] + 2 > sizeof path) {
+      free(folder);
+      continue;
+    }
+    memcpy(path, folder, n);
+    free(folder);
+    if (path[n - 1] != '/')
+      path[n++] = '/';
+    for (k = 1; k <= file.name[0]; k++)
+      path[n++] = file.name[k] == '/' ? ':' : (char)file.name[k];
+    path[n] = 0;
+    if (is_text(path)) {
+      open_session(path);
+    } else {
+      snprintf(text, sizeof text, "%.*s has other data in it, and an editor would damage it.", file.name[0], file.name + 1);
+      alert(kAlertCautionAlert, "\pThis is not a text file.", text, NULL);
+    }
+  }
+  AEDisposeDesc(&list);
+  return noErr;
+}
+
 static pascal OSErr on_quit(const AppleEvent *ev, AppleEvent *reply, long ref) {
   (void)ev, (void)reply, (void)ref;
   quitting = 1;
@@ -2271,6 +2346,9 @@ static pascal OSErr on_quit(const AppleEvent *ev, AppleEvent *reply, long ref) {
 }
 
 static void set_up(void) {
+  ProcessSerialNumber self = {0, kCurrentProcess};
+  ProcessInfoRec about = {0};
+  FSSpec here;
   MenuHandle apple;
   int i;
   MaxApplZone();
@@ -2283,8 +2361,13 @@ static void set_up(void) {
   TEInit();
   InitDialogs(NULL);
   InitCursor();
+  about.processInfoLength = sizeof about;
+  about.processAppSpec = &here;
+  if (GetProcessInformation(&self, &about) == noErr)
+    tell_finder(here.vRefNum, here.parID, here.name, 0);
   AEInstallEventHandler(kCoreEventClass, kAEOpenApplication, NewAEEventHandlerUPP(on_open), 0, false);
   AEInstallEventHandler(kCoreEventClass, 'rapp', NewAEEventHandlerUPP(on_open), 0, false);
+  AEInstallEventHandler(kCoreEventClass, kAEOpenDocuments, NewAEEventHandlerUPP(on_documents), 0, false);
   AEInstallEventHandler(kCoreEventClass, kAEQuitApplication, NewAEEventHandlerUPP(on_quit), 0, false);
   apple = NewMenu(M_APPLE, "\p\024");
   AppendMenu(apple, "\pAbout Terminal\311;(-");

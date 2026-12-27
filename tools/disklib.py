@@ -49,19 +49,26 @@ def volume(out, image, size, name):
         if source is None: target.mkdir(exist_ok=True)
         elif isinstance(source, str):       # the text of a script, marked as one to run (chmod +x; the SDK's MAC_EXEC)
             target.write_text(source); mark(target)
-        elif source.is_dir(): shutil.copytree(source, target, dirs_exist_ok=True)
+        elif source.is_dir():
+            shutil.copytree(source, target, dirs_exist_ok=True)
+            for item in source.rglob('*'): text(target / item.relative_to(source))
         elif source.suffix == '.bin':
             b = source.read_bytes(); data, rsrc = struct.unpack('>II', b[83:91]); at = 128 + (data + 127) // 128 * 128
             target.write_bytes(b[128:128 + data]); (target / '..namedfork/rsrc').write_bytes(b[at:at + rsrc])
             run('xattr', '-wx', 'com.apple.FinderInfo', (b[65:73] + b[73:74] + b[101:102] + bytes(22)).hex(), target)
-        else: target.write_bytes(source.read_bytes())
+        else: target.write_bytes(source.read_bytes()); text(target)
     put.mount = mount
     try: yield put
     finally: run('hdiutil', 'detach', whole)
 
+def text(item):
+    """Gives a text file to Terminal (creator bTrm), so that a double click opens it in the editor."""
+    if item.is_file() and (start := item.read_bytes()[:4096]) and 0 not in start:
+        run('xattr', '-wx', 'com.apple.FinderInfo', (b'TEXTbTrm' + bytes(24)).hex(), item)
+
 def mark(script):
     """Marks a text file as one to run on the Mac, as chmod +x does there: a Finder flag, the SDK's MAC_EXEC."""
-    run('xattr', '-wx', 'com.apple.FinderInfo', (b'TEXTttxt\0\x40' + bytes(22)).hex(), script)
+    run('xattr', '-wx', 'com.apple.FinderInfo', (b'TEXTbTrm\0\x40' + bytes(22)).hex(), script)
 
 # What the installer offers, in its order: the name, what it says of it, and other names of the program with their commands.
 # The program is out/NAME.bin, except for git and ssh.

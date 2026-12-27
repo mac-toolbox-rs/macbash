@@ -1,6 +1,7 @@
 //! sshd: a small SSH server, for a shell on Mac OS 9.
 //!
-//! One thread serves every connection. On Mac OS it is a preemptive task, so what it computes holds up no other program. It logs in with a public key only (ssh-ed25519), and gives
+//! One thread serves every connection. On Mac OS it is a preemptive task, so what it computes holds up no other program. The owner logs in with a public
+//! key only (ssh-ed25519), the other users of Multiple Users with a key or with their password on the Mac. It gives
 //! each session a program of its own: the shell on a terminal (`openpty`), or a command with pipes
 //! for its input, output and errors. SFTP is a program too (`sftp-server`). There is no forwarding and
 //! no agent.
@@ -9,6 +10,7 @@
 //!
 //! It also runs on Unix, where the tests start it.
 
+mod accounts;
 mod config;
 mod connection;
 mod install;
@@ -91,10 +93,14 @@ fn run() -> Result<(), String> {
     }
     let mut args = std::env::args().skip(1);
     let first = args.next();
+    if matches!(first.as_deref(), Some("on" | "off" | "status" | "install" | "passwords")) {
+        system::for_owner();
+    }
     match first.as_deref() {
         Some("on") => return install::turn_on(),
         Some("off") => return install::turn_off(),
         Some("status") => return install::status(),
+        Some("passwords") => return config::passwords(args.next().as_deref()),
         _ => {}
     }
     if first.as_deref() == Some("install") {

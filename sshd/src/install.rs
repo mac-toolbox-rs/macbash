@@ -19,6 +19,16 @@ pub fn settings_folder() -> Option<PathBuf> {
 }
 
 #[cfg(not(target_os = "macosclassic"))]
+pub fn preferences() -> Result<PathBuf, String> {
+    Err("this is no Mac with Mac OS 9".into())
+}
+
+#[cfg(not(target_os = "macosclassic"))]
+pub fn owner_only() -> Result<(), String> {
+    Ok(())
+}
+
+#[cfg(not(target_os = "macosclassic"))]
 pub fn remove_replaced(_: &Path) {}
 
 #[cfg(not(target_os = "macosclassic"))]
@@ -59,7 +69,7 @@ fn find_system_folder(kind: &[u8; 4]) -> Result<PathBuf, String> {
     let (mut volume, mut folder) = (0, 0);
     // SAFETY: the calls get valid addresses, and the path is freed once.
     unsafe {
-        let err = FindFolder(ON_SYSTEM_DISK, u32::from_be_bytes(*kind), 1, &raw mut volume, &raw mut folder);
+        let err = FindFolder(ON_SYSTEM_DISK, u32::from_be_bytes(*kind), u8::from(kind != b"cusr"), &raw mut volume, &raw mut folder);
         let path = if err == 0 { __mac_folder_path(volume, folder, std::ptr::null_mut(), 0) } else { std::ptr::null_mut() };
         if path.is_null() {
             return Err(format!("no folder {} ({err})", String::from_utf8_lossy(kind)));
@@ -70,9 +80,25 @@ fn find_system_folder(kind: &[u8; 4]) -> Result<PathBuf, String> {
     }
 }
 
+/// The system's Preferences folder. The Folder Manager's `pref` is another one while a user of Multiple Users is
+/// logged in: that user's own. `sprf` is always this one, where it is known.
+#[cfg(target_os = "macosclassic")]
+pub fn preferences() -> Result<PathBuf, String> {
+    system_folder(b"sprf").or_else(|_| system_folder(b"pref"))
+}
+
+/// Gives an error when a user of Multiple Users is logged in who is not the owner of the Mac.
+#[cfg(target_os = "macosclassic")]
+pub fn owner_only() -> Result<(), String> {
+    match system_folder(b"cusr") {
+        Ok(_) => Err("only the owner of this Mac can do this: log in as the owner".into()),
+        Err(_) => Ok(()),
+    }
+}
+
 #[cfg(target_os = "macosclassic")]
 pub fn settings_folder() -> Option<PathBuf> {
-    system_folder(b"pref").ok().map(|p| p.join(NAME))
+    preferences().ok().map(|p| p.join(NAME))
 }
 
 #[cfg(target_os = "macosclassic")]
@@ -330,6 +356,7 @@ fn write_alias(item: &Path, file: &Path, kind: u64) -> Result<(), String> {
 #[cfg(target_os = "macosclassic")]
 pub fn install(from: &str) -> Result<(), String> {
     use std::fs;
+    owner_only()?;
     let from = std::path::absolute(from).map_err(|e| e.to_string())?;
     let names = ["sshd", "sftp-server"];
     for name in names {
@@ -340,7 +367,7 @@ pub fn install(from: &str) -> Result<(), String> {
     if crate::system::unix_root().is_none() {
         return Err("this Mac has no Unix folder yet: install MacBash".into());
     }
-    let to = system_folder(b"pref")?.join(NAME);
+    let to = preferences()?.join(NAME);
     let server = system_folder(b"extn")?.join(NAME);
     fs::create_dir_all(&to).map_err(|e| format!("{}: {e}", to.display()))?;
     remove_replaced(&to);

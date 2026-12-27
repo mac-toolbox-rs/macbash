@@ -80,9 +80,10 @@ pub fn run(args: &[OsString]) -> Result<(), String> {
 
 #[cfg(target_os = "macosclassic")]
 pub fn run(args: &[OsString]) -> Result<(), String> {
-    use crate::install::{asides, make_alias, remove_asides, system_folder, text_of, write};
+    use crate::install::{asides, make_alias, owner_only, preferences, remove_asides, system_folder, text_of, write};
     use std::fs;
     let o = options(args)?;
+    owner_only()?;
     let error = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
     // The folder may have another name or place by now, and stays there.
     let to = crate::system::unix_root().unwrap_or(o.to);
@@ -136,8 +137,14 @@ pub fn run(args: &[OsString]) -> Result<(), String> {
 
     // For bash, when it is opened in the Finder (brush-shell's entry.rs).
     make_alias(&place, &to.join("usr/lib/macbash/Terminal"), b"adrpbTrm")?;
-    make_alias(&to, &system_folder(b"pref")?.join("Unix Root"), b"fdrpMACS")?;
+    make_alias(&to, &preferences()?.join("Unix Root"), b"fdrpMACS")?;
     crate::system::unix_root_again();
+    println!("Terminal opens the text files");
+    texts(&to);
+    // the other users' homes, which are elsewhere (docs/layout.md)
+    for user in fs::read_dir("/home").into_iter().flatten().flatten().filter(|u| u.file_name() != *o.user) {
+        texts(&user.path());
+    }
     println!("@ {0} {0}\n= {1}", work.total / 1024, if asides(&to).is_empty() { "done" } else { "restart" });
     Ok(())
 }
@@ -153,6 +160,42 @@ fn kind(file: &Path) -> Option<[u8; 8]> {
     let mut info = [0; 16];
     // SAFETY: a path, and the 16 bytes that the call fills.
     (unsafe { mac_get_finder_info(path.as_ptr(), &raw mut info) } == 0).then(|| std::array::from_fn(|i| info[i]))
+}
+
+/// Gives the text files in a folder that are SimpleText's or nobody's to Terminal, which opens them in the editor. SimpleText shows a
+/// box at the end of each line of a Unix text. What fails is left as it is.
+#[cfg(target_os = "macosclassic")]
+fn texts(folder: &Path) {
+    use std::os::unix::ffi::OsStrExt;
+    unsafe extern "C" {
+        fn mac_get_finder_info(path: *const libc::c_char, info: *mut [u8; 16]) -> i32;
+        fn mac_set_finder_info(path: *const libc::c_char, info: *const [u8; 16]) -> i32;
+    }
+    for item in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+        let path = item.path();
+        if item.file_type().is_ok_and(|t| t.is_dir()) {
+            texts(&path);
+        } else if let Ok(name) = std::ffi::CString::new(path.as_os_str().as_bytes()) {
+            let mut info = [0; 16];
+            // SAFETY: a path, and the 16 bytes that the calls fill and read.
+            unsafe {
+                if mac_get_finder_info(name.as_ptr(), &raw mut info) == 0
+                    && (info.starts_with(b"TEXTttxt") || (info.starts_with(&[0; 8]) && is_text(&path)))
+                {
+                    info[..8].copy_from_slice(b"TEXTbTrm");
+                    mac_set_finder_info(name.as_ptr(), &raw const info);
+                }
+            }
+        }
+    }
+}
+
+/// Whether a file begins as a text does: it has something, and no zero byte.
+#[cfg(target_os = "macosclassic")]
+fn is_text(file: &Path) -> bool {
+    use std::io::Read;
+    let mut start = [0; 4096];
+    std::fs::File::open(file).and_then(|mut f| f.read(&mut start)).is_ok_and(|n| n > 0 && !start[..n].contains(&0))
 }
 
 /// The bytes in a file or a folder.

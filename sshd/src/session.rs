@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use sunset::{ChanData, ChanHandle, Runner, Server, SessionEnd};
 
+use crate::accounts::Login;
 use crate::config::Config;
 use crate::system;
 
@@ -139,21 +140,21 @@ impl Session {
     }
 
     /// Starts the shell, a command in it, or the server for files.
-    pub fn start(&mut self, config: &Config, run: &Run) -> io::Result<()> {
+    pub fn start(&mut self, config: &Config, who: &Login, run: &Run) -> io::Result<()> {
         let mut command = match run {
-            Run::Shell => system::shell(&config.shell, &config.home, None),
-            Run::Command(text) => system::shell(&config.shell, &config.home, Some(text)),
-            Run::Sftp => system::sftp(&config.sftp, &config.home),
+            Run::Shell => system::shell(&config.shell, who, None),
+            Run::Command(text) => system::shell(&config.shell, who, Some(text)),
+            Run::Sftp => system::sftp(&config.sftp, who),
         };
         let (child, io) = if let Some((kind, columns, rows)) = &self.terminal {
             let (master, slave) = system::terminal(*columns, *rows)?;
             let copy = |fd: &OwnedFd| fd.try_clone().map(Stdio::from);
             command.env("TERM", kind).stdin(copy(&slave)?).stdout(copy(&slave)?).stderr(slave);
             system::on_terminal(&mut command);
-            (command.spawn()?, Io::Terminal(master))
+            (system::spawn(&mut command, who)?, Io::Terminal(master))
         } else {
             command.env("TERM", "dumb").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
-            let mut child = command.spawn()?;
+            let mut child = system::spawn(&mut command, who)?;
             let (input, output, errors) = (child.stdin.take(), child.stdout.take(), child.stderr.take());
             if let Some(p) = &input {
                 system::set_nonblocking(p)?;

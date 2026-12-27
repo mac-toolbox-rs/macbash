@@ -43,9 +43,11 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include "../terminal/finder.h"
 
 extern char **environ;
 char *__mac_folder_path(short vol, long dir, char *buf, size_t size);
+const char *__mac_home_nth(int i);      /* the short names of the other users who have logged in at this Mac, or NULL */
 
 #define FILES "MacBash Files"
 #define NEW_SSHD FILES "/sshd"          /* the programs on the disk, before there are any on the Mac */
@@ -54,20 +56,21 @@ char *__mac_folder_path(short vol, long dir, char *buf, size_t size);
 #define KEYGEN "/usr/bin/ssh-keygen"
 
 enum { WIDTH = 520, HEIGHT = 372, HEAD = 46, FOOT = 46, LEFT = 24, RIGHT = WIDTH - 24, TOP = HEAD + 14 };
-enum { WELCOME, PLACE, PARTS, USER, SERVER, KEYS, READY, COPY, DONE, PAGES };
+enum { WELCOME, PLACE, PARTS, USER, SERVER, KEYS, USERS, READY, COPY, DONE, PAGES };
 enum { ROOT_FOLDER = 2 };        /* the ID of a disk's top folder */
 enum { M_APPLE = 128, M_FILE, M_EDIT };
 enum { E_CUT = 3, E_COPY, E_PASTE, E_ALL = 7 };
 
 static const char *const titles[PAGES] = {"Welcome", "Select Destination", "Choose Utilities", "Your User Name", "SSH Server",
-                                          "Your SSH Keys", "Ready to Install", "Installing", "MacBash Is Installed"};
+                                          "Your SSH Keys", "Other Users", "Ready to Install", "Installing", "MacBash Is Installed"};
 static const char *const help[PAGES] = {
     "MacBash is a Unix shell with its tools for Mac OS 9. Nothing on this Mac changes until you click Install on the last page. Go Back takes you to an earlier page.",
     "The folder Unix has bin, etc, home and the other folders that Unix programs expect. You can move or rename it later: programs find it again.",
     "The shell, Terminal and about 100 basic utilities, such as ls, grep, sed, tar and zip, are always installed. A utility that is installed already stays when it is not checked, but is not updated. git needs ssh for servers that you log in to.",
     "Programs use the name for your home folder, and ssh for logging in to other computers. It can have small letters, digits, - and _, and begins with a letter.",
-    "With the server on, another computer can open a shell on this Mac (ssh) and copy files (sftp, scp). Only who has one of the allowed keys gets in: there is no password.",
+    "With the server on, another computer can open a shell on this Mac (ssh) and copy files (sftp, scp). You get in with one of the allowed keys only, and not with a password.",
     "A key pair proves who you are to other computers and to GitHub. The private key stays on this Mac. The public key goes to the others.",
+    "These users of Multiple Users can log in to this Mac over the network by their own name, for example ssh ann@address, and see their own files. Who is missing here has never logged in at this Mac. The private key is for the other computer: take it from the folder home:ann:.ssh.",
     "Click Install to begin, or Go Back to change something.",
     "",
     "Terminal is in the Applications folder. Its menu SSH turns the server on and off, and has your keys. Restart when you like: MacBash works without, unless this page says so."};
@@ -89,6 +92,12 @@ struct disk {
   int extended;
   unsigned long long space;
 };
+/* The other users of Multiple Users who have a home here. */
+static struct user {
+  char name[32], account[64];
+  int has, on;                  /* a key that logs in here; and whether a pair is made for that */
+} users[64];
+static int user_count;
 static struct disk disks[24];
 static int disk_count;
 
@@ -102,6 +111,7 @@ static struct {
   char allow[2048];             /* a public key that may log in */
   int keys;                     /* a KEYS_ */
   char pair[8192];
+  int passwords;                /* other users may log in with theirs */
 } choice;
 enum { KEYS_KEEP, KEYS_MAKE, KEYS_PASTE, KEYS_NONE };
 
@@ -387,6 +397,24 @@ static void set_path(void) {
   strcat(choice.path, "Unix");
 }
 
+/* The Finder opens text files of the folder Unix with Terminal from now on. It has another name when another program
+   had that one (sshd's setup.rs). */
+static void tell_about_terminal(void) {
+  static const unsigned char *const names[] = {(const unsigned char *)"\pMacBash Terminal", (const unsigned char *)"\pTerminal"};
+  int i;
+  for (i = 0; i < 2; i++) {
+    FSSpec file;
+    FInfo info;
+    short volume;
+    long id;
+    if (FindFolder(kOnSystemDisk, 'apps', kDontCreateFolder, &volume, &id) == noErr && FSMakeFSSpec(volume, id, names[i], &file) == noErr &&
+        FSpGetFInfo(&file, &info) == noErr && info.fdCreator == 'bTrm') {
+      tell_finder(file.vRefNum, file.parID, file.name, 1);
+      return;
+    }
+  }
+}
+
 static int in_folder(OSType folder, ConstStr255Param name) {
   FSSpec file;
   short volume;
@@ -413,6 +441,33 @@ static void owner_name(void) {
   choice.user[n] = 0;
   if (!n)
     strcpy(choice.user, "mac");
+}
+
+/* Whether Multiple Users is on: giIsOn in Apple's MultiUserGestalt. */
+static int has_users(void) {
+  long h;
+  short on;
+  if (Gestalt('mfdr', &h) != noErr || !h)
+    return 0;
+  memcpy(&on, *(Handle)h + 188, sizeof on);
+  return on != 0;
+}
+
+static void read_users(void) {
+  static char text[4096];
+  const char *name;
+  char path[128];
+  int i;
+  for (i = 0; has_users() && i < 64 && (name = __mac_home_nth(i)) != NULL; i++) {
+    const char *full;
+    snprintf(users[i].name, sizeof users[i].name, "%s", name);
+    full = mac_user_account(users[i].name);
+    snprintf(users[i].account, sizeof users[i].account, "%s", full ? full : "");
+    snprintf(path, sizeof path, "/home/%s/.ssh/authorized_keys", users[i].name);
+    users[i].has = read_file(path, text, sizeof text) > 0 && strstr(text, "ssh-ed25519 ");
+    users[i].on = !users[i].has;
+  }
+  user_count = i;
 }
 
 static void look_around(void) {
@@ -455,6 +510,20 @@ static void look_around(void) {
   server_was = in_folder('extn', "\pSSH Server") ? 1 : in_folder('extD', "\pSSH Server") ? 0 : -1;
   choice.server = server_was == 1 || (prepared && server_was < 0);
   choice.keys = have_pair ? KEYS_KEEP : KEYS_MAKE;
+  read_users();
+  choice.passwords = 1;
+  if (server_was >= 0 && user_count) {
+    char *ask[] = {"sshd", "passwords", NULL};
+    char said[80];
+    choice.passwords = !(run(NEW_SSHD, ask, NULL, said, sizeof said) && !strcmp(said, "off"));
+  }
+}
+
+/* Whether another user of Multiple Users than the owner of the Mac is logged in. */
+static int other_user(void) {
+  short volume;
+  long id;
+  return FindFolder(kOnSystemDisk, 'cusr', kDontCreateFolder, &volume, &id) == noErr;
 }
 
 static double needed(void) {
@@ -476,7 +545,7 @@ static int has(const char *name) {
 
 /* ---- the window ---- */
 
-enum { C_BACK = 1, C_NEXT, C_DISK, C_FOLDER, C_SERVER, C_FILE, C_COPY, C_ALL, C_NO, C_RESTART, C_KEYS = 40 };
+enum { C_BACK = 1, C_NEXT, C_DISK, C_FOLDER, C_SERVER, C_FILE, C_COPY, C_ALL, C_NO, C_RESTART, C_PASSWORDS, C_KEYS = 40 };
 #define CONTROLS 16
 static struct { ControlHandle handle; int id; } controls[CONTROLS];
 static int control_count;
@@ -622,39 +691,46 @@ static void draw_place(void) {
                     : "This disk has the older format Mac OS Standard, with names of up to 31 characters. Compilers need Mac OS Extended.");
 }
 
-/* The utilities are a list that scrolls. Its first row is what is always installed. */
-enum { ROWS = 9, ROW = 19, LIST = TOP + 26 };
-static const Rect list = {LIST, LEFT, LIST + ROWS * ROW, RIGHT - 16};
+/* The utilities are a list that scrolls. Its first row is what is always installed. The other users are such a list too. */
+enum { ROW = 19, LIST = TOP + 26 };
+#define ROWS (page == USERS ? 5 : 9)
+#define LAST (page == USERS ? user_count - 1 : part_count)       /* its last row */
 static int list_top, list_at;
 static ControlHandle list_bar;
 
+/* The check box of row i, or NULL for the row that has to stay. */
+static int *checked(int i) { return page == USERS ? &users[i].on : i ? &parts[i - 1].on : NULL; }
+
 static void draw_row(int i) {
-  const struct part *p = i ? &parts[i - 1] : &base;
-  const char *size = megabytes((double)p->size), *about = i ? p->about : "the shell, Terminal and about 100 utilities (always installed)";
+  const struct part *p = page == PARTS && i && i <= part_count ? &parts[i - 1] : &base;
+  const char *title = page == USERS ? users[i <= LAST ? i : 0].name : p->title;
+  const char *about = page == USERS ? users[i <= LAST ? i : 0].account : i ? p->about : "the shell, Terminal and about 100 utilities (always installed)";
+  const char *size = page == USERS ? (users[i <= LAST ? i : 0].has ? "has a key already" : "") : megabytes((double)p->size);
+  int stays = page == PARTS && !i;
   ThemeButtonDrawInfo box = {kThemeStateActive, kThemeButtonOn, kThemeAdornmentNone};
   short y = (short)(LIST + (i - list_top) * ROW);
   Rect r;
   if (i < list_top || i >= list_top + ROWS)
     return;
   NormalizeThemeDrawingState();
-  color(i <= part_count && i == list_at ? 0xCCCCFF : 0xFFFFFF);
+  color(i <= LAST && i == list_at ? 0xCCCCFF : 0xFFFFFF);
   rectangle(LEFT, y, RIGHT - 16, (short)(y + ROW));
-  if (i > part_count)
+  if (i > LAST)
     return;
   color(0x000000);
-  if (!i || !front)
+  if (stays || !front)
     box.state = kThemeStateInactive;
-  if (i && !p->on)
+  if (!stays && !*checked(i))
     box.value = kThemeButtonOff;
   SetRect(&r, LEFT + 6, (short)(y + 1), LEFT + 22, (short)(y + 17));
   DrawThemeButton(&r, kThemeCheckBox, &box, NULL, NULL, NULL, 0);
   NormalizeThemeDrawingState();
-  color(i ? 0x000000 : 0x777777);
+  color(stays ? 0x777777 : 0x000000);
   plain_font();
   MoveTo(LEFT + 28, (short)(y + 14));
-  DrawText((Ptr)p->title, 0, (short)strlen(p->title));
+  DrawText((Ptr)title, 0, (short)strlen(title));
   small_font();
-  MoveTo(LEFT + 96, (short)(y + 13));
+  MoveTo((short)(LEFT + (page == USERS ? 190 : 96)), (short)(y + 13));
   DrawText((Ptr)about, 0, (short)strlen(about));
   MoveTo((short)(RIGHT - 24 - TextWidth((Ptr)size, 0, (short)strlen(size))), (short)(y + 13));
   DrawText((Ptr)size, 0, (short)strlen(size));
@@ -679,19 +755,35 @@ static void draw_space(void) {
   say(LEFT + 200, TOP + 223, RIGHT - LEFT - 200, line);
 }
 
-static void draw_parts(void) {
+static void draw_list_in_frame(void) {
   Rect r;
+  SetRect(&r, LEFT, LIST, RIGHT, (short)(LIST + ROWS * ROW));
+  DrawThemeListBoxFrame(&r, front ? kThemeStateActive : kThemeStateInactive);
+  draw_list();
+}
+
+static void draw_parts(void) {
   plain_font();
   say(LEFT, TOP + 12, RIGHT - LEFT, "Check the utilities that you want, then click Continue.");
-  SetRect(&r, list.left, list.top, RIGHT, list.bottom);
-  DrawThemeListBoxFrame(&r, front ? kThemeStateActive : kThemeStateInactive);
   draw_space();
-  draw_list();
+  draw_list_in_frame();
+}
+
+static void draw_users(void) {
+  char line[400];
+  plain_font();
+  say(LEFT, TOP + 12, RIGHT - LEFT, "Check who gets a key pair to log in to this Mac with:");
+  small_font();
+  say(LEFT, TOP + 138, RIGHT - LEFT,
+      "The private key is for the other computer. It is put into the folder .ssh in the user's home folder. A pair that is there already is used.");
+  snprintf(line, sizeof line, "It is the password for this Mac in the control panel Multiple Users, where capital letters make no difference. Who has none there needs a key, and so do you, %s, as the owner.", choice.user);
+  say(LEFT + 18, TOP + 204, RIGHT - LEFT - 18, line);
+  draw_list_in_frame();
 }
 
 /* Scrolls the list so that row top is its first. */
 static void scroll_list(int top) {
-  int most = part_count + 1 - ROWS;
+  int most = LAST + 1 - ROWS;
   if (top > most)
     top = most;
   if (top < 0)
@@ -712,29 +804,29 @@ static pascal void scroll_action(ControlHandle c, short part) {
 /* Row i gets the selection, and with toggle also the other state. */
 static void select_row(int i, int toggle) {
   int was = list_at;
-  if (i < 0 || i > part_count)
+  if (i < 0 || i > LAST)
     return;
   list_at = i;
   draw_row(was);
-  if (toggle && i)
-    parts[i - 1].on ^= 1;
+  if (toggle && checked(i))
+    *checked(i) ^= 1;
   draw_row(i);
   if (i < list_top || i >= list_top + ROWS) {
     scroll_list(i < list_top ? i : i - ROWS + 1);
     SetControlValue(list_bar, (short)list_top);
   }
-  if (toggle)
+  if (toggle && page == PARTS)
     draw_space();
   on_gray();
 }
 
 /* A key for the list. Tells if it was one. */
 static int list_key(char c) {
-  int to = c == 30 ? list_at - 1 : c == 31 ? list_at + 1 : c == 1 ? 0 : c == 4 ? part_count : c == 11 ? list_at - ROWS + 1 : c == 12 ? list_at + ROWS - 1 : -1;
+  int to = c == 30 ? list_at - 1 : c == 31 ? list_at + 1 : c == 1 ? 0 : c == 4 ? LAST : c == 11 ? list_at - ROWS + 1 : c == 12 ? list_at + ROWS - 1 : -1;
   if (c == ' ')
     select_row(list_at, 1);
   else if (c == 30 || c == 31 || c == 1 || c == 4 || c == 11 || c == 12)
-    select_row(to < 0 ? 0 : to > part_count ? part_count : to, 0);
+    select_row(to < 0 ? 0 : to > LAST ? LAST : to, 0);
   else
     return 0;
   return 1;
@@ -755,7 +847,10 @@ static void draw_user(void) {
   say(LEFT + 14, TOP + 92, RIGHT - LEFT - 28, line);
   say(LEFT, TOP + 136, RIGHT - LEFT,
       choice.update ? "With another name, your home folder gets that name and keeps everything in it.\nSmall letters, digits, - and _ are possible."
-                    : "Small letters, digits, - and _ are possible. When the control panel Multiple Users is on, each of its users also gets a home folder of their own.");
+                    : "Small letters, digits, - and _ are possible.");
+  if (has_users())
+    say(LEFT, TOP + 176, RIGHT - LEFT,
+        "Multiple Users is on. This name is yours, as the owner of this Mac. Each other user gets a home folder of their own, in their Documents folder, when they first use it.");
 }
 
 static void draw_server(void) {
@@ -786,7 +881,7 @@ static void draw_keys(void) {
 
 static void draw_ready(void) {
   char line[600];
-  int i, n = 0, all = 1;
+  int i, n = 0, all = 1, down = 0;
   static const char *const keys[] = {"Your key pair stays.", "A new key pair is made.", "The pair from the other computer is installed.", "No key pair."};
   plain_font();
   say(LEFT, TOP + 12, RIGHT - LEFT, choice.update ? "Click Install to update MacBash." : "Click Install to install MacBash.");
@@ -795,14 +890,23 @@ static void draw_ready(void) {
   line_of(TOP + 80, "Terminal:", "in the Applications folder");
   line_of(TOP + 98, "User name:", choice.user);
   line_of(TOP + 116, "SSH server:", !has("ssh") ? "not installed" : choice.server ? "on" : "off");
-  if (has("ssh"))
+  if (has("ssh")) {
+    int pairs = 0;
+    for (i = 0; i < user_count; i++)
+      pairs += users[i].on;
     line_of(TOP + 134, "SSH keys:", keys[choice.keys]);
+    if (user_count) {
+      snprintf(line, sizeof line, !pairs ? choice.passwords ? "They log in with a key or their Mac password." : "They log in with a key." : pairs == 1 ? "%d gets a key pair to log in with." : "%d get a key pair each to log in with.", pairs);
+      line_of(TOP + 152, "Other users:", line);
+      down = 18;
+    }
+  }
   for (i = 0; i < part_count; i++) {
     if (parts[i].on)
       n += snprintf(line + n, sizeof line - (size_t)n, "%s%s", n ? ", " : "", parts[i].title);
     all &= parts[i].on;
   }
-  line_of(TOP + 156, "Utilities:", all ? "all" : n ? line : "the basic ones");
+  line_of((short)(TOP + 156 + down), "Utilities:", all ? "all" : n ? line : "the basic ones");
   small_font();
   snprintf(line, sizeof line, "%s of files are copied.", megabytes(needed()));
   say(LEFT, TOP + 228, RIGHT - LEFT, line);
@@ -828,12 +932,15 @@ static void draw_done(void) {
   char line[700];
   short y;
   plain_font();
-  y = say(LEFT, TOP + 12, RIGHT - LEFT, restart ? "Restart this Mac to finish: programs that were open during the update are still the old ones." : "Open Terminal to begin. It is in the Applications folder.");
+  y = say(LEFT, TOP + 12, RIGHT - LEFT, restart ? "Restart this Mac to finish: programs that were open during the update are still the old ones." : "MacBash is ready. Terminal is in the Applications folder.");
   small_font();
   snprintf(line, sizeof line, "Unix folder: %s\nHome folder: %s:home:%s", mac_path(choice.path), mac_path(choice.path), choice.user);
   y = say(LEFT, (short)(y + 10), RIGHT - LEFT, line);
   if (result[0])
     y = say(LEFT, (short)(y + 10), RIGHT - LEFT, result);
+  if (has_users())
+    y = say(LEFT, (short)(y + 10), RIGHT - LEFT,
+            "Other users of this Mac can use MacBash too. For a limited user, check Terminal in the control panel Multiple Users.");
   if (public_line[0]) {
     plain_font();
     say(LEFT, TOP + 158, RIGHT - LEFT, "Your public key:");
@@ -843,7 +950,7 @@ static void draw_done(void) {
 }
 
 static void draw_page(void) {
-  static void (*const bodies[PAGES])(void) = {draw_welcome, draw_place, draw_parts, draw_user, draw_server, draw_keys, draw_ready, draw_copy, draw_done};
+  static void (*const bodies[PAGES])(void) = {draw_welcome, draw_place, draw_parts, draw_user, draw_server, draw_keys, draw_users, draw_ready, draw_copy, draw_done};
   Rect r;
   on_gray();
   SetRect(&r, 0, HEAD, WIDTH, HEIGHT);
@@ -952,9 +1059,12 @@ static void disk_menu(ControlHandle c) {
   SetControlValue(c, (short)(choice.disk + 1));
 }
 
+/* The button that Return presses. */
+static int default_button(void) { return page != DONE ? C_NEXT : restart ? C_RESTART : C_BACK; }
+
 static void go(int to) {
   Boolean yes = true;
-  ControlHandle c, next;
+  ControlHandle c;
   GrafPtr port;
   int i;
   GetPort(&port);
@@ -975,13 +1085,18 @@ static void go(int to) {
     enable(c, !choice.update);
     enable(add(C_FOLDER, LEFT, TOP + 226, LEFT + 130, TOP + 246, "\pChoose Folder\311", kControlPushButtonProc, 0), !choice.update);
     break;
+  case USERS:
   case PARTS:
     list_top = list_at = 0;
-    list_bar = NewControl(window, &(Rect){LIST, RIGHT - 16, LIST + ROWS * ROW, RIGHT}, "\p", false, 0, 0, (short)(part_count + 1 > ROWS ? part_count + 1 - ROWS : 0),
+    list_bar = NewControl(window, &(Rect){LIST, RIGHT - 16, (short)(LIST + ROWS * ROW), RIGHT}, "\p", false, 0, 0, (short)(LAST + 1 > ROWS ? LAST + 1 - ROWS : 0),
                           kControlScrollBarLiveProc, 0);
     SetControlViewSize(list_bar, ROWS);
     controls[control_count].handle = list_bar;
     controls[control_count++].id = 0;
+    if (page == USERS) {
+      add(C_PASSWORDS, LEFT, TOP + 172, RIGHT, TOP + 190, "\pOther users may log in with their Mac password too", kControlCheckBoxProc, choice.passwords);
+      break;
+    }
     add(C_ALL, LEFT, TOP + 212, LEFT + 88, TOP + 232, "\pSelect All", kControlPushButtonProc, 0);
     add(C_NO, LEFT + 98, TOP + 212, LEFT + 186, TOP + 232, "\pBasic Only", kControlPushButtonProc, 0);
     break;
@@ -1013,18 +1128,17 @@ static void go(int to) {
     controls[control_count++].id = 0;
     break;
   case DONE:
-    add(C_RESTART, RIGHT - 192, HEIGHT - 33, RIGHT - 108, HEIGHT - 13, "\pRestart", kControlPushButtonProc, 0);
     if (public_line[0])
       add(C_COPY, LEFT, HEIGHT - 33, LEFT + 130, HEIGHT - 13, "\pCopy Public Key", kControlPushButtonProc, 0);
     break;
   }
   if (page != COPY)
-    enable(add(C_BACK, page == DONE ? RIGHT - 270 : RIGHT - 200, HEIGHT - 33, page == DONE ? RIGHT - 202 : RIGHT - 110, HEIGHT - 13, page == DONE ? "\pQuit" : "\pGo Back", kControlPushButtonProc, 0), page != WELCOME);
-  next = add(C_NEXT, page == DONE ? RIGHT - 98 : RIGHT - 92, HEIGHT - 33, RIGHT, HEIGHT - 13,
-             page == READY ? "\pInstall" : page == COPY ? "\pStop" : page == DONE ? "\pOpen Terminal" : "\pContinue",
+    enable(add(C_BACK, RIGHT - 200, HEIGHT - 33, RIGHT - 110, HEIGHT - 13, page == DONE ? "\pQuit" : "\pGo Back", kControlPushButtonProc, 0), page != WELCOME);
+  add(page == DONE ? C_RESTART : C_NEXT, RIGHT - 92, HEIGHT - 33, RIGHT, HEIGHT - 13,
+             page == READY ? "\pInstall" : page == COPY ? "\pStop" : page == DONE ? "\pRestart" : "\pContinue",
              kControlPushButtonProc, 0);
   if (page != COPY)
-    SetControlData(page == DONE && restart ? control(C_RESTART) : next, 0, kControlPushButtonDefaultTag, sizeof yes, (Ptr)&yes);
+    SetControlData(control(default_button()), 0, kControlPushButtonDefaultTag, sizeof yes, (Ptr)&yes);
   for (i = 0; i < control_count; i++)
     SetControlVisibility(controls[i].handle, true, false);
   draw_page();
@@ -1209,7 +1323,8 @@ static void install(void) {
   char why[600], name[80], path[1200];
   char *off[] = {"sshd", "off", NULL}, *on[] = {"sshd", "on", NULL};
   char *make[] = {"ssh-keygen", "-C", name, NULL}, *paste[] = {"ssh-keygen", "--install", "--replace", "-", NULL};
-  char *allow[] = {"ssh-keygen", "--allow", "-", NULL};
+  char *allow[] = {"ssh-keygen", "--allow", "-", NULL}, *make_for[] = {"ssh-keygen", "--for", path, NULL};
+  char *passwords[] = {"sshd", "passwords", choice.passwords ? "on" : "off", NULL};
   char *server[] = {"sshd", "install", prepared ? FILES "/ssh" : "/usr/lib/macbash", NULL};
   struct passwd *user;
   int good;
@@ -1262,16 +1377,35 @@ static void install(void) {
     public_line[strcspn(public_line, "\r\n")] = 0;
   if (has("ssh") && choice.allow[0] && !run(KEYGEN, allow, choice.allow, why, sizeof why))
     failed("\pThe public key is not accepted.", why);
+  if (has("ssh") && user_count) {
+    char names[300] = "";
+    int i;
+    for (i = 0; i < user_count; i++) {
+      size_t n = strlen(names);
+      if (!users[i].on)
+        continue;
+      snprintf(path, sizeof path, "Making a key pair for %s", users[i].name);
+      step(path);
+      snprintf(path, sizeof path, "/home/%s", users[i].name);
+      if (run(KEYGEN, make_for, NULL, why, sizeof why))
+        snprintf(names + n, sizeof names - n, "%s%s", n ? ", " : "Key pairs for other users, in .ssh in their home folders: ", users[i].name);
+      else
+        failed("\pA user has no key pair.", why);
+    }
+    if (names[0])
+      add_result(names);
+  }
   /* A server that is off is brought up to date too, and stays off. */
   if (has("ssh") && (choice.server || server_was >= 0)) {
     step("Setting up the SSH server");
-    good = run(SSHD, server, NULL, why, sizeof why) && run(SSHD, choice.server ? on : off, NULL, why, sizeof why);
+    good = run(SSHD, server, NULL, why, sizeof why) && (!user_count || run(SSHD, passwords, NULL, why, sizeof why)) && run(SSHD, choice.server ? on : off, NULL, why, sizeof why);
     if (!good)
       failed("\pThe SSH server is not set up.", why);
     if (choice.server || !good)
       add_result(why);
     server_was = choice.server;
   }
+  tell_about_terminal();
   copying = 0;
   go(DONE);
 }
@@ -1281,7 +1415,7 @@ static void install(void) {
 /* The page after or before this one: without ssh there is no server and no key. */
 static int next_page(int by) {
   int to = page + by;
-  while (!has("ssh") && (to == SERVER || to == KEYS))
+  while ((!has("ssh") && (to == SERVER || to == KEYS || to == USERS)) || (!user_count && to == USERS))
     to += by;
   return to;
 }
@@ -1348,11 +1482,6 @@ static void press(int id) {
   if (id == C_NEXT && page == COPY) {
     if (alert(kAlertCautionAlert, "\pStop the installation?", "MacBash is not complete then.", "\pStop"))
       stopped = 1;
-  } else if (id == C_NEXT && page == DONE) {
-    char *none[] = {NULL};
-    if ((i = mac_open("/usr/lib/macbash/Terminal", none)) != 0)
-      failed("\pTerminal does not start.", strerror(i));
-    quitting = 1;
   } else if (id == C_RESTART) {
     restart_mac();
     quitting = 1;
@@ -1388,6 +1517,9 @@ static void press(int id) {
   } else if (id == C_SERVER) {
     choice.server = !choice.server;
     SetControlValue(control(C_SERVER), (short)choice.server);
+  } else if (id == C_PASSWORDS) {
+    choice.passwords = !choice.passwords;
+    SetControlValue(control(C_PASSWORDS), (short)choice.passwords);
   } else if (id >= C_KEYS && id < C_KEYS + 4 && choice.keys != id - C_KEYS) {
     choice.keys = id - C_KEYS;
     go(KEYS);
@@ -1468,10 +1600,10 @@ static void menu(long choice_made) {
 }
 
 static void type(char c) {
-  if (page == PARTS && list_key(c))
+  if ((page == PARTS || page == USERS) && list_key(c))
     return;
   if (c == '\r' || c == 3) {
-    int id = page == DONE && restart ? C_RESTART : C_NEXT;
+    int id = default_button();
     ControlHandle next = control(id);
     long ticks;
     if (page == COPY)
@@ -1531,7 +1663,7 @@ static void click(EventRecord *ev) {
     on_gray();
     return;
   }
-  if (page == PARTS && PtInRect(at, &list)) {
+  if ((page == PARTS || page == USERS) && at.h >= LEFT && at.h < RIGHT - 16 && at.v >= LIST && at.v < LIST + ROWS * ROW) {
     select_row(list_top + (at.v - LIST) / ROW, 1);
     return;
   }
@@ -1540,7 +1672,7 @@ static void click(EventRecord *ev) {
   part = FindControl(at, window, &c);
   if (!part || !c)
     return;
-  if (page == PARTS && c == list_bar) {
+  if ((page == PARTS || page == USERS) && c == list_bar) {
     static ControlActionUPP action;
     if (!action)
       action = NewControlActionUPP(scroll_action);
@@ -1657,6 +1789,11 @@ int main(void) {
   }
   if (stat(NEW_SSHD, &st) < 0) {
     failed("\pThe folder MacBash Files is missing.", "Open Install MacBash on its disk, where that folder is beside it.");
+    return 1;
+  }
+  if (other_user()) {
+    failed("\pOnly the owner of this Mac can install MacBash.",
+           "Multiple Users is on, and another user is logged in. Log out, log in as the owner, and open Install MacBash again. All users can use MacBash then.");
     return 1;
   }
   look_around();

@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use sunset::{ChanFail, ChanNum, Event, Runner, ServEvent, Server};
 
+use crate::accounts::Login;
 use crate::config::Config;
 use crate::session::{Ended, Run, Session};
 use crate::system;
@@ -14,6 +15,7 @@ use crate::system;
 /// How long a client may take to log in, and how many keys it may offer.
 const LOGIN_TIME: Duration = Duration::from_secs(60);
 const LOGIN_TRIES: u32 = 20;
+const LOGIN_PASSWORDS: u32 = 3;
 
 pub struct Connection {
     stream: TcpStream,
@@ -25,6 +27,9 @@ pub struct Connection {
     sessions: Vec<Session>,
     since: Instant,
     tries: u32,
+    /// Wrong ones.
+    passwords: u32,
+    who: Option<Login>,
     logged_in: bool,
     /// This side called, and nobody has answered yet.
     waiting: bool,
@@ -54,6 +59,8 @@ impl Connection {
             sessions: vec![],
             since: Instant::now(),
             tries: 0,
+            passwords: 0,
+            who: None,
             logged_in: false,
             waiting: false,
         })
@@ -172,7 +179,8 @@ impl Connection {
                 Next::Start(n, run) => {
                     now = true;
                     if let Some(s) = find(&mut self.sessions, n)
-                        && let Err(e) = s.start(config, &run)
+                        && let Some(who) = &self.who
+                        && let Err(e) = s.start(config, who, &run)
                     {
                         let program = if matches!(run, Run::Sftp) { &config.sftp } else { &config.shell };
                         let why = format!("can't start {}: {e}", program.display());
@@ -206,26 +214,43 @@ impl Connection {
         match event {
             ServEvent::Hostkeys(h) => h.hostkeys(&[&config.host_key])?,
             ServEvent::FirstAuth(mut a) => {
-                a.set_auth_methods(cfg!(feature = "test-password"), true)?;
+                a.set_auth_methods(cfg!(feature = "test-password") || config.takes_passwords(), true)?;
                 a.reject()?;
             }
-            // The server takes no passwords. This is for the tests of the client (tests/client.py).
-            ServEvent::PasswordAuth(a) if cfg!(feature = "test-password") && a.password()? == "a test" => a.allow()?,
-            ServEvent::PasswordAuth(a) => a.reject()?,
-            ServEvent::PubkeyAuth(a) => {
+            ServEvent::PasswordAuth(a) => {
                 self.tries += 1;
-                if config.may_log_in(&a.pubkey()?) {
+                let who = config.login(a.username()?);
+                // "a test" is for the tests of the client (tests/client.py).
+                let right = cfg!(feature = "test-password") && a.password()? == "a test" || config.password_is(who.as_ref(), a.password()?);
+                self.passwords += u32::from(!right);
+                if right {
+                    self.who = who;
                     a.allow()?;
-                } else if self.tries < LOGIN_TRIES {
-                    a.reject()?;
                 } else {
                     a.reject()?;
-                    return Err(sunset::Error::msg("too many keys"));
+                    if self.passwords >= LOGIN_PASSWORDS {
+                        return Err(sunset::Error::msg("too many passwords"));
+                    }
+                }
+            }
+            ServEvent::PubkeyAuth(a) => {
+                self.tries += 1;
+                let who = config.login(a.username()?);
+                if let Some(w) = &who
+                    && config.may_log_in(w, &a.pubkey()?)
+                {
+                    self.who = who;
+                    a.allow()?;
+                } else {
+                    a.reject()?;
+                    if self.tries >= LOGIN_TRIES {
+                        return Err(sunset::Error::msg("too many keys"));
+                    }
                 }
             }
             ServEvent::Authenticated => {
-                crate::log!("logged in");
-                self.logged_in = true;
+                crate::log!("{} logged in", self.who.as_ref().map_or("nobody", |w| &w.name));
+                self.logged_in = self.who.is_some();
             }
             ServEvent::OpenSession(o) => {
                 if self.logged_in {

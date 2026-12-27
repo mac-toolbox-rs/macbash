@@ -184,7 +184,13 @@ fn install(from: &str, replace: bool, check: bool) -> Result<(), String> {
 
 /// Lets those with the public keys in FILE log in to this Mac.
 fn allow(from: &str) -> Result<(), String> {
-    let given = given(from)?;
+    let names = allow_in(&folder(), &given(from)?)?;
+    println!("{names} may log in to this Mac. To take that back, remove the line from .ssh/authorized_keys in your home folder.");
+    Ok(())
+}
+
+/// Adds the public keys in `given` to the list in `folder`, and gives their names.
+fn allow_in(folder: &Path, given: &str) -> Result<String, String> {
     if given.contains("PRIVATE KEY") {
         return Err("This is a private key, which stays on the computer that it is for. Choose the public one, whose name ends in .pub.".into());
     }
@@ -198,7 +204,7 @@ fn allow(from: &str) -> Result<(), String> {
     if keys.is_empty() {
         return Err("There is no key in this file.".into());
     }
-    let file = folder().join("authorized_keys");
+    let file = folder.join("authorized_keys");
     let mut all = text(file.clone()).unwrap_or_default();
     let mut names = vec![];
     for key in keys {
@@ -212,8 +218,22 @@ fn allow(from: &str) -> Result<(), String> {
             all.push_str(&format!("{key}\n"));
         }
     }
-    std::fs::create_dir_all(folder()).and_then(|()| std::fs::write(&file, &all)).map_err(|e| format!("{}: {e}", file.display()))?;
-    println!("{} may log in to this Mac. To take that back, remove the line from .ssh/authorized_keys in your home folder.", names.join(", "));
+    std::fs::create_dir_all(folder).and_then(|()| std::fs::write(&file, &all)).map_err(|e| format!("{}: {e}", file.display()))?;
+    Ok(names.join(", "))
+}
+
+/// Another user of this Mac, whose home is HOME, gets a key pair that logs in here. The user takes the private key
+/// from there to the other computer.
+fn make_for(home: &str) -> Result<(), String> {
+    let name = Path::new(home).file_name().ok_or("--for needs a home folder")?.to_string_lossy().into_owned();
+    let folder = Path::new(home).join(".ssh");
+    let file = folder.join("id_ed25519");
+    if !file.exists() {
+        make(&file, &format!("{name}@mac"))?;
+    }
+    let public = folder.join("id_ed25519.pub");
+    allow_in(&folder, &text(public.clone()).map_err(|e| format!("{}: {e}", public.display()))?)?;
+    println!("{name} may log in to this Mac with the key {}", file.display());
     Ok(())
 }
 
@@ -225,11 +245,12 @@ pub fn keygen() -> Result<(), String> {
         ["--check", file] => return install(file, false, true),
         ["--install", "--replace", file] => return install(file, true, false),
         ["--allow", file] => return allow(file),
+        ["--for", home] => return make_for(home),
         _ => {}
     }
     let after = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
     if args.iter().any(|a| a.starts_with('-') && !matches!(a.as_str(), "-t" | "-f" | "-C" | "-N" | "-q")) || after("-t").is_some_and(|t| t != "ed25519") || after("-N").is_some_and(|n| !n.is_empty()) {
-        return Err("usage: ssh-keygen [-t ed25519] [-f FILE] [-C COMMENT]\n       ssh-keygen --install [--replace] FILE\n       ssh-keygen --allow FILE\n       ssh-keygen --check FILE\nIt makes an ed25519 key without a passphrase. --install makes the private key FILE, from another computer, yours;\n--allow lets who has the public key in FILE log in to this Mac. FILE - is standard input.\n--check only tells if --install would work.".into());
+        return Err("usage: ssh-keygen [-t ed25519] [-f FILE] [-C COMMENT]\n       ssh-keygen --install [--replace] FILE\n       ssh-keygen --allow FILE\n       ssh-keygen --check FILE\n       ssh-keygen --for HOME\nIt makes an ed25519 key without a passphrase. --install makes the private key FILE, from another computer, yours;\n--allow lets who has the public key in FILE log in to this Mac. FILE - is standard input.\n--check only tells if --install would work. --for gives another user of this Mac, with the home folder HOME,\na key pair that logs in here.".into());
     }
     let file = after("-f").map_or_else(|| folder().join("id_ed25519"), PathBuf::from);
     let public = PathBuf::from(format!("{}.pub", file.display()));
@@ -237,19 +258,26 @@ pub fn keygen() -> Result<(), String> {
         println!("{} is there already. Its public key:\n{}", file.display(), text(public).unwrap_or_default().trim_end());
         return Ok(());
     }
+    let comment = after("-C").unwrap_or_else(|| "mac-os-9".into());
+    let line = make(&file, &comment)?;
+    println!("Made {}. Keep it private. Give this line, its public key, to the computers that are to let you in:\n{line}", file.display());
+    println!("Mac OS 9 has no strong source of random numbers. Where that matters, make the key on another computer and copy it here.");
+    Ok(())
+}
+
+/// Makes the pair FILE and FILE.pub, and gives the public key's line.
+fn make(file: &Path, comment: &str) -> Result<String, String> {
+    let public = PathBuf::from(format!("{}.pub", file.display()));
     if let Some(folder) = file.parent().filter(|f| !f.as_os_str().is_empty()) {
         std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
     }
     let SignKey::Ed25519(ref key) = SignKey::generate(KeyType::Ed25519, None).map_err(|e| e.to_string())? else { return Err("no key".into()) };
-    let comment = after("-C").unwrap_or_else(|| "mac-os-9".into());
     let pair = ssh_key::private::Ed25519Keypair::from_bytes(&key.to_keypair_bytes()).map_err(|e| e.to_string())?;
     let mut private = ssh_key::PrivateKey::from(pair);
-    private.set_comment(comment.clone());
+    private.set_comment(comment);
     let private = private.to_openssh(ssh_key::LineEnding::LF).map_err(|e| e.to_string())?;
     let line = format!("{} {comment}\n", public_text(&key.verifying_key().to_bytes()));
-    let made = write_private(&file, &private);
+    let made = write_private(file, &private);
     made.and_then(|()| std::fs::write(&public, &line)).map_err(|e| format!("{}: {e}", file.display()))?;
-    println!("Made {}. Keep it private. Give this line, its public key, to the computers that are to let you in:\n{line}", file.display());
-    println!("Mac OS 9 has no strong source of random numbers. Where that matters, make the key on another computer and copy it here.");
-    Ok(())
+    Ok(line)
 }

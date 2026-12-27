@@ -35,6 +35,8 @@ unsafe extern "C" {
     fn __mac_sh_enter();
     fn __mac_sh_leave();
     fn Gestalt(selector: u32, value: *mut i32) -> i16;
+    /// Who a server started the program for, or "" (the SDK's macspawn.h).
+    fn mac_process_user(pid: i32) -> *const std::ffi::c_char;
 }
 
 /// Runs `work` on the program's main thread. `main` may be in a preemptive task (the C library's `proc.c`), and those must not
@@ -62,6 +64,8 @@ pub(crate) fn on_main_thread<R>(work: impl FnOnce() -> R) -> R {
 struct Process {
     pid: u32,
     parent: u32,
+    /// Who it runs for, when a server started it for another user than who is at the Mac.
+    user: String,
     name: String,
     /// The arguments, when a program here started it.
     words: Option<Vec<String>>,
@@ -103,6 +107,19 @@ fn arguments() -> Vec<(u32, Vec<String>)> {
     all
 }
 
+/// Whose session a program is part of: "" for who is at the Mac.
+fn user_of(pid: u32) -> String {
+    // SAFETY: a string of the shared table, which stays.
+    unsafe { CStr::from_ptr(mac_process_user(pid.cast_signed())) }.to_string_lossy().into_owned()
+}
+
+/// The name for the programs that are nobody's session.
+fn owner() -> String {
+    let mine = || std::env::var("USER").ok().filter(|_| user_of(std::process::id()).is_empty());
+    let first = || std::fs::read_to_string("/etc/passwd").ok()?.split(':').next().map(ToOwned::to_owned);
+    mine().or_else(first).unwrap_or_else(|| "mac".into())
+}
+
 fn processes() -> Vec<Process> {
     on_main_thread(all_processes)
 }
@@ -133,6 +150,7 @@ fn all_processes() -> Vec<Process> {
         all.push(Process {
             pid,
             parent: info.launcher[1],
+            user: user_of(pid),
             name: own.map_or_else(|| String::from_utf8_lossy(&name[1..=name[0] as usize]).into_owned(), ToOwned::to_owned),
             words,
             size: info.size,
@@ -186,7 +204,7 @@ fn column(name: &str) -> Option<(&'static str, bool, fn(&Process) -> String)> {
     Some(match name {
         "pid" => ("PID", true, |p| p.pid.to_string()),
         "ppid" => ("PPID", true, |p| p.parent.to_string()),
-        "user" | "uid" | "ruser" | "euser" => ("USER", false, |_| std::env::var("USER").unwrap_or_else(|_| "mac".into())),
+        "user" | "uid" | "ruser" | "euser" => ("USER", false, |p| if p.user.is_empty() { owner() } else { p.user.clone() }),
         "comm" | "ucomm" => ("COMMAND", false, |p| p.name.clone()),
         "args" | "command" | "cmd" => ("COMMAND", false, |p| p.words.as_ref().map_or_else(|| p.name.clone(), |w| w.join(" "))),
         "time" | "cputime" => ("TIME", true, |p| clock(p.active, 1)),
@@ -263,11 +281,12 @@ fn show(args: &[OsString]) -> Result<i32, String> {
             table.push((heading.unwrap_or_else(|| own.into()), right, value));
         }
     }
+    let mine = user_of(std::process::id());
     let shown: Vec<_> = processes().into_iter().filter(|p| {
         if !only.is_empty() || !names.is_empty() {
             return only.contains(&p.pid) || names.contains(&p.name);
         }
-        all || p.words.is_some() || p.pid == std::process::id()
+        all || p.pid == std::process::id() || p.words.is_some() && p.user == mine
     }).collect();
     let mut lines: Vec<Vec<String>> = vec![];
     if table.iter().any(|c| !c.0.is_empty()) { lines.push(table.iter().map(|c| c.0.clone()).collect()); }

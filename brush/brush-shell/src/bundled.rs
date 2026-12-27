@@ -211,6 +211,19 @@ fn shutdown(args: Vec<OsString>) -> i32 {
     0
 }
 
+/// The creator of a file: the application that the Finder opens it with.
+#[cfg(target_os = "macosclassic")]
+fn creator(file: &std::path::Path) -> Option<[u8; 4]> {
+    use std::os::unix::ffi::OsStrExt;
+    unsafe extern "C" {
+        fn mac_get_finder_info(path: *const std::ffi::c_char, info: *mut [u8; 16]) -> i32;
+    }
+    let path = std::ffi::CString::new(file.as_os_str().as_bytes()).ok()?;
+    let mut info = [0; 16];
+    // SAFETY: a path, and the 16 bytes that the call fills.
+    (unsafe { mac_get_finder_info(path.as_ptr(), &raw mut info) } == 0).then(|| [info[4], info[5], info[6], info[7]])
+}
+
 /// `open FILE...`, `open APPLICATION...` and `open -a APPLICATION [FILE...]`:
 /// what a double click in the Finder does.
 #[cfg(target_os = "macosclassic")]
@@ -231,12 +244,15 @@ fn open(args: Vec<OsString>) -> i32 {
         eprintln!("usage: open [-a application] file...");
         return 2;
     }
-    // SimpleText is the program of the text files that the tools here write.
-    let simple = app.as_ref().is_none_or(|a| a.file_name().is_some_and(|n| n.eq_ignore_ascii_case("SimpleText")));
+    // Terminal opens the text files that MacBash writes, in the editor. SimpleText can still be a file's program.
+    let simple = |file: &std::path::Path| match &app {
+        Some(a) => a.file_name().is_some_and(|n| n.eq_ignore_ascii_case("SimpleText")),
+        None => creator(file).is_some_and(|c| c == *b"ttxt"),
+    };
     let boxes = rest.iter().find(|f| {
         use std::io::Read;
         let mut start = [0; 4096];
-        simple && std::fs::File::open(f).and_then(|mut f| f.read(&mut start)).is_ok_and(|n| {
+        simple(f) && std::fs::File::open(f).and_then(|mut f| f.read(&mut start)).is_ok_and(|n| {
             let text = &start[..n];
             text.contains(&b'\n') && !text.contains(&b'\r') && !text.contains(&0)
         })

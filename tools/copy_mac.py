@@ -24,7 +24,7 @@ def unpack(source, target):
     b = source.read_bytes(); data, rsrc = struct.unpack('>II', b[83:91]); at = 128 + (data + 127) // 128 * 128
     target.write_bytes(b[128:128 + data])
     if rsrc: (target / '..namedfork/rsrc').write_bytes(b[at:at + rsrc])
-    subprocess.run(['xattr', '-wx', 'com.apple.FinderInfo', (b[65:73] + bytes(24)).hex(), target], check=True)
+    subprocess.run(['xattr', '-wx', 'com.apple.FinderInfo', (b[65:74] + b[101:102] + bytes(22)).hex(), target], check=True)
 
 def sftp(options, commands):
     quoted = lambda x: '"' + str(x).replace('\\', '\\\\').replace('"', '\\"') + '"'

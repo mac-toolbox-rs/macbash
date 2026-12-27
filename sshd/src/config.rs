@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 
 use sunset::{PubKey, SignKey};
 
+use crate::accounts::{Guesses, Login, is_locked, password_file, password_is};
+
 const USAGE: &str = "usage: sshd [FOLDER]
   FOLDER has host_key (an ed25519 key made by ssh-keygen), authorized_keys (the ssh-ed25519
   keys that may log in, with those in .ssh/authorized_keys of the home) and settings, with lines like these:
@@ -15,6 +17,7 @@ const USAGE: &str = "usage: sshd [FOLDER]
                            output
     port 22
     address 0.0.0.0
+    passwords no           the users of Multiple Users log in with a key only, and not with their password
     connect 192.0.2.1:2299 also call this computer, where tools/answer.py waits: for a Mac
                            that nobody can connect to; several such lines are tried in turn
   Without FOLDER, on a Mac: the folder \"SSH Server\" in Preferences.
@@ -38,6 +41,9 @@ pub struct Config {
     /// The files with the keys that may log in, and the keys in them when the server started.
     lists: [PathBuf; 2],
     pub keys: Vec<[u8; 32]>,
+    passwords: bool,
+    owner: String,
+    guesses: std::cell::RefCell<Guesses>,
 }
 
 impl Config {
@@ -62,6 +68,9 @@ impl Config {
             crate::system::set_unix_root(root);
         }
         let on_mac = crate::system::unix_root().is_some();
+        if on_mac {
+            crate::system::for_owner();
+        }
         match get("log") {
             Some("-") => {}
             Some(log) => crate::system::log_to(Path::new(log)),
@@ -97,13 +106,59 @@ impl Config {
             host_key,
             lists,
             keys,
+            passwords: get("passwords") != Some("no"),
+            owner: crate::system::user().0,
+            guesses: Default::default(),
         })
     }
 
-    pub fn may_log_in(&self, key: &PubKey) -> bool {
-        // The files are read again for each login, so that a change in them counts at once.
-        matches!(key, PubKey::Ed25519(k) if may(&self.lists).contains(&k.key.0))
+    /// Whose name a client gave. While this Mac has one user, every name is the owner's.
+    pub fn login(&self, name: &str) -> Option<Login> {
+        if name == self.owner || !crate::system::multiple_users() {
+            return Some(Login { name: self.owner.clone(), home: self.home.clone(), account: None });
+        }
+        let (home, account) = crate::system::account(&name.to_ascii_lowercase())?;
+        Some(Login { name: name.to_ascii_lowercase(), home, account: Some(account) })
     }
+
+    pub fn may_log_in(&self, who: &Login, key: &PubKey) -> bool {
+        // The files are read again for each login, so that a change in them counts at once.
+        let own = [who.home.join(".ssh/authorized_keys")];
+        let lists: &[PathBuf] = if who.account.is_some() { &own } else { &self.lists };
+        // While the control panel is open, nobody can read what it says.
+        let locked = who.account.as_ref().is_some_and(|a| records().is_ok_and(|r| is_locked(&r, a)));
+        !locked && matches!(key, PubKey::Ed25519(k) if may(lists).contains(&k.key.0))
+    }
+
+    /// Whether passwords are of use at all.
+    pub fn takes_passwords(&self) -> bool {
+        self.passwords && crate::system::multiple_users()
+    }
+
+    /// Whether it is this user's password on the Mac. The owner has none here.
+    pub fn password_is(&self, who: Option<&Login>, password: &str) -> bool {
+        let mut guesses = self.guesses.borrow_mut();
+        if !self.takes_passwords() || guesses.paused() {
+            return false;
+        }
+        let right = who.and_then(|w| w.account.as_ref()).is_some_and(|account| {
+            match records() {
+                Ok(records) => password_is(&records, account, password),
+                Err(e) => {
+                    // The control panel Multiple Users keeps the file to itself while it is open.
+                    crate::log!("can't read the passwords: {e}");
+                    false
+                }
+            }
+        });
+        guesses.note(right);
+        right
+    }
+}
+
+/// What Mac OS knows of the accounts of Multiple Users.
+fn records() -> Result<Vec<u8>, String> {
+    read(&password_file(&crate::install::preferences()?))
 }
 
 /// The files with keys: the server's own, and the user's, where other computers have it.
@@ -125,6 +180,33 @@ pub fn key_count(folder: &Path) -> usize {
     may(&lists(folder, &home)).len()
 }
 
+/// `sshd passwords [on | off]`: whether the users of Multiple Users can log in with their password on the Mac.
+pub fn passwords(say: Option<&str>) -> Result<(), String> {
+    let folder = crate::install::settings_folder().ok_or("no Preferences folder")?;
+    let file = folder.join("settings");
+    let text = String::from_utf8_lossy(&std::fs::read(&file).unwrap_or_default()).replace('\r', "\n");
+    match say {
+        None => {
+            let settings = settings(&text).map_err(|line| format!("{}: \"{line}\" is no setting", file.display()))?;
+            let no = settings.iter().rev().find(|(n, _)| n == "passwords").is_some_and(|(_, v)| v == "no");
+            println!("{}", if no { "off" } else { "on" });
+        }
+        Some(state @ ("on" | "off")) => {
+            crate::install::owner_only()?;
+            std::fs::write(&file, with_passwords(&text, state == "on")).map_err(|e| format!("{}: {e}", file.display()))?;
+            println!("Passwords are {state}, from the next start of the server.");
+        }
+        Some(_) => return Err("passwords on, or passwords off".into()),
+    }
+    Ok(())
+}
+
+/// The settings with passwords on, which is what they are without a line for them, or off.
+fn with_passwords(text: &str, on: bool) -> String {
+    let others = text.lines().filter(|l| l.split_whitespace().next() != Some("passwords"));
+    others.chain((!on).then_some("passwords no")).map(|l| format!("{l}\n")).collect()
+}
+
 fn read(path: &Path) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))
 }
@@ -135,7 +217,7 @@ fn settings(text: &str) -> Result<Vec<(String, String)>, String> {
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .map(|line| match line.split_once(char::is_whitespace) {
-            Some((name @ ("root" | "home" | "shell" | "sftp" | "log" | "port" | "address" | "connect"), value)) => {
+            Some((name @ ("root" | "home" | "shell" | "sftp" | "log" | "port" | "address" | "connect" | "passwords"), value)) => {
                 Ok((name.into(), value.trim().into()))
             }
             _ => Err(line.into()),
@@ -200,10 +282,17 @@ mod tests {
     fn reads_settings() {
         let got = settings("# a\n\nhome /Mac HD/My files \nport\t2200\n").unwrap();
         assert_eq!(got, [("home".into(), "/Mac HD/My files".into()), ("port".into(), "2200".into())]);
-        for name in ["root", "home", "shell", "sftp", "log", "port", "address", "connect"] {
+        for name in ["root", "home", "shell", "sftp", "log", "port", "address", "connect", "passwords"] {
             assert!(USAGE.contains(&format!("\n    {name} ")) && settings(&format!("{name} x")).is_ok(), "{name}");
         }
         assert_eq!(settings("home /a\nprot 1\n"), Err("prot 1".into()));
+    }
+
+    #[test]
+    fn turns_passwords_off() {
+        let off = with_passwords("root /a\npasswords yes\nport 22", false);
+        assert_eq!(off, "root /a\nport 22\npasswords no\n");
+        assert_eq!(with_passwords(&off, true), "root /a\nport 22\n");
     }
 
     #[test]
