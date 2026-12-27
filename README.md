@@ -26,7 +26,7 @@ tools/ssh.sh target/try shutdown                     # turns the Mac off, and sa
 `tools/make-disk.py` makes a disk without cargo (512 MB of memory is enough for that one). Shut the Mac
 down with Special > Shut Down, so that files on Work are saved. `tools/cargo-disk.sh` makes Work anew.
 
-**Folders** are as on Unix: `/usr/bin`, `/etc`, `/tmp`, your files in `/home/mac`, and the disks beside them (`/Macintosh HD`). All of
+**Folders** are as on Unix: `/usr/bin`, `/etc`, `/tmp`, your files in `/home/NAME`, and the disks beside them (`/Macintosh HD`). All of
 it is one folder, `Unix`, on the startup disk. `docs/layout.md` explains it. On the disks of `make-disk.py` it is on the disk Work.
 
 At the prompt: `cargo new app`, `cargo run`, `open -a SimpleText file`, `open folder`, `fetch` (what this Mac is),
@@ -117,29 +117,51 @@ sftp sam@192.168.1.20                               # a prompt: ls, cd, get, put
 `sshd/src/bin/ssh/` is one program for all four; `scp` and `sftp` are scripts of one line that start it (`#!/usr/bin/ssh --as-scp`).
 `tests/client.py host` checks them on this computer against OpenSSH's server and ours, `tests/client.py FOLDER` the ones in Mac OS 9.
 
+## Installing
+
+```bash
+tools/install-disk.py target/disk        # makes "target/disk/Install MacBash.img", which fits on a CD
+```
+
+On the Mac, open the disk `MacBash` and `Install MacBash` in it. It is a window in the style of Apple's installers (`installer/installer.c`),
+with one step on each page:
+
+1. **Destination**: the disk, or any folder, that gets the folder `Unix`. When MacBash is there already, it is updated where it is.
+2. **Utilities**: a list to check. The shell, Terminal and about 100 utilities in one program are always installed; `git`, `ssh`, `curl`,
+   `nano`, `vi`, `less`, `awk`, `make`, `patch`, `file`, `gzip`, `bzip2`, `xz` and `fetch` are choices (`PARTS` in `tools/disklib.py`).
+   An update has those checked that are installed. Leaving one out does not remove it. The compilers are not on this disk.
+3. **User name**: by default the first name of the Mac's owner. It is the first line of `/etc/passwd`, from where `getpwuid` has it. An
+   update with another name renames the home folder.
+4. **SSH**, if chosen: the server on or off, a public key that may log in, and a key pair of your own: a new one, one from another computer
+   (pasted or from a file), or none.
+
+Nothing changes before the button Install. `sshd setup` (`sshd/src/setup.rs`) then copies, and tells the window how far it is. Terminal goes to
+the Applications folder; one in the folder `Unix`, where it was until 2026-12-27, moves there. A program that runs is put aside as `old NAME`
+until the next start of the server. The last page has Restart, which is needed only then.
+
 ## The SSH server
 
 `sshd/` has two programs: `sshd`, and `sftp-server`, which it starts for SFTP and scp. They work with any SSH client:
 terminals with their size and Control-C, commands, several sessions at a time, SFTP version 3.
 
-**In Ptolemy**, whose network lets the Mac connect to others but nobody to the Mac:
+**In Ptolemy**, whose network lets the Mac connect to others but nobody to the Mac, a disk with prepared keys:
 
 ```bash
-tools/install-disk.py target/ptolemy        # makes "target/ptolemy/Install bash.img"
+tools/install-disk.py target/ptolemy --ssh        # makes "target/ptolemy/Install MacBash.img"
 ```
 
-In Ptolemy, while the Mac runs, choose Insert Disk Image and that file. On the Mac open the disk `Install bash`, open
-`Install` in it, and restart when it says so. Terminal is then in the folder `Unix` of the startup disk, and `tools/ssh.sh
+In Ptolemy, while the Mac runs, choose Insert Disk Image and that file. On the Mac open the disk `MacBash` and `Install MacBash` in it (see
+[Installing](#installing)). With `--ssh` the server is on by default there. `tools/ssh.sh
 target/ptolemy`, `sftp -F target/ptolemy/ssh/config mac` and `tools/copy_mac.py target/ptolemy` reach the Mac. The server
 calls this computer about once a second (the setting `connect ADDRESS:PORT`), and `tools/answer.py`, which ssh starts by itself, takes the
 call. The addresses are this computer's own, Tailscale's first because it stays the same; when only the other one is there and
-changes, change `connect` in the settings on the Mac. For a new version, run `install-disk.py` again and repeat, or
-`tools/update-mac.sh target/ptolemy` sends it over SSH in some minutes; restart the Mac then.
+changes, change `connect` in the settings on the Mac. For a new version, run `install-disk.py --ssh` again and repeat, or
+`tools/update-mac.sh target/ptolemy` sends the utilities that the Mac has over SSH in some minutes; restart the Mac then.
 
-`tools/cargo-install-disk.py target/ptolemy` makes `Install Rust.img`, which adds cargo, rustc, pef-ld, the Toolbox crates of
+`tools/cargo-install-disk.py target/ptolemy` makes `Install Rust.img`, a disk of its own, which adds cargo, rustc, pef-ld, the Toolbox crates of
 `mac-toolbox-rs` and an example with a window (`~/window`) to that folder, in the same way. It needs no restart.
 
-**On another Mac OS 9** (a real one, or an emulator with a hard disk): the same disk image works. Its server calls the
+**On another Mac OS 9** (a real one, or an emulator with a hard disk): the same disk image works. With `--ssh` its server calls the
 computer that made the disk, and also takes connections on port 22 if others can reach the Mac. The server is the file `SSH Server` in the Extensions
 folder, from where Mac OS starts it at each start, before the Finder. Its keys and settings are in the folder `SSH Server` in Preferences:
 
@@ -305,6 +327,14 @@ the environment makes each program print its use when it ends.
 - In Ptolemy, a very large program (`clang`, 104 MB) that is started straight from an inserted disk image freezes the Mac. Copy it to
   the hard disk first, as the installers do.
 - QEMU cannot restart a Mac: its firmware hangs. `run.py --window` and `--no-window` start QEMU anew instead.
+
+## Checked on 2026-12-27, the installer (Mac OS 9.2.1 in QEMU, a copy of a hard disk, 640 by 480)
+
+New installations with a part of the utilities, with the basic ones only, and into a folder that was chosen; another user name; the server, on
+without a restart, and a login with the key that was typed into the window; a new key pair, and one from a file; Stop, and installing again after
+it; an update of the older layout with Terminal open (Terminal moved, `home/mac` renamed with its files, a changed `/etc/profile` kept), its
+Restart, and the server after it; adding utilities; the list with the mouse, the scroll bar and the keys; `tools/update-mac.sh`; `tests/ssh.py`.
+Not tried: Ptolemy, a disk with Mac OS Standard format, a second hard disk, Multiple Users.
 
 ## Checked on 2026-12-27, the size of Terminal's text (Mac OS 9.2.1 in QEMU, 640 by 480)
 

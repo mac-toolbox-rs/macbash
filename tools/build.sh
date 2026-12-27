@@ -16,9 +16,7 @@ for p in sshd sftp-server ssh; do cp "$ROOT/target/cargo-sshd/powerpc-apple-maco
 "$ROOT/tools/build-terminal.sh" > /dev/null
 python3 "$ROOT/target/sdk/tools/macapp.py" --cpu ppc --lib "$ROOT/target/lib" --background-only --name starter \
   -o "$ROOT/out/starter.bin" "$ROOT/tools/starter.c" > /dev/null
-python3 "$ROOT/target/sdk/tools/macapp.py" --cpu ppc --lib "$ROOT/target/lib" --console window --name Install --creator bIns \
-  -o "$ROOT/out/installer.bin" "$ROOT/tools/installer.c" > /dev/null
-"$ROOT/tools/icon.py" "$ROOT/out/installer.bin" bIns
+"$ROOT/tools/build-installer.sh" > /dev/null
 python3 "$ROOT/target/sdk/tools/macapp.py" --cpu ppc --lib "$ROOT/target/lib" --console window --name Install \
   -o "$ROOT/out/cargo-installer.bin" "$ROOT/tools/cargo-installer.c" > /dev/null
 "$ROOT/tools/build-fetch.py"

@@ -55,6 +55,7 @@ def volume(out, image, size, name):
             target.write_bytes(b[128:128 + data]); (target / '..namedfork/rsrc').write_bytes(b[at:at + rsrc])
             run('xattr', '-wx', 'com.apple.FinderInfo', (b[65:73] + b[73:74] + b[101:102] + bytes(22)).hex(), target)
         else: target.write_bytes(source.read_bytes())
+    put.mount = mount
     try: yield put
     finally: run('hdiutil', 'detach', whole)
 
@@ -62,7 +63,24 @@ def mark(script):
     """Marks a text file as one to run on the Mac, as chmod +x does there: a Finder flag, the SDK's MAC_EXEC."""
     run('xattr', '-wx', 'com.apple.FinderInfo', (b'TEXTttxt\0\x40' + bytes(22)).hex(), script)
 
-PORTS = ('awk', 'bzip2', 'curl', 'file', 'gzip', 'less', 'make', 'nano', 'patch', 'vi', 'xz')     # programs that tools/build-ports.sh builds
+# What the installer offers, in its order: the name, what it says of it, and other names of the program with their commands.
+# The program is out/NAME.bin, except for git and ssh.
+PARTS = {
+    'git': ('version control', {}),
+    'ssh': ('remote login, server, keys', {}),
+    'curl': ('downloads files', {}),
+    'nano': ('easy text editor', {}),
+    'vi': ('classic text editor', {'ex': 'vi -e'}),
+    'less': ('shows long texts', {'more': 'less'}),
+    'awk': ('works on tables of text', {}),
+    'make': ('builds projects', {}),
+    'patch': ('applies changes to files', {}),
+    'file': ('tells what a file is', {}),
+    'gzip': ('compressed files, .gz', {'gunzip': 'gzip -d', 'zcat': 'gzip -cd'}),
+    'bzip2': ('compressed files, .bz2', {'bunzip2': 'bzip2 -d', 'bzcat': 'bzip2 -cd'}),
+    'xz': ('compressed files, .xz', {'unxz': 'xz -d', 'xzcat': 'xz -cd'}),
+    'fetch': ('facts about this Mac', {}),
+}
 
 def utilities():
     """The names that out/utils.bin answers to: uutils' (brush-coreutils-builtins) and ours (bundled.rs), and those of ports/tools."""
@@ -73,31 +91,37 @@ def utilities():
     return sorted({*names, '[', 'clear', 'mac2unix', 'memstat', 'open', 'shutdown', 'unix2mac', 'which'})
 
 def put_unix(put, top='', rust=False, clang=False):
-    """The folder that is "/" for the programs (docs/layout.md), with cargo, rustc and pef-ld if rust."""
+    """The folder that is "/" for the programs (docs/layout.md), with everything in it, for a test disk: Terminal is at its top."""
+    put_base(put, top); put(root / 'out/terminal.bin', top + 'Terminal')
+    for name in PARTS: put_part(put, top, name)
+    if clang: put_clang(put, top)
+    if rust: put_rust(put, top)
+
+def put_base(put, top):
+    """What is always installed: the shell and the utilities of out/utils.bin."""
     put(root / 'unix', top.rstrip('/') or '.')
     for folder in ('tmp', 'var/log', 'usr/local/bin', 'usr/local/lib', 'home/mac'): put(None, top + folder)
-    put(root / 'out/terminal.bin', top + 'Terminal')
-    for name in ('bash', 'fetch', 'git'): put(root / f'out/{name}.bin', f'{top}usr/bin/{name}')
-    for name in PORTS: put(root / f'out/{name}.bin', f'{top}usr/bin/{name}')
-    for name in ('ssh', 'ssh-keygen'): put(root / 'out/ssh.bin', f'{top}usr/bin/{name}')  # it goes by its name
-    for name in ('scp', 'sftp'): put(f'#!/usr/bin/ssh --as-{name}\n', f'{top}usr/bin/{name}')    # and ssh is these too
-    for name in ('upload-pack', 'receive-pack', 'upload-archive'): put(root / 'out/git-command.bin', f'{top}usr/bin/git-{name}')
+    put(root / 'out/bash.bin', top + 'usr/bin/bash')
     # The Mac has no symbolic links: one-line scripts give a program its other names.
     put(root / 'out/utils.bin', top + 'usr/lib/macbash/utils'); put('#!/usr/bin/bash --as-sh\n', top + 'usr/bin/sh')
     for name in utilities(): put(f'#!/usr/lib/macbash/utils {name}\n', f'{top}usr/bin/{name}')
-    for name, words in ('gunzip', 'gzip -d'), ('zcat', 'gzip -cd'), ('bunzip2', 'bzip2 -d'), ('bzcat', 'bzip2 -cd'), ('unxz', 'xz -d'), ('xzcat', 'xz -cd'), ('more', 'less'), ('ex', 'vi -e'):
-        put(f'#!/usr/bin/sh\nexec {words} "$@"\n', f'{top}usr/bin/{name}')
-    put(root / 'out/share/magic.mgc', top + 'usr/share/misc/magic.mgc')      # the file types that file knows
-    put(root / 'out/git-remote-http.bin', top + 'usr/lib/git-core/git-remote-http')
-    for name in ('sshd', 'sftp-server'): put(root / f'out/{name}.bin', f'{top}usr/lib/macbash/{name}')     # for Terminal's menu Special
-    if clang: put_clang(put, top); put_cmake(put, top)
-    if rust:
-        put_rust(put, top + 'usr/bin/', top + 'usr/lib/rust/')
-        put(root / 'host/mac/config.toml', top + 'home/mac/.cargo/config.toml'); put(root / 'host/mac/window', top + 'home/mac/window')
-        put(root / 'tools/rust.sh', top + 'etc/profile.d/rust.sh')
+
+def put_part(put, top, name):
+    """One of PARTS."""
+    put(root / f'out/{name}.bin', f'{top}usr/bin/{name}')
+    for other, words in PARTS[name][1].items(): put(f'#!/usr/bin/sh\nexec {words} "$@"\n', f'{top}usr/bin/{other}')
+    if name == 'file': put(root / 'out/share/magic.mgc', top + 'usr/share/misc/magic.mgc')      # the file types that it knows
+    if name == 'git':
+        put(root / 'out/git-remote-http.bin', top + 'usr/lib/git-core/git-remote-http')
+        for other in ('upload-pack', 'receive-pack', 'upload-archive'): put(root / 'out/git-command.bin', f'{top}usr/bin/git-{other}')
+    if name == 'ssh':
+        put(root / 'out/ssh.bin', top + 'usr/bin/ssh-keygen')       # it goes by its name
+        for other in ('scp', 'sftp'): put(f'#!/usr/bin/ssh --as-{other}\n', f'{top}usr/bin/{other}')    # and ssh is these too
+        for other in ('sshd', 'sftp-server'): put(root / f'out/{other}.bin', f'{top}usr/lib/macbash/{other}')     # for Terminal's menu SSH
 
 def put_clang(put, top):
-    """clang, cc (tools/cc.sh), and the headers and libraries of C programs."""
+    """clang, cc (tools/cc.sh), the headers and libraries of C and C++ programs, and CMake."""
+    put_cmake(put, top)
     for name in ('clang', 'pef-ld'): put(root / f'host/mac/{name}.bin', f'{top}usr/bin/{name}')
     put((root / 'tools/cc.sh').read_text(), top + 'usr/bin/cc'); put('#!/usr/bin/bash\nexec /usr/bin/cc --c++ "$@"\n', top + 'usr/bin/c++')
     put(root / 'out/ar.bin', top + 'usr/bin/ar'); put('#!/usr/bin/sh\nexec ar s "$@"\n', top + 'usr/bin/ranlib')
@@ -119,9 +143,18 @@ def put_cmake(put, top):
     for name in ('Modules', 'Templates'): put(root / 'ports/cmake' / name, share + name)
     for name in ('hello-cmake', 'shapes-cmake'): put(root / 'examples' / name, f'{top}home/mac/{name}')
 
-def put_rust(put, programs, libraries):
-    for name in ('cargo', 'rustc', 'pef-ld'): put(root / f'host/mac/{name}.bin', programs + name)
-    for name in ('sysroot', 'maclib', 'toolbox'): put(root / 'host/mac' / name, libraries + name)
+def put_rust(put, top):
+    mac = root / 'host/mac'
+    for name in ('cargo', 'rustc', 'pef-ld'): put(mac / f'{name}.bin', f'{top}usr/bin/{name}')
+    for name in ('sysroot', 'maclib', 'toolbox', 'config.toml'): put(mac / name, f'{top}usr/lib/rust/{name}')
+    put(mac / 'config.toml', top + 'home/mac/.cargo/config.toml'); put(mac / 'window', top + 'home/mac/window')
+    put(root / 'tools/rust.sh', top + 'etc/profile.d/rust.sh')
+
+def about(put, folder, file, title, text='', *more):
+    """Writes the file that tells the installer of a folder of the disk (installer/installer.c), with the space that it takes."""
+    kb = sum((f.stat().st_size + 4095) // 4096 * 4 for f in (put.mount / folder).rglob('*') if f.is_file())
+    (put.mount / file).write_text('\n'.join([f'title {title}', *([f'about {text}'] if text else []), f'size {kb}', *more, '']))
+    return kb
 
 def put_ssh(put, keys, top='ssh/'):
     """All that "sshd install" needs."""

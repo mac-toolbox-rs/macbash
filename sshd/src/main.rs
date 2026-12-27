@@ -14,6 +14,7 @@ mod connection;
 mod install;
 mod main_thread;
 mod session;
+mod setup;
 mod system;
 
 use std::io::ErrorKind;
@@ -84,6 +85,10 @@ impl Caller {
 }
 
 fn run() -> Result<(), String> {
+    // A disk's name may have letters that are not UTF-8.
+    if std::env::args_os().nth(1).is_some_and(|a| a == "setup") {
+        return setup::run(&std::env::args_os().skip(2).collect::<Vec<_>>());
+    }
     let mut args = std::env::args().skip(1);
     let first = args.next();
     match first.as_deref() {
@@ -95,11 +100,7 @@ fn run() -> Result<(), String> {
     if first.as_deref() == Some("install") {
         let mut rest: Vec<String> = args.collect();
         let start = rest.iter().position(|a| a == "--start").map(|at| rest.remove(at)).is_some();
-        let unix = rest.iter().position(|a| a == "--unix").map(|at| {
-            rest.remove(at);
-            if at < rest.len() { rest.remove(at) } else { "Unix".into() }
-        });
-        install::install(rest.first().map_or("ssh", String::as_str), unix.as_deref())?;
+        install::install(rest.first().map_or("ssh", String::as_str))?;
         return if start { install::turn_on() } else { Ok(()) };
     }
     let config = config::Config::read(first)?;

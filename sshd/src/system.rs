@@ -3,6 +3,7 @@
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{self, Write};
+use std::os::unix::ffi::OsStrExt;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::path::Path;
 use std::process::{Child, Command};
@@ -159,7 +160,6 @@ pub fn on_terminal(command: &mut Command) {
 /// The folder that is "/" for the programs of this Mac (docs/layout.md), by its place on the disk.
 #[cfg(target_os = "macosclassic")]
 pub fn unix_root() -> Option<std::path::PathBuf> {
-    use std::os::unix::ffi::OsStrExt;
     unsafe extern "C" {
         fn mac_unix_root() -> *const libc::c_char;
     }
@@ -190,12 +190,25 @@ pub fn set_unix_root(path: &str) {
     unix_root_again();
 }
 
+/// The name and the home folder of who uses the Mac (docs/layout.md).
+pub fn user() -> (String, std::path::PathBuf) {
+    // SAFETY: the C library keeps the record, and its strings, until the next call.
+    unsafe {
+        let user = libc::getpwuid(libc::getuid());
+        let text = |t: *const libc::c_char| OsStr::from_bytes(std::ffi::CStr::from_ptr(t).to_bytes()).to_owned();
+        match user.as_ref() {
+            Some(u) => (text(u.pw_name).to_string_lossy().into_owned(), text(u.pw_dir).into()),
+            None => ("mac".into(), "/home/mac".into()),
+        }
+    }
+}
+
 fn for_home(c: &mut Command, home: &Path) {
     c.current_dir(home).env("HOME", home);
     if cfg!(target_os = "macosclassic") {
         let _ = std::fs::create_dir_all(home);
         // /etc/profile sets the rest
-        c.env("TMPDIR", "/tmp").env("PATH", "/usr/bin").env("USER", "mac").env("TERM_PROGRAM", "ssh");
+        c.env("TMPDIR", "/tmp").env("PATH", "/usr/bin").env("USER", user().0).env("TERM_PROGRAM", "ssh");
     }
 }
 

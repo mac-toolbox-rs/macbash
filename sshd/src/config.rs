@@ -8,7 +8,7 @@ const USAGE: &str = "usage: sshd [FOLDER]
   FOLDER has host_key (an ed25519 key made by ssh-keygen), authorized_keys (the ssh-ed25519
   keys that may log in, with those in .ssh/authorized_keys of the home) and settings, with lines like these:
     root /Work/Unix        the folder that is \"/\" for the programs, where the Mac has no other
-    home /Work/me          where a session begins; default on a Mac: /home/mac
+    home /Work/me          where a session begins; default on a Mac: the user's, /home/NAME
     shell /usr/bin/bash    that is the default
     sftp /Work/sftp        the program for SFTP; default: sftp-server in FOLDER
     log /Work/log.txt      default: /var/log/sshd.log on a Mac, else log.txt in FOLDER; - is standard
@@ -20,10 +20,11 @@ const USAGE: &str = "usage: sshd [FOLDER]
   Without FOLDER, on a Mac: the folder \"SSH Server\" in Preferences.
        sshd on | off | status
   Turns the server of this Mac on (now, and each time the Mac starts) or off, or tells which it is.
-       sshd install [--start] [--unix UNIX] [FOLDER]
+       sshd install [--start] [FOLDER]
   Makes the server start with this Mac, and with --start also now. FOLDER (default: ssh) has sshd and sftp-server, and
-  may have host_key, authorized_keys and settings to add. Without a host_key one is made. With --unix, the folder UNIX is first
-  copied to the startup disk, as \"Unix\", and becomes \"/\" for the programs.";
+  may have host_key, authorized_keys and settings to add. Without a host_key one is made.
+       sshd setup --to FOLDER --user NAME [--package NAME ...] FILES
+  Copies MacBash from its disk: what the window of Install MacBash does before it sets up keys and the server.";
 
 pub struct Config {
     pub address: String,
@@ -72,7 +73,7 @@ impl Config {
             crate::install::tidy();
         }
 
-        let home = path("home").or_else(|| on_mac.then(|| "/home/mac".into()));
+        let home = path("home").or_else(|| on_mac.then(|| crate::system::user().1));
         let home = home.ok_or_else(|| format!("{} does not say home", file.display()))?;
         let port = match get("port") {
             Some(p) => p.parse().map_err(|_| format!("{}: port {p}", file.display()))?,
@@ -120,8 +121,8 @@ fn may(lists: &[PathBuf]) -> Vec<[u8; 32]> {
 pub fn key_count(folder: &Path) -> usize {
     let text = std::fs::read(folder.join("settings")).unwrap_or_default();
     let settings = settings(&String::from_utf8_lossy(&text).replace('\r', "\n")).unwrap_or_default();
-    let home = settings.iter().rev().find(|(n, _)| n == "home").map_or("/home/mac", |(_, v)| v.as_str());
-    may(&lists(folder, Path::new(home))).len()
+    let home = settings.iter().rev().find(|(n, _)| n == "home").map_or_else(|| crate::system::user().1, |(_, v)| v.into());
+    may(&lists(folder, &home)).len()
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, String> {

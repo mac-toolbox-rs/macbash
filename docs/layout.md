@@ -1,6 +1,6 @@
 # Folder layout
 
-Built on 2026-12-24 as proposed. `tools/install-disk.py` installs it.
+Built on 2026-12-24 as proposed. `tools/install-disk.py` makes the disk that installs it.
 
 ## The idea
 
@@ -20,8 +20,9 @@ where they are:
 | `/dev/null`, `/dev/tty` | in the C library, as now |
 | `/Volumes/NAME`, `/NAME` | the disks. `/Macintosh HD/…` keeps working; a disk called `usr` is only at `/Volumes/usr` |
 
-The folder is `Unix` on the startup disk by default, and can be renamed or moved. `Terminal` and a `Read Me` are at its top, for the
-Finder.
+The folder is `Unix` on the startup disk by default; the installer asks for the place, and the folder can be renamed or moved later. A `Read Me` is
+at its top, for the Finder. Terminal is in the Applications folder (since 2026-12-27), and `usr:lib:macbash:Terminal` is an alias of it, for
+a `bash` that is opened in the Finder.
 
 ## How a program finds the root
 
@@ -36,17 +37,17 @@ are built with it, Rust's `std` included, and not only in the shell.
 
 ## Homes and Multiple Users
 
-- **Multiple Users off, or the owner:** `/home/mac` is `Unix:home:mac`.
+- **Multiple Users off, or the owner:** `/home/NAME` is `Unix:home:NAME`. NAME is chosen in the installer and is the first one in `/etc/passwd`;
+  without that file it is `mac`.
 - **Another user, with Multiple Users on:** `/home/NAME` is a folder `Unix` in the user's own folder (`Users:NAME`), because limited
   users can write only there.
 - A home has `.profile`, `.bashrc`, `.cargo`, `.ssh` and `bin` (first in `PATH`).
 - `PATH` is `$HOME/bin:/usr/local/bin:/usr/bin`.
 
-Not tried on Mac OS 9 yet: a login as another user of Multiple Users. The simulator's test (`tests/root.c` in the SDK) has it. The SSH
-server always uses `/home/mac`.
+Not tried on Mac OS 9 yet: a login as another user of Multiple Users. The simulator's test (`tests/root.c` in the SDK) has it, but on Mac OS 9 that
+test fails (2026-12-27, also before the change of that day): `getcwd` gives the long path of such a home, and `ls /home` does not show it. The SSH
+server uses the home of who uses the Mac when it starts, before a login: the owner's.
 
 ## From the folder `brush`
 
-Until 2026-12-24 everything was in a folder `brush`. The installer copies from it to `/home/mac`: the user's files, own programs in
-`bin`, `bashrc` as `.bashrc`, and cargo's crates to `.cargo`. It leaves the folder `brush` as it is, to be thrown away by hand. `cargo`,
-`rustc` and `pef-ld` are not taken: the old ones do not know `/usr`, so `Install Rust` has to be opened again.
+Until 2026-12-24 everything was in a folder `brush`. The installers of 2026-12-24 to 2026-12-26 copied the user's files from it; `Install MacBash` does not.

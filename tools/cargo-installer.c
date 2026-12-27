@@ -19,7 +19,7 @@ static int install(void) {
   pid_t child;
   int err, status;
   if (!mac_unix_root())
-    return puts("This Mac has no Unix folder yet. Install bash first, from its own disk."), 1;
+    return puts("This Mac has no Unix folder yet. Open Install MacBash first, on its own disk."), 1;
   if (!getcwd(here, sizeof here) || !user || chdir(user->pw_dir) != 0)
     return puts("Can't find your home folder. Open Terminal once, and then this again."), 1;
   snprintf(shell, sizeof shell, "%s/shell", here);

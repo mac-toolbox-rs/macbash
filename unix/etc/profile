@@ -1,6 +1,10 @@
 # For every user, when a session begins. Your own settings go into .profile and .bashrc in your home folder.
 export PATH="$HOME/bin:/usr/local/bin:/usr/bin" TMPDIR=/tmp SHELL=/usr/bin/bash
-export EDITOR=nano PAGER=less
+# The first of these that is installed
+for EDITOR in nano vi ""; do [ ! -e "/usr/bin/$EDITOR" ] || break; done
+for PAGER in less cat; do [ ! -e "/usr/bin/$PAGER" ] || break; done
+[ -n "$EDITOR" ] || unset EDITOR
+export EDITOR PAGER
 # "git pull" merges without asking for a message.
 export GIT_MERGE_AUTOEDIT=no
 

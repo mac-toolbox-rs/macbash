@@ -1066,7 +1066,7 @@ static void new_session(void) {
   err = start_shell(s);
   if (err) {
     snprintf(text, sizeof text, "Can't start bash: %s\r\n\r\n%s", strerror(err),
-             err == ENOENT   ? "The program bash must be in the folder usr:bin beside Terminal."
+             err == ENOENT   ? "The folder Unix is missing. Open Install MacBash on its disk."
              : err == ENOMEM ? "There is not enough memory. Close another session or quit a program."
                              : "Close this window, and try File > New again.");
     say(s, text);

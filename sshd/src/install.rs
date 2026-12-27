@@ -37,13 +37,13 @@ pub fn status() -> Result<(), String> {
 }
 
 #[cfg(not(target_os = "macosclassic"))]
-pub fn install(_: &str, _: Option<&str>) -> Result<(), String> {
+pub fn install(_: &str) -> Result<(), String> {
     Err("install is for Mac OS 9".into())
 }
 
 /// A folder of the system that is running, by the Folder Manager's name for it.
 #[cfg(target_os = "macosclassic")]
-fn system_folder(kind: &[u8; 4]) -> Result<PathBuf, String> {
+pub fn system_folder(kind: &[u8; 4]) -> Result<PathBuf, String> {
     on_main_thread(|| find_system_folder(kind))
 }
 
@@ -205,19 +205,12 @@ pub fn status() -> Result<(), String> {
     Ok(())
 }
 
-/// The programs of the folder that is "/", from its top: an update may have put them aside.
-#[cfg(target_os = "macosclassic")]
-const PROGRAMS: [&str; 27] = ["usr/bin/file", "usr/bin/less", "usr/bin/vi", "usr/bin/bzip2", "usr/bin/xz", "usr/bin/curl", "usr/lib/macbash/sshd", "usr/lib/macbash/sftp-server", "usr/bin/nano", "usr/bin/awk", "usr/bin/gzip", "usr/bin/make", "usr/bin/patch", "usr/lib/macbash/utils", "usr/bin/ssh", "usr/bin/ssh-keygen", "Terminal", "usr/bin/bash", "usr/bin/fetch", "usr/bin/git", "usr/bin/git-upload-pack", "usr/bin/git-receive-pack",
-    "usr/bin/git-upload-archive", "usr/bin/cargo", "usr/bin/rustc", "usr/bin/pef-ld", "usr/lib/git-core/git-remote-http"];
-
 /// When the Mac starts: removes the programs that were put aside, and what is in /tmp.
 #[cfg(target_os = "macosclassic")]
 pub fn tidy() {
     use std::fs;
     let Some(root) = crate::system::unix_root() else { return };
-    for program in PROGRAMS {
-        let _ = fs::remove_file(aside(&root.join(program)));
-    }
+    remove_asides(&root);
     for item in fs::read_dir(root.join("tmp")).into_iter().flatten().flatten() {
         let _ = if item.path().is_dir() { fs::remove_dir_all(item.path()) } else { fs::remove_file(item.path()) };
     }
@@ -225,88 +218,52 @@ pub fn tidy() {
 #[cfg(not(target_os = "macosclassic"))]
 pub fn tidy() {}
 
+/// Where programs are.
 #[cfg(target_os = "macosclassic")]
-fn aside(program: &Path) -> PathBuf {
+fn program_folders(root: &Path) -> Vec<PathBuf> {
+    let mut all: Vec<PathBuf> = ["", "usr/bin", "usr/lib/macbash", "usr/lib/git-core"].iter().map(|f| root.join(f)).collect();
+    all.extend(system_folder(b"apps").ok());
+    all
+}
+
+/// The programs that an update has put aside, because they ran.
+#[cfg(target_os = "macosclassic")]
+pub fn asides(root: &Path) -> Vec<PathBuf> {
+    let items = program_folders(root).into_iter().filter_map(|f| std::fs::read_dir(f).ok()).flatten().flatten().map(|i| i.path());
+    items.filter(|p| p.file_name().and_then(|n| n.to_str()).and_then(|n| n.strip_prefix("old ")).is_some_and(|n| p.with_file_name(n).is_file()) && p.is_file()).collect()
+}
+
+#[cfg(target_os = "macosclassic")]
+pub fn remove_asides(root: &Path) {
+    for old in asides(root) {
+        let _ = std::fs::remove_file(old);
+    }
+}
+
+#[cfg(target_os = "macosclassic")]
+pub fn aside(program: &Path) -> PathBuf {
     program.with_file_name(format!("old {}", program.file_name().unwrap_or_default().display()))
 }
 
 /// Text with a Unix line's end, "" when there is no file.
 #[cfg(target_os = "macosclassic")]
-fn text_of(file: &Path) -> String {
+pub fn text_of(file: &Path) -> String {
     std::fs::read(file).map(|b| String::from_utf8_lossy(&b).replace('\r', "\n")).unwrap_or_default()
 }
 
 #[cfg(target_os = "macosclassic")]
-fn write(file: &Path, text: &str) -> Result<(), String> {
+pub fn write(file: &Path, text: &str) -> Result<(), String> {
     std::fs::write(file, text).map_err(|e| format!("{}: {e}", file.display()))
 }
 
-/// Copies the folder `from` to the startup disk as "Unix", and makes it "/" for every program.
+/// Makes the alias file `file` for a folder or a program. `kind` is the type and creator of such an alias: b"fdrpMACS" for a folder.
 #[cfg(target_os = "macosclassic")]
-fn install_unix(from: &Path) -> Result<(), String> {
-    use std::fs;
-    let preferences = system_folder(b"pref")?;
-    let disk: PathBuf = preferences.components().take(2).collect();
-    // The folder may have another name or place by now.
-    let to = crate::system::unix_root().unwrap_or_else(|| disk.join("Unix"));
-    println!("Copying to {}", to.display());
-    copy_all(from, &to, "")?;
-    for folder in ["etc", "tmp", "var/log", "usr/local/bin", "usr/local/lib", "home/mac/bin"] {
-        fs::create_dir_all(to.join(folder)).map_err(|e| format!("{}/{folder}: {e}", to.display()))?;
-    }
-    let old = disk.join("brush");
-    if old.join("bin").is_dir() && !to.join("home/mac/.profile").exists() {
-        println!("Copying your files from {}", old.display());
-        take_old(&old, &to.join("home/mac"))?;
-        println!("{} is as it was. Delete it when you miss nothing.", old.display());
-    }
-    make_alias(&to, &preferences.join("Unix Root"))?;
-    crate::system::unix_root_again();
-    println!("Programs see it as \"/\".");
-    Ok(())
-}
-
-/// Copies what is the user's from the folder that this software had until 2026-12-24 to the home folder. Its .profile
-/// comes last: without it, this has not been done, or it was interrupted and begins again.
-#[cfg(target_os = "macosclassic")]
-fn take_old(old: &Path, home: &Path) -> Result<(), String> {
-    use std::fs;
-    let not_theirs = ["Terminal", "bin", "rust", "ssh", "tmp", "cargo-home", "bashrc", "brushrc", "brush"];
-    let programs = ["bash", "brush", "fetch", "cargo", "rustc", "pef-ld"];
-    let take = |from: &Path, to: &Path, leave: &[&str]| -> Result<(), String> {
-        for item in fs::read_dir(from).into_iter().flatten().flatten() {
-            let name = item.file_name();
-            let text = name.to_string_lossy();
-            if leave.contains(&&*text) || text.starts_with("old ") {
-                continue;
-            }
-            if item.path().is_dir() { copy_all(&item.path(), &to.join(&name), "")? } else { copy(&item.path(), &to.join(&name))? }
-        }
-        Ok(())
-    };
-    take(old, home, &not_theirs)?;
-    take(&old.join("bin"), &home.join("bin"), &programs)?;
-    // The crates that cargo fetched. What it compiled has the old paths in it.
-    if old.join("cargo-home").is_dir() {
-        fs::create_dir_all(home.join(".cargo")).map_err(|e| e.to_string())?;
-        take(&old.join("cargo-home"), &home.join(".cargo"), &["build", "config.toml", "env"])?;
-    }
-    let rc = [old.join("bashrc"), old.join("brushrc")];
-    let rc: String = rc.iter().find(|f| f.exists()).map(|f| text_of(f)).unwrap_or_default();
-    // cargo's folder has another place now, and /usr/bin/cargo its own settings
-    let rc: String = rc.lines().filter(|l| !l.contains("cargo-home")).map(|l| format!("{l}\n")).collect();
-    write(&home.join(".bashrc"), &rc)?;
-    copy(&home.join("../../etc/skel/.profile"), &home.join(".profile"))
-}
-
-/// Makes the alias file `file` for a folder.
-#[cfg(target_os = "macosclassic")]
-fn make_alias(folder: &Path, file: &Path) -> Result<(), String> {
-    on_main_thread(|| write_alias(folder, file))
+pub fn make_alias(item: &Path, file: &Path, kind: &[u8; 8]) -> Result<(), String> {
+    on_main_thread(|| write_alias(item, file, u64::from_be_bytes(*kind)))
 }
 
 #[cfg(target_os = "macosclassic")]
-fn write_alias(folder: &Path, file: &Path) -> Result<(), String> {
+fn write_alias(item: &Path, file: &Path, kind: u64) -> Result<(), String> {
     use std::os::unix::ffi::OsStrExt;
     type Handle = *mut *mut u8;
     #[repr(C)]
@@ -338,9 +295,9 @@ fn write_alias(folder: &Path, file: &Path) -> Result<(), String> {
     };
     let failed = |what: &str, err: i16| Err(format!("{}: {what} ({err})", file.display()));
     let _ = std::fs::remove_file(file);
-    let (target, err) = spec(folder);
+    let (target, err) = spec(item);
     if err != 0 {
-        return failed("no such folder", err);
+        return failed("nothing to make an alias of", err);
     }
     let (new, err) = spec(file);
     if err != 0 && err != NOT_FOUND {
@@ -354,7 +311,7 @@ fn write_alias(folder: &Path, file: &Path) -> Result<(), String> {
         if err != 0 {
             return failed("no alias", err);
         }
-        FSpCreateResFile(&raw const new, u32::from_be_bytes(*b"MACS"), u32::from_be_bytes(*b"fdrp"), -1);
+        FSpCreateResFile(&raw const new, kind as u32, (kind >> 32) as u32, -1);
         let open = FSpOpenResFile(&raw const new, 3);
         if open == -1 {
             return failed("not made", ResError());
@@ -371,7 +328,7 @@ fn write_alias(folder: &Path, file: &Path) -> Result<(), String> {
 }
 
 #[cfg(target_os = "macosclassic")]
-pub fn install(from: &str, unix: Option<&str>) -> Result<(), String> {
+pub fn install(from: &str) -> Result<(), String> {
     use std::fs;
     let from = std::path::absolute(from).map_err(|e| e.to_string())?;
     let names = ["sshd", "sftp-server"];
@@ -380,11 +337,8 @@ pub fn install(from: &str, unix: Option<&str>) -> Result<(), String> {
             return Err(format!("{} has no {name}", from.display()));
         }
     }
-    if let Some(unix) = unix {
-        install_unix(&std::path::absolute(unix).map_err(|e| e.to_string())?)?;
-    }
     if crate::system::unix_root().is_none() {
-        return Err("this Mac has no Unix folder yet: name one with --unix".into());
+        return Err("this Mac has no Unix folder yet: install MacBash".into());
     }
     let to = system_folder(b"pref")?.join(NAME);
     let server = system_folder(b"extn")?.join(NAME);
@@ -444,7 +398,7 @@ pub fn install(from: &str, unix: Option<&str>) -> Result<(), String> {
 }
 
 #[cfg(target_os = "macosclassic")]
-fn copy(from: &Path, to: &Path) -> Result<(), String> {
+pub fn copy(from: &Path, to: &Path) -> Result<(), String> {
     let mut done = std::fs::copy(from, to);
     // A read-only file is locked on the Mac. This one is from an installation before.
     if done.as_ref().is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied) && to.is_file() {
@@ -458,22 +412,4 @@ fn copy(from: &Path, to: &Path) -> Result<(), String> {
         done = std::fs::rename(to, aside(to)).and_then(|()| std::fs::copy(from, to));
     }
     done.map(|_| ()).map_err(|e| format!("{} to {}: {e}", from.display(), to.display()))
-}
-
-/// Copies a folder's files into another folder. `at` is its place in the first one, for the settings in etc: those
-/// stay as they are.
-#[cfg(target_os = "macosclassic")]
-fn copy_all(from: &Path, to: &Path, at: &str) -> Result<(), String> {
-    let error = |e: std::io::Error| format!("{}: {e}", from.display());
-    std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
-    for item in std::fs::read_dir(from).map_err(error)? {
-        let item = item.map_err(error)?;
-        let target = to.join(item.file_name());
-        if item.path().is_dir() {
-            copy_all(&item.path(), &target, &format!("{at}{}/", item.file_name().to_string_lossy()))?;
-        } else if !(at.starts_with("etc/") && target.exists()) {
-            copy(&item.path(), &target)?;
-        }
-    }
-    Ok(())
 }

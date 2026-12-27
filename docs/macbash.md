@@ -118,10 +118,12 @@ Rust's std is inside it. MacBash is only found when it is there: paths such as `
 
 ## The installer
 
-A Mac application on the CD, with the Mac's own controls: welcome, licence, **Easy Install** (the defaults) or **Custom Install** (a list
-with boxes, sizes and an explanation of each), the disk, a bar while it copies, and "Remove". It checks the system version, the memory, the space and that
-the disk is Mac OS Extended (long names) before it begins. An update keeps `/home`, `/usr/local` and changed files in `/etc`. The CD has the packages, so it needs
-no network. The disks `Install bash` and `Install Rust` of today do the same without choices.
+*Built on 2026-12-27*: `Install MacBash`, a Mac application in the style of Apple's installers, one step on each page (README.md, "Installing"). **Decided by
+the user:** it asks for the place of the folder `Unix`, the user name, the SSH server and keys, and has a list of the utilities to check; it does
+not offer C, C++ and Rust; Terminal goes to the Applications folder; the last page has Restart. An update keeps `/home`, `/usr/local` and the files in
+`/etc`. `Install Rust` is still a disk of its own.
+
+Not there yet: a licence page, removing, and utilities from packages of `macpak` instead of folders on the disk.
 
 ## Milestones
 
@@ -130,7 +132,7 @@ no network. The disks `Install bash` and `Install Rust` of today do the same wit
    builds a program from a tarball with clang. The tools: *done on 2026-12-24*. Still open: pipelines whose parts run beside each other.
 3. **Work in it**: nano (*done on 2026-12-24*), vi, less, and Terminal with scrolling back and windows of any size (*done on 2026-12-24*).
 4. **Packages**: the format, the manager, the repository with its build on GitHub.
-5. **The CD**: the installer, with everything above as packages.
+5. **The CD**: the installer (*done on 2026-12-27*), with everything above as packages.
 6. **Network tools**: `ssh` with passwords, `scp`, `sftp` (*done on 2026-12-24*); `curl` (*done*); other kinds of keys.
 7. **rustup**: the `toolchain` repository has a rustup channel for other computers. It needs builds of `rustc` and `cargo` that run on the Mac in
    it, and `rustup` ported (it wants links for `cargo` and `rustc`: the one-line scripts do).

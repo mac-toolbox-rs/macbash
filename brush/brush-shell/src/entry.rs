@@ -199,7 +199,8 @@ pub fn run() {
     #[cfg(target_os = "macosclassic")]
     // (A program that starts it without any, as `bash < script`, is its parent. The Finder is none.)
     if args.len() < 2 && !as_sh && std::os::unix::process::parent_id() == 1 {
-        // The windows are Terminal's, at the top of the folder that is "/" (docs/layout.md). It starts this program
+        // The windows are Terminal's: usr/lib/macbash has the installer's alias of it (docs/layout.md), and without one it is at the top of the
+        // folder that is "/". It starts this program
         // again in each of them. Without that folder's alias, it is the one above usr/bin, where the Finder starts this.
         use std::os::unix::ffi::OsStrExt as _;
         unsafe extern "C" {
@@ -216,12 +217,16 @@ pub fn run() {
         }
         let top = unsafe { mac_unix_root().as_ref().map(|p| std::ffi::CStr::from_ptr(p)) };
         let top = top.map(|p| std::path::Path::new(std::ffi::OsStr::from_bytes(p.to_bytes())));
-        if let Some(terminal) = top.map(|top| top.join("Terminal")) {
+        for terminal in top.into_iter().flat_map(|top| [top.join("usr/lib/macbash/Terminal"), top.join("Terminal")]) {
             if terminal.exists() && brush_core::sys::process::open(Some(&terminal), &[]).is_ok() {
                 std::process::exit(0);
             }
         }
-        for (k, v) in [("HOME", "/home/mac"), ("TERM", "dumb"), ("NO_COLOR", "1"), ("PATH", "/usr/bin"), ("USER", "mac")] {
+        let (user, home) = unsafe {
+            let text = |t: *const std::ffi::c_char| std::ffi::CStr::from_ptr(t).to_string_lossy().into_owned();
+            libc::getpwuid(libc::getuid()).as_ref().map_or_else(|| ("mac".into(), "/home/mac".into()), |u| (text(u.pw_name), text(u.pw_dir)))
+        };
+        for (k, v) in [("HOME", &*home), ("TERM", "dumb"), ("NO_COLOR", "1"), ("PATH", "/usr/bin"), ("USER", &*user)] {
             unsafe { std::env::set_var(k, v) };
         }
         args = ["bash", "--login", "--no-config", "-i"].map(String::from).to_vec();
