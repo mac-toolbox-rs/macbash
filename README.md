@@ -60,6 +60,11 @@ draw for the new size at once. What has scrolled off stays, about 4000 lines in 
 oldest and Shift-End for the last lines. Typing goes back to the prompt. While a full-screen program runs, those keys go to it. `clear` cleans the screen, and
 `printf '\e[3J'` forgets the older lines.
 
+The text is Monaco, in the system's size: that of the Views Font (for lists and icons) in the control panel Appearance, under Fonts, which is 10
+unless you change it. Terminal follows a change there at once. The menu Size has other sizes, 9 to 36 points, and Larger and Smaller (Command-+
+and Command--); Same as System goes back. The choice is for all windows and is remembered, in the file `Terminal Preferences` in the
+Preferences folder. A window keeps its columns and rows; when they don't fit on the screen in large letters it gets fewer, until they fit again.
+
 **Text files**: the tools end lines as Unix does (LF), and the Mac's programs with CR, so SimpleText shows a box at each line end.
 `unix2mac FILE...` changes a file for SimpleText, `mac2unix` back.
 
@@ -300,6 +305,12 @@ the environment makes each program print its use when it ends.
 - In Ptolemy, a very large program (`clang`, 104 MB) that is started straight from an inserted disk image freezes the Mac. Copy it to
   the hard disk first, as the installers do.
 - QEMU cannot restart a Mac: its firmware hangs. `run.py --window` and `--no-window` start QEMU anew instead.
+
+## Checked on 2026-12-27, the size of Terminal's text (Mac OS 9.2.1 in QEMU, 640 by 480)
+
+Sizes 9, 10, 12, 14, 18, 24 and 36 from the menu and the keys, with `fetch`'s colors, two windows, `nano` and selected text; 80 by 24 again after large letters;
+nothing left on the screen after `clear`; the size remembered after Quit; another size in Appearance while Terminal was open, in the background too.
+`tests/terminal-text.py`. Not in Ptolemy.
 
 ## Checked on 2026-12-25, all programs over mac-sdk 6f95a33 (Mac OS 9.2.1 in QEMU)
 

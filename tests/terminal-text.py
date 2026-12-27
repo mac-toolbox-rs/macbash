@@ -24,6 +24,8 @@ static void RGBBackColor(void *c) { (void)c; }
 #define MoveTo(x, y) ((void)(x), (void)(y))
 #define DrawText(t, a, n) ((void)(t), (void)(a), (void)(n))
 #define FrameRect(r) ((void)(r))
+#define EraseRect(r) ((void)(r))
+#define ClipRect(r) ((void)0)
 #define SetRect(r, a, b, c, d) ((void)(r))
 #define SetPort(w) ((void)(w))
 #define SetWTitle(w, t) ((void)(w))

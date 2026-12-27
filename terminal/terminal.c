@@ -6,9 +6,11 @@
  * The state is in static memory. The text of a session is in two blocks of its own: the screen, and what has scrolled
  * off its top, which is HISTORY bytes in every session, so windows that come and go leave no holes of odd sizes. */
 #include <AppleEvents.h>
+#include <Appearance.h>
 #include <Controls.h>
 #include <Dialogs.h>
 #include <Events.h>
+#include <Files.h>
 #include <Folders.h>
 #include <Fonts.h>
 #include <Memory.h>
@@ -39,9 +41,10 @@
 enum { COLS = 80, ROWS = 24, MARGIN = 4, SESSIONS = 12, NOTES = 16 };    /* COLS, ROWS: of a new window */
 enum { LEAST_COLS = 20, LEAST_ROWS = 4, MOST_COLS = 320, MOST_ROWS = 200, BAR = 15 };
 enum { HISTORY = 200 * 1024 };  /* about 4000 lines */
-enum { M_APPLE = 128, M_FILE, M_EDIT, M_WINDOW, M_SSH };
+enum { M_APPLE = 128, M_FILE, M_EDIT, M_WINDOW, M_SSH, M_SIZE };
 enum { F_NEW = 1, F_CLOSE, F_QUIT = 4 };
 enum { E_UNDO = 1, E_CUT = 3, E_COPY, E_PASTE, E_CLEAR, E_ALL = 8 };
+enum { Z_SYSTEM = 1, Z_FIRST = 3 };     /* then the sizes, a line, Larger and Smaller */
 enum { S_ENABLE = 1, S_INSTALL, S_ALLOW = 4, S_KEYS = 6, S_TAKE, S_COPY };
 
 /* A cell's look: a color (0 to 15) when COLOR is set, bold, inverse, and in the high byte the color behind it when
@@ -66,6 +69,7 @@ struct session {
   pid_t pid;
   unsigned long began;
   int cols, rows;
+  int want_cols, want_rows;     /* the size that the user gave it: with large letters fewer may fit on the screen */
   char *text;                   /* the screen, in MacRoman: rows of cols cells. The start of the block of all these: */
   unsigned short *look;
   char *was;                    /* what the window shows */
@@ -96,8 +100,11 @@ static size_t paste_at, paste_size;
 static struct session *paste_to;
 
 static QDGlobals screen;
-static MenuHandle file_menu, edit_menu, window_menu, ssh_menu;
-static int width, height, ascent, quitting, blink = 1;
+static MenuHandle file_menu, edit_menu, size_menu, window_menu, ssh_menu;
+static int width, height, ascent, leading, quitting, blink = 1;      /* of a character, in the size that is used now */
+static const short sizes[] = {9, 10, 12, 14, 18, 24, 36};
+enum { SIZES = sizeof sizes / sizeof *sizes, Z_LARGER = Z_FIRST + SIZES + 1, Z_SMALLER };
+static int chosen, size_now;    /* the size from the menu, 0: the system's; and the one that is used */
 static unsigned long blinked;
 
 /* The Unicode characters of MacRoman's 0x80 to 0xFF (Apple's ROMAN.TXT) */
@@ -265,6 +272,7 @@ static void draw_row(struct session *s, int v) {
   long number = s->pushed - s->back + v, row = number * s->cols;
   int r = (int)(v - s->back), c, first, last;
   short y = (short)(MARGIN + v * height);
+  Rect box, edge;
   if (r < 0) {
     fetch(&s->old, s->old.count - s->back + v, old_text, look, s->cols, NULL);
     text = old_text;
@@ -286,6 +294,22 @@ static void draw_row(struct session *s, int v) {
     ;
   memcpy(was + first, text + first, (size_t)(last - first));
   memcpy(was_look + first, look + first, (size_t)(last - first) * sizeof *look);
+  /* In some sizes letters reach a point into the next cell, or into the margin: those beside the change are drawn
+     again too, and what they have in the cells after them stays as it is. */
+  SetRect(&box, (short)(MARGIN + --first * width), y, (short)(MARGIN + ++last * width), (short)(y + height));
+  if (first < 0) {
+    first = 0;
+    SetRect(&box, MARGIN - 2, y, box.right, box.bottom);
+    SetRect(&edge, MARGIN - 2, y, MARGIN, box.bottom);
+    EraseRect(&edge);
+  }
+  if (last > s->cols) {
+    last = s->cols;
+    box.right = (short)(MARGIN + last * width + 2);
+    SetRect(&edge, (short)(box.right - 2), y, box.right, box.bottom);
+    EraseRect(&edge);
+  }
+  ClipRect(&box);
   for (c = first; c < last;) {
     int start = c, l = look[c];
     RGBColor ink = l & COLOR ? colors[l & 15] : black, paper = l & BACK ? papers[l >> 8 & 15] : white;
@@ -296,13 +320,17 @@ static void draw_row(struct session *s, int v) {
     TextMode(srcCopy);          /* with the background: no flicker */
     MoveTo((short)(MARGIN + start * width), (short)(y + ascent));
     DrawText((Ptr)text, (short)start, (short)(c - start));
+    if (leading) {              /* the letters' background does not reach to the next row */
+      Rect gap;
+      SetRect(&gap, (short)(MARGIN + start * width), (short)(y + height - leading), (short)(MARGIN + c * width), (short)(y + height));
+      EraseRect(&gap);
+    }
     if (l & BOLD) {             /* a second time, a point to the right: the width stays */
       TextMode(srcOr);
       MoveTo((short)(MARGIN + start * width + 1), (short)(y + ascent));
       DrawText((Ptr)text, (short)start, (short)(c - start));
     }
     if (l & FRAME) {
-      Rect box;
       SetRect(&box, (short)(MARGIN + start * width), y, (short)(MARGIN + c * width), (short)(y + height));
       RGBForeColor(&black);
       FrameRect(&box);
@@ -310,6 +338,7 @@ static void draw_row(struct session *s, int v) {
   }
   RGBForeColor(&black);
   RGBBackColor(&white);
+  ClipRect(&((WindowPtr)&s->record)->portRect);
 }
 
 static void draw(struct session *s) {
@@ -958,6 +987,15 @@ static short window_height(int rows) {
   return (short)(2 * MARGIN + rows * height);
 }
 
+/* How many characters fit on the screen, in a window at its top left */
+static void most(int *cols, int *rows) {
+  Rect all = screen.screenBits.bounds;
+  *cols = (all.right - all.left - 14 - window_width(0)) / width;
+  *rows = (all.bottom - all.top - LMGetMBarHeight() - 32 - window_height(0)) / height;
+  *cols = *cols < LEAST_COLS ? LEAST_COLS : *cols > MOST_COLS ? MOST_COLS : *cols;
+  *rows = *rows < LEAST_ROWS ? LEAST_ROWS : *rows > MOST_ROWS ? MOST_ROWS : *rows;
+}
+
 /* The box in the corner, without the line that DrawGrowIcon has for a second scroll bar */
 static void draw_corner(struct session *s) {
   WindowPtr w = (WindowPtr)&s->record;
@@ -972,13 +1010,20 @@ static void draw_corner(struct session *s) {
   DisposeRgn(was);
 }
 
+/* Where a window of so many points begins, at at if its end is on the screen then, but not before least */
+static int on_screen(int at, int points, int end, int least) {
+  if (at + points > end - 7)
+    at = end - 7 - points;
+  return at < least ? least : at;
+}
+
 static void new_session(void) {
   static int count;
   struct session *s = NULL;
   Rect bounds;
   Str255 title;
   char text[200];
-  int i, err, step;
+  int i, err, step, cols, rows, left, top;
   for (i = 0; i < SESSIONS && !s; i++)
     if (!sessions[i].used)
       s = &sessions[i];
@@ -988,13 +1033,20 @@ static void new_session(void) {
   }
   memset(s, 0, sizeof *s);
   step = count++ % 8 * 20;
-  if (!room_for(s, COLS, ROWS) || !(s->old.data = malloc(HISTORY))) {
+  most(&cols, &rows);
+  cols = cols < COLS ? cols : COLS;
+  rows = rows < ROWS ? rows : ROWS;
+  s->want_cols = COLS;
+  s->want_rows = ROWS;
+  if (!room_for(s, cols, rows) || !(s->old.data = malloc(HISTORY))) {
     free(s->look);
     alert(kAlertStopAlert, "\pThere is not enough memory for another window.", "Close a window, or quit a program.", NULL);
     return;
   }
   forget(&s->old);
-  SetRect(&bounds, (short)(8 + step), (short)(44 + step), (short)(8 + step + window_width(COLS)), (short)(44 + step + window_height(ROWS)));
+  left = on_screen(8 + step, window_width(cols), screen.screenBits.bounds.right, 7);
+  top = on_screen(44 + step, window_height(rows), screen.screenBits.bounds.bottom, LMGetMBarHeight() + 24);
+  SetRect(&bounds, (short)left, (short)top, (short)(left + window_width(cols)), (short)(top + window_height(rows)));
   title[0] = (unsigned char)sprintf((char *)title + 1, "bash %d", count);
   NewCWindow(&s->record, &bounds, title, false, 8 /* zoomDocProc */, (WindowPtr)-1, true, 0);
   s->used = 1;
@@ -1004,7 +1056,7 @@ static void new_session(void) {
   unknown(s);
   SetPort((WindowPtr)&s->record);
   TextFont(kFontIDMonaco);
-  TextSize(9);
+  TextSize((short)size_now);
   s->bar = NewControl((WindowPtr)&s->record, &bounds, "\p", false, 0, 0, 0, kControlScrollBarLiveProc, (long)s);
   if (s->bar) {
     place_bar(s);
@@ -1531,9 +1583,9 @@ static int save(void) {
 }
 
 static void form_menus(int on) {
-  MenuHandle others[] = {GetMenuHandle(M_APPLE), file_menu, window_menu, ssh_menu};
+  MenuHandle others[] = {GetMenuHandle(M_APPLE), file_menu, size_menu, window_menu, ssh_menu};
   int i;
-  for (i = 0; i < 4; i++)
+  for (i = 0; i < 5; i++)
     if (on)
       EnableItem(others[i], 0);
     else
@@ -1746,6 +1798,9 @@ static void enable(MenuHandle m, short item, int on) {
     DisableItem(m, item);
 }
 
+static void adjust_size_menu(void);
+static void size_item(short item);
+
 static void adjust_menus(void) {
   struct session *s = front();
   SInt32 offset;
@@ -1760,6 +1815,7 @@ static void adjust_menus(void) {
   enable(ssh_menu, S_TAKE, access(KEYGEN, F_OK) == 0);
   enable(ssh_menu, S_COPY, access(public_key(), F_OK) == 0);
   list_windows();
+  adjust_size_menu();
   enable(file_menu, F_NEW, room);
   enable(file_menu, F_CLOSE, s != NULL);
   enable(edit_menu, E_COPY, s && s->from != s->to);
@@ -1807,6 +1863,7 @@ static void menu(long choice) {
       all_dirty(s);
     }
     break;
+  case M_SIZE: size_item(item); break;
   case M_SSH: ssh(item); break;
   case M_WINDOW:
     if (item > 0 && item <= SESSIONS && listed[item - 1] && listed[item - 1]->used)
@@ -1828,7 +1885,7 @@ static void key(const EventRecord *ev) {
         type(s, "\003", 1);
     } else if (ev->what == keyDown) {
       adjust_menus();
-      menu(MenuKey((char)c));
+      menu(MenuKey((char)(c == '=' ? '+' : c)));        /* the same key, without Shift */
     }
     return;
   }
@@ -1960,8 +2017,11 @@ static void grow(struct session *s, Point where) {
   long size;
   SetRect(&limits, window_width(LEAST_COLS), window_height(LEAST_ROWS), (short)(window_width(MOST_COLS) + 1), (short)(window_height(MOST_ROWS) + 1));
   size = GrowWindow((WindowPtr)&s->record, where, &limits);
-  if (size)
+  if (size) {
     fit(s, (short)size, (short)(size >> 16));
+    s->want_cols = s->cols;
+    s->want_rows = s->rows;
+  }
 }
 
 /* The zoom box: as high and wide as the screen, and back */
@@ -1978,6 +2038,145 @@ static void zoom(struct session *s, short part) {
   EraseRect(&w->portRect);
   ZoomWindow(w, part, w == FrontWindow());
   fit(s, w->portRect.right - w->portRect.left, w->portRect.bottom - w->portRect.top);
+  s->want_cols = s->cols;
+  s->want_rows = s->rows;
+}
+
+/* ---- the size of the text ---- */
+
+/* The size for lists and icons in the control panel Appearance (Fonts): the one that the user sets for all programs */
+static int system_size(void) {
+#if !TARGET_CPU_68K
+  Str255 name;
+  SInt16 size = 0;
+  Style style;
+  if (GetThemeFont(kThemeViewsFont, smSystemScript, name, &size, &style) == noErr && size >= 6 && size <= 72)
+    return size;
+#endif
+  return 9;
+}
+
+static void measure(void) {
+  FontInfo fi;
+  GrafPort port;                /* no window may have one yet */
+  GrafPtr was;
+  GetPort(&was);
+  OpenPort(&port);
+  TextFont(kFontIDMonaco);
+  TextSize((short)size_now);
+  GetFontInfo(&fi);
+  width = CharWidth('M');       /* widMax is that of the widest one, of letters without a bitmap too */
+  ClosePort(&port);
+  SetPort(was);
+  ascent = fi.ascent;
+  leading = fi.leading;
+  height = fi.ascent + fi.descent + fi.leading;
+}
+
+/* Uses the size that is chosen, if it is another one now. The windows keep their columns and rows, as far as the
+   screen has room for them, and get back those that they lost when there is room again. */
+static void use_size(void) {
+  int size = chosen ? chosen : system_size(), i, cols, rows;
+  if (size == size_now)
+    return;
+  size_now = size;
+  measure();
+  most(&cols, &rows);
+  for (i = 0; i < SESSIONS; i++) {
+    struct session *s = &sessions[i];
+    WindowPtr w = (WindowPtr)&s->record;
+    Point at = {0, 0};
+    int left, top;
+    if (!s->used)
+      continue;
+    SetPort(w);
+    TextSize((short)size);
+    fit(s, window_width(s->want_cols < cols ? s->want_cols : cols), window_height(s->want_rows < rows ? s->want_rows : rows));
+    unknown(s);
+    LocalToGlobal(&at);
+    if (PtInRect(at, &screen.screenBits.bounds)) {      /* not on another screen */
+      left = on_screen(at.h, window_width(s->cols), screen.screenBits.bounds.right, 7);
+      top = on_screen(at.v, window_height(s->rows), screen.screenBits.bounds.bottom, LMGetMBarHeight() + 24);
+      if (left < at.h || top < at.v)
+        MoveWindow(w, (short)(left < at.h ? left : at.h), (short)(top < at.v ? top : at.v), false);
+    }
+  }
+}
+
+/* The file "Terminal Preferences" in the Preferences folder: "size 12" or "size system" */
+static short preferences(int write) {
+  FSSpec file;
+  short volume, ref = 0;
+  long id;
+  OSErr err;
+  if (FindFolder(kOnSystemDisk, kPreferencesFolderType, write ? kCreateFolder : kDontCreateFolder, &volume, &id))
+    return 0;
+  err = FSMakeFSSpec(volume, id, "\pTerminal Preferences", &file);
+  if (err == fnfErr && write)
+    err = FSpCreate(&file, 'bTrm', 'pref', smSystemScript);
+  if (err || FSpOpenDF(&file, write ? fsRdWrPerm : fsRdPerm, &ref))
+    return 0;
+  return ref;
+}
+
+static void load_preferences(void) {
+  char text[64];
+  long n = sizeof text - 1;
+  short ref = preferences(0);
+  int size;
+  if (!ref)
+    return;
+  FSRead(ref, &n, text);        /* eofErr: the file is shorter, as it should be */
+  FSClose(ref);
+  text[n > 0 ? n : 0] = 0;
+  if (sscanf(text, "size %d", &size) == 1 && size >= 6 && size <= 72)
+    chosen = size;
+}
+
+static void choose_size(int size) {
+  char text[64];
+  long n;
+  short ref;
+  chosen = size;
+  use_size();
+  ref = preferences(1);
+  if (!ref)
+    return;                     /* a locked disk: the size holds until Quit */
+  n = size ? sprintf(text, "size %d\r", size) : sprintf(text, "size system\r");
+  if (FSWrite(ref, &n, text) == noErr)
+    SetEOF(ref, n);
+  FSClose(ref);
+}
+
+static void size_item(short item) {
+  int i;
+  if (item == Z_SYSTEM) {
+    choose_size(0);
+  } else if (item == Z_LARGER) {
+    for (i = 0; i < SIZES - 1 && sizes[i] <= size_now; i++)
+      ;
+    if (sizes[i] > size_now)
+      choose_size(sizes[i]);
+  } else if (item == Z_SMALLER) {
+    for (i = SIZES - 1; i > 0 && sizes[i] >= size_now; i--)
+      ;
+    if (sizes[i] < size_now)
+      choose_size(sizes[i]);
+  } else if (item >= Z_FIRST && item < Z_FIRST + SIZES) {
+    choose_size(sizes[item - Z_FIRST]);
+  }
+}
+
+static void adjust_size_menu(void) {
+  Str255 text;
+  int i;
+  text[0] = (unsigned char)sprintf((char *)text + 1, "Same as System (%d)", system_size());
+  SetMenuItemText(size_menu, Z_SYSTEM, text);
+  CheckItem(size_menu, Z_SYSTEM, !chosen);
+  for (i = 0; i < SIZES; i++)
+    CheckItem(size_menu, (short)(Z_FIRST + i), chosen == sizes[i]);
+  enable(size_menu, Z_LARGER, size_now < sizes[SIZES - 1]);
+  enable(size_menu, Z_SMALLER, size_now > sizes[0]);
 }
 
 static void click(EventRecord *ev) {
@@ -2049,6 +2248,7 @@ static void event(EventRecord *ev) {
   case osEvt:
     if ((unsigned long)ev->message >> 24 == suspendResumeMessage) {
       activate(front(), ev->message & resumeFlag);
+      use_size();
       if ((ev->message & resumeFlag) && !FrontWindow())
         new_session();
     }
@@ -2071,7 +2271,6 @@ static pascal OSErr on_quit(const AppleEvent *ev, AppleEvent *reply, long ref) {
 }
 
 static void set_up(void) {
-  FontInfo fi;
   MenuHandle apple;
   int i;
   MaxApplZone();
@@ -2097,25 +2296,25 @@ static void set_up(void) {
   edit_menu = NewMenu(M_EDIT, "\pEdit");
   AppendMenu(edit_menu, "\p(Undo/Z;(-;(Cut/X;Copy/C;Paste/V;(Clear;(-;Select All/A");
   InsertMenu(edit_menu, 0);
+  size_menu = NewMenu(M_SIZE, "\pSize");
+  AppendMenu(size_menu, "\px;(-");
+  for (i = 0; i < SIZES; i++) {
+    Str255 text;
+    text[0] = (unsigned char)sprintf((char *)text + 1, "%d Point", sizes[i]);
+    AppendMenu(size_menu, text);
+  }
+  AppendMenu(size_menu, "\p(-;Larger/+;Smaller/-");
+  InsertMenu(size_menu, 0);
   window_menu = NewMenu(M_WINDOW, "\pWindow");
   InsertMenu(window_menu, 0);
   ssh_menu = NewMenu(M_SSH, "\pSSH");
   AppendMenu(ssh_menu, "\pEnable SSH Server;Install SSH Server\311;(-;Allow Public Key\311;(-;Generate Key Pair\311;Install Key Pair\311;Copy Public Key");
   InsertMenu(ssh_menu, 0);
   DrawMenuBar();
-  /* The size of a character, from a port that no window has yet */
-  {
-    GrafPort port;
-    OpenPort(&port);
-    TextFont(kFontIDMonaco);
-    TextSize(9);
-    GetFontInfo(&fi);
-    ClosePort(&port);
-    SetPort((GrafPtr)LMGetWMgrPort());
-  }
-  ascent = fi.ascent;
-  height = fi.ascent + fi.descent + fi.leading;
-  width = fi.widMax;
+  SetPort((GrafPtr)LMGetWMgrPort());
+  load_preferences();
+  size_now = chosen ? chosen : system_size();
+  measure();
   /* "/" is the folder that the installer has made an alias of (docs/layout.md), else the one that this program is in. */
   if (!mac_unix_root()) {
     char here[1024];
@@ -2131,11 +2330,15 @@ static void set_up(void) {
 int main(void) {
   EventRecord ev;
   int i, left;
-  unsigned long until;
+  unsigned long until, look = 0;
   set_up();
   while (!quitting) {
     int busy = serve();
     struct session *s = front();
+    if (TickCount() >= look) {  /* the system's size may be another one now */
+      use_size();
+      look = TickCount() + 60;
+    }
     if (s && s->active && TickCount() - blinked >= (unsigned long)GetCaretTime()) {
       blink = !blink;
       blinked = TickCount();
