@@ -218,6 +218,10 @@ impl Connection {
                 a.reject()?;
             }
             ServEvent::PasswordAuth(a) => {
+                // Not right after the last wrong one: the client is to hear that it was wrong.
+                if self.passwords >= LOGIN_PASSWORDS {
+                    return Err(sunset::Error::msg("too many passwords"));
+                }
                 self.tries += 1;
                 let who = config.login(a.username()?);
                 // "a test" is for the tests of the client (tests/client.py).
@@ -228,9 +232,6 @@ impl Connection {
                     a.allow()?;
                 } else {
                     a.reject()?;
-                    if self.passwords >= LOGIN_PASSWORDS {
-                        return Err(sunset::Error::msg("too many passwords"));
-                    }
                 }
             }
             ServEvent::PubkeyAuth(a) => {

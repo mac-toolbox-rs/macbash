@@ -11,4 +11,8 @@ Programs see this folder as "/":
   /var/log        what the SSH server has noted
 Your disks are in "/" too, for example "/Macintosh HD".
 
+Double-click a text file here or in your home to edit it in Terminal, with nano or vi. SimpleText shows boxes in such files, because Unix ends lines in another way.
+
+If this Mac has several users (Multiple Users), each has a home of their own, and can log in with ssh by their own name.
+
 You may move this folder to another place on the disk. Restart after that.

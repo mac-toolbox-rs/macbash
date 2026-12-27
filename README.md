@@ -130,14 +130,16 @@ with one step on each page:
 2. **Utilities**: a list to check. The shell, Terminal and about 100 utilities in one program are always installed; `git`, `ssh`, `curl`,
    `nano`, `vi`, `less`, `awk`, `make`, `patch`, `file`, `gzip`, `bzip2`, `xz` and `fetch` are choices (`PARTS` in `tools/disklib.py`).
    An update has those checked that are installed. Leaving one out does not remove it. The compilers are not on this disk.
-3. **User name**: by default the first name of the Mac's owner. It is the first line of `/etc/passwd`, from where `getpwuid` has it. An
+3. **User name**: by default the first name of the Mac's owner, for whom it is. The other users of Multiple Users have the names of their accounts. It is the first line of `/etc/passwd`, from where `getpwuid` has it. An
    update with another name renames the home folder.
 4. **SSH**, if chosen: the server on or off, a public key that may log in, and a key pair of your own: a new one, one from another computer
    (pasted or from a file), or none.
+5. **Other Users**, if Multiple Users has some who have logged in at the Mac before: who of them gets a key pair to log in with, and whether they may use their
+   Mac password. The private key is in `.ssh` in the user's home, for the user to take to the other computer.
 
 Nothing changes before the button Install. `sshd setup` (`sshd/src/setup.rs`) then copies, and tells the window how far it is. Terminal goes to
 the Applications folder; one in the folder `Unix`, where it was until 2026-12-27, moves there. A program that runs is put aside as `old NAME`
-until the next start of the server. The last page has Restart, which is needed only then.
+until the next start of the server. The last page has Copy Public Key, Quit and Restart, which is needed only then.
 
 ## The SSH server
 
@@ -166,7 +168,7 @@ computer that made the disk, and also takes connections on port 22 if others can
 folder, from where Mac OS starts it at each start, before the Finder. Its keys and settings are in the folder `SSH Server` in Preferences:
 
 - `authorized_keys`: who may log in. One `ssh-ed25519 ...` line for each key, as in `~/.ssh/id_ed25519.pub`. It is read at
-  each login. (On the disks of `make-disk.py` it is on the CD, which nothing can write to: make the disk again.) There are no passwords, and other kinds of keys do not work.
+  each login. (On the disks of `make-disk.py` it is on the CD, which nothing can write to: make the disk again.) The owner has no password here, and other kinds of keys do not work.
 - `host_key`: the key that says which Mac this is, made with `ssh-keygen -t ed25519 -N ""`. Whoever reads it can pass for this Mac.
 - `settings`: `home`, `shell`, `sftp`, `log`, `port`, `address` and `connect` (`sshd -h` explains them). It can be empty.
 
@@ -186,11 +188,25 @@ folder, from where Mac OS starts it at each start, before the Finder. Its keys a
 
 In the shell the same is `/usr/lib/macbash/sshd on`, `off`, `status` and `install --start /usr/lib/macbash`, and `ssh-keygen`, with `--allow FILE` and `--install FILE`.
 
+**Other users.** With Multiple Users on, each user logs in as themself: `ssh ann@mac`, or `boblee` for "Bob Lee", also while the owner uses the Mac.
+
+- **With a key** in the user's own `~/.ssh/authorized_keys` (`Users:Ann:Documents:Unix:.ssh`). `ssh-keygen --for /home/ann`, run by the owner, makes a pair and allows it;
+  the installer does this too.
+- **With the Mac password** of the account, unless `sshd passwords off`. Accounts without a password, and the owner, need a key. After ten wrong ones in a row the
+  server takes no password for five minutes. Mac OS keeps these passwords badly: it makes no difference between capital and small letters, and anyone who can read the owner's disk can
+  guess at them. So a key is better.
+- An account that may not log in at the Mac ("Can log in" in the control panel) can't here either. A user needs one login at the Mac first: Mac OS makes their folders then.
+- A session has the user's own home and programs. It can't read other homes or the system's Preferences, write outside the user's folder, `/tmp` and Shared
+  Documents, open Mac applications, or stop other users' programs. This keeps honest users apart. It is no wall: Mac OS 9 has none, and a program that
+  goes around our C library can do everything.
+- While a limited user is logged in at the Mac, Mac OS lets nobody write outside that user's folders, SSH sessions included.
+- `ps` shows only one's own programs; `ps -e` shows all.
+
 **Whole Mac files.** SFTP knows no resource forks and types. The server shows them as a file `._NAME` beside `NAME`, in
 the format (AppleDouble) that macOS uses. `tools/copy_mac.py` packs and unpacks them, so programs arrive ready to
 start; a plain `sftp` or `scp` of a program without its `._` file gives one that does not start.
 
-**Safety.** Mac OS 9 has no protection between programs or users: who logs in can do everything. It has no good
+**Safety.** Mac OS 9 has no protection between programs or users: who logs in as the owner can do everything, and the others are kept apart only as above. It has no good
 source of random numbers either: the keys of each connection come from the clock, the mouse and the like. So
 keep it in a network that you trust, not on the internet. `run.py` opens the port to this computer only.
 There is no forwarding, no agent and no compression, and the client's variables are refused.
@@ -328,13 +344,26 @@ the environment makes each program print its use when it ends.
   the hard disk first, as the installers do.
 - QEMU cannot restart a Mac: its firmware hangs. `run.py --window` and `--no-window` start QEMU anew instead.
 
+## Checked on 2026-12-27, Multiple Users (Mac OS 9.2.1 in QEMU, 640 by 480)
+
+A normal user (Ann), a limited one (Bob Lee) and the owner. SSH as each with a key, and with Ann's password in small and capital letters, also while the control panel was
+open. Refused: another's key, a wrong password, an empty one, an unknown name, an account that may not log in. `tests/users/session.c`: 206 checks. `scp` and `sftp` as Ann. The
+installer's page Other Users, its last page and its Restart. A text file opened from the Finder in `nano`, and the warning for a file that is no text. `tests/ssh.py` (15 suites) and
+`tests/client.py` with Multiple Users off. 12 starts with Ann or Bob at the Mac, each with four rounds of
+`git init`, `add`, `commit` and `log` over SSH: no freeze.
+Not tried: Ptolemy, accounts of the kind Panels, a file server's users.
+
+While Multiple Users is on, the first file calls of a preemptive program could freeze the whole Mac. The library's main thread makes them since 2026-12-27.
+Programs that were built before, an earlier `Install Rust.img` among them, can still freeze such a Mac. The compilers here (clang, pef-ld, ar, CMake, cargo, rustc) were linked again
+on that day and tried with a C, a cargo and a CMake project, with Multiple Users off.
+
 ## Checked on 2026-12-27, the installer (Mac OS 9.2.1 in QEMU, a copy of a hard disk, 640 by 480)
 
 New installations with a part of the utilities, with the basic ones only, and into a folder that was chosen; another user name; the server, on
 without a restart, and a login with the key that was typed into the window; a new key pair, and one from a file; Stop, and installing again after
 it; an update of the older layout with Terminal open (Terminal moved, `home/mac` renamed with its files, a changed `/etc/profile` kept), its
 Restart, and the server after it; adding utilities; the list with the mouse, the scroll bar and the keys; `tools/update-mac.sh`; `tests/ssh.py`.
-Not tried: Ptolemy, a disk with Mac OS Standard format, a second hard disk, Multiple Users.
+Not tried: Ptolemy, a disk with Mac OS Standard format, a second hard disk.
 
 ## Checked on 2026-12-27, the size of Terminal's text (Mac OS 9.2.1 in QEMU, 640 by 480)
 

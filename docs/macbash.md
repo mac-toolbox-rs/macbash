@@ -120,7 +120,8 @@ Rust's std is inside it. MacBash is only found when it is there: paths such as `
 
 *Built on 2026-12-27*: `Install MacBash`, a Mac application in the style of Apple's installers, one step on each page (README.md, "Installing"). **Decided by
 the user:** it asks for the place of the folder `Unix`, the user name, the SSH server and keys, and has a list of the utilities to check; it does
-not offer C, C++ and Rust; Terminal goes to the Applications folder; the last page has Restart. An update keeps `/home`, `/usr/local` and the files in
+not offer C, C++ and Rust; Terminal goes to the Applications folder; the last page has only Copy Public Key, Quit and Restart; with Multiple
+Users on it makes SSH keys for the other users too, who can also use their Mac passwords. An update keeps `/home`, `/usr/local` and the files in
 `/etc`. `Install Rust` is still a disk of its own.
 
 Not there yet: a licence page, removing, and utilities from packages of `macpak` instead of folders on the disk.

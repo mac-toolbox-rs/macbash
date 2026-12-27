@@ -1832,7 +1832,7 @@ static void adjust_menus(void) {
   enable(ssh_menu, S_ENABLE, state >= 0 && !other && access(SERVER, F_OK) == 0);
   CheckItem(ssh_menu, S_ENABLE, state > 0);
   enable(ssh_menu, S_INSTALL, !other && access(SERVER, F_OK) == 0);
-  enable(ssh_menu, S_ALLOW, !other && access(KEYGEN, F_OK) == 0);
+  enable(ssh_menu, S_ALLOW, access(KEYGEN, F_OK) == 0); /* another user's own ~/.ssh/authorized_keys counts too */
   enable(ssh_menu, S_KEYS, access(KEYGEN, F_OK) == 0);
   enable(ssh_menu, S_TAKE, access(KEYGEN, F_OK) == 0);
   enable(ssh_menu, S_COPY, access(public_key(), F_OK) == 0);

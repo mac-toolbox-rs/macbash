@@ -39,14 +39,23 @@ are built with it, Rust's `std` included, and not only in the shell.
 
 - **Multiple Users off, or the owner:** `/home/NAME` is `Unix:home:NAME`. NAME is chosen in the installer and is the first one in `/etc/passwd`;
   without that file it is `mac`.
-- **Another user, with Multiple Users on:** `/home/NAME` is a folder `Unix` in the user's own folder (`Users:NAME`), because limited
-  users can write only there.
-- A home has `.profile`, `.bashrc`, `.cargo`, `.ssh` and `bin` (first in `PATH`).
+- **Each other user of Multiple Users:** `/home/NAME` is the folder `Unix` in the user's Documents folder (`Users:Ann:Documents:Unix`), because
+  limited users can write only there. NAME is the account's name in small letters without spaces: `boblee` for "Bob Lee". `ls /home` lists all homes. A
+  user has one after the first login at the Mac, when Mac OS makes the user's folders.
+- A home has `.profile`, `.bashrc`, `.cargo`, `.ssh` and `bin` (first in `PATH`). The first session makes it from `/etc/skel`.
 - `PATH` is `$HOME/bin:/usr/local/bin:/usr/bin`.
+- **Over SSH** a user has a session of their own while someone else uses the Mac (`ssh ann@mac`, see the README). The C library keeps it apart
+  from the others: it reads everything except other homes and the system's Preferences, writes only in the user's folder, `/tmp` and Shared Documents, and
+  signals only its own programs. That is `runtime/libc/users.c` of the SDK, and `docs/posix.md` there says what it can't do.
 
-Not tried on Mac OS 9 yet: a login as another user of Multiple Users. The simulator's test (`tests/root.c` in the SDK) has it, but on Mac OS 9 that
-test fails (2026-12-27, also before the change of that day): `getcwd` gives the long path of such a home, and `ls /home` does not show it. The SSH
-server uses the home of who uses the Mac when it starts, before a login: the owner's.
+Mac OS makes file calls slow while Multiple Users is on, for all programs: 5 to 10 times with the owner at the Mac, and 10 to 40 times with a normal
+user there. `git init` takes 2 seconds instead of 0.3 then.
+
+## Text files in the Finder
+
+A text file that a MacBash program writes has the type `TEXT` and the creator `bTrm`, which is Terminal's (the variable `MAC_CREATOR`, which Terminal and
+the SSH server set for their sessions). A double click opens it in Terminal, in `$EDITOR`: `nano`, else `vi`. The installer gives existing text files in the
+folder `Unix` and in the homes this creator, and tells the Finder about Terminal (`terminal/finder.h`). Files of other programs stay theirs.
 
 ## From the folder `brush`
 
