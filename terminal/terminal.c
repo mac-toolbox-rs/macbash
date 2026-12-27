@@ -41,7 +41,7 @@
 enum { COLS = 80, ROWS = 24, MARGIN = 4, SESSIONS = 12, NOTES = 16 };    /* COLS, ROWS: of a new window */
 enum { LEAST_COLS = 20, LEAST_ROWS = 4, MOST_COLS = 320, MOST_ROWS = 200, BAR = 15 };
 enum { HISTORY = 200 * 1024 };  /* about 4000 lines */
-enum { M_APPLE = 128, M_FILE, M_EDIT, M_WINDOW, M_SSH, M_SIZE };
+enum { M_APPLE = 128, M_FILE, M_EDIT, M_WINDOW, M_SSH, M_TEXT };
 enum { F_NEW = 1, F_CLOSE, F_QUIT = 4 };
 enum { E_UNDO = 1, E_CUT = 3, E_COPY, E_PASTE, E_CLEAR, E_ALL = 8 };
 enum { Z_SYSTEM = 1, Z_FIRST = 3 };     /* then the sizes, a line, Larger and Smaller */
@@ -100,7 +100,7 @@ static size_t paste_at, paste_size;
 static struct session *paste_to;
 
 static QDGlobals screen;
-static MenuHandle file_menu, edit_menu, size_menu, window_menu, ssh_menu;
+static MenuHandle file_menu, edit_menu, text_menu, window_menu, ssh_menu;
 static int width, height, ascent, leading, quitting, blink = 1;      /* of a character, in the size that is used now */
 static const short sizes[] = {9, 10, 12, 14, 18, 24, 36};
 enum { SIZES = sizeof sizes / sizeof *sizes, Z_LARGER = Z_FIRST + SIZES + 1, Z_SMALLER };
@@ -1583,7 +1583,7 @@ static int save(void) {
 }
 
 static void form_menus(int on) {
-  MenuHandle others[] = {GetMenuHandle(M_APPLE), file_menu, size_menu, window_menu, ssh_menu};
+  MenuHandle others[] = {GetMenuHandle(M_APPLE), file_menu, text_menu, window_menu, ssh_menu};
   int i;
   for (i = 0; i < 5; i++)
     if (on)
@@ -1798,8 +1798,8 @@ static void enable(MenuHandle m, short item, int on) {
     DisableItem(m, item);
 }
 
-static void adjust_size_menu(void);
-static void size_item(short item);
+static void adjust_text_menu(void);
+static void text_item(short item);
 
 static void adjust_menus(void) {
   struct session *s = front();
@@ -1815,7 +1815,7 @@ static void adjust_menus(void) {
   enable(ssh_menu, S_TAKE, access(KEYGEN, F_OK) == 0);
   enable(ssh_menu, S_COPY, access(public_key(), F_OK) == 0);
   list_windows();
-  adjust_size_menu();
+  adjust_text_menu();
   enable(file_menu, F_NEW, room);
   enable(file_menu, F_CLOSE, s != NULL);
   enable(edit_menu, E_COPY, s && s->from != s->to);
@@ -1863,7 +1863,7 @@ static void menu(long choice) {
       all_dirty(s);
     }
     break;
-  case M_SIZE: size_item(item); break;
+  case M_TEXT: text_item(item); break;
   case M_SSH: ssh(item); break;
   case M_WINDOW:
     if (item > 0 && item <= SESSIONS && listed[item - 1] && listed[item - 1]->used)
@@ -2148,7 +2148,7 @@ static void choose_size(int size) {
   FSClose(ref);
 }
 
-static void size_item(short item) {
+static void text_item(short item) {
   int i;
   if (item == Z_SYSTEM) {
     choose_size(0);
@@ -2167,16 +2167,16 @@ static void size_item(short item) {
   }
 }
 
-static void adjust_size_menu(void) {
+static void adjust_text_menu(void) {
   Str255 text;
   int i;
   text[0] = (unsigned char)sprintf((char *)text + 1, "Same as System (%d)", system_size());
-  SetMenuItemText(size_menu, Z_SYSTEM, text);
-  CheckItem(size_menu, Z_SYSTEM, !chosen);
+  SetMenuItemText(text_menu, Z_SYSTEM, text);
+  CheckItem(text_menu, Z_SYSTEM, !chosen);
   for (i = 0; i < SIZES; i++)
-    CheckItem(size_menu, (short)(Z_FIRST + i), chosen == sizes[i]);
-  enable(size_menu, Z_LARGER, size_now < sizes[SIZES - 1]);
-  enable(size_menu, Z_SMALLER, size_now > sizes[0]);
+    CheckItem(text_menu, (short)(Z_FIRST + i), chosen == sizes[i]);
+  enable(text_menu, Z_LARGER, size_now < sizes[SIZES - 1]);
+  enable(text_menu, Z_SMALLER, size_now > sizes[0]);
 }
 
 static void click(EventRecord *ev) {
@@ -2296,15 +2296,15 @@ static void set_up(void) {
   edit_menu = NewMenu(M_EDIT, "\pEdit");
   AppendMenu(edit_menu, "\p(Undo/Z;(-;(Cut/X;Copy/C;Paste/V;(Clear;(-;Select All/A");
   InsertMenu(edit_menu, 0);
-  size_menu = NewMenu(M_SIZE, "\pSize");
-  AppendMenu(size_menu, "\px;(-");
+  text_menu = NewMenu(M_TEXT, "\pText");
+  AppendMenu(text_menu, "\px;(-");
   for (i = 0; i < SIZES; i++) {
     Str255 text;
     text[0] = (unsigned char)sprintf((char *)text + 1, "%d Point", sizes[i]);
-    AppendMenu(size_menu, text);
+    AppendMenu(text_menu, text);
   }
-  AppendMenu(size_menu, "\p(-;Larger/+;Smaller/-");
-  InsertMenu(size_menu, 0);
+  AppendMenu(text_menu, "\p(-;Larger/+;Smaller/-");
+  InsertMenu(text_menu, 0);
   window_menu = NewMenu(M_WINDOW, "\pWindow");
   InsertMenu(window_menu, 0);
   ssh_menu = NewMenu(M_SSH, "\pSSH");

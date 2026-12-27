@@ -61,7 +61,7 @@ oldest and Shift-End for the last lines. Typing goes back to the prompt. While a
 `printf '\e[3J'` forgets the older lines.
 
 The text is Monaco, in the system's size: that of the Views Font (for lists and icons) in the control panel Appearance, under Fonts, which is 10
-unless you change it. Terminal follows a change there at once. The menu Size has other sizes, 9 to 36 points, and Larger and Smaller (Command-+
+unless you change it. Terminal follows a change there at once. The menu Text has other sizes, 9 to 36 points, and Larger and Smaller (Command-+
 and Command--); Same as System goes back. The choice is for all windows and is remembered, in the file `Terminal Preferences` in the
 Preferences folder. A window keeps its columns and rows; when they don't fit on the screen in large letters it gets fewer, until they fit again.
 
