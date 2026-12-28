@@ -53,7 +53,7 @@ jobs:
         if: inputs.version != ''
         run: |
           tools/install-disk.py cd --cd "$VERSION"
-          cd cd && rm -rf mnt home && mv *.iso *.tar.gz ../disk/
+          rm -f disk/*.tar.gz; cd cd && rm -rf mnt home && mv *.iso *.tar.gz ../disk/
         env:
           VERSION: ${{ inputs.version }}
       - uses: actions/upload-artifact@v4

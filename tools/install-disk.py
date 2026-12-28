@@ -5,8 +5,10 @@ Makes "FOLDER/Install MacBash.img", the disk of MacBash: open Install MacBash on
 folder Unix goes (docs/layout.md), what to install, and about the user's name, the SSH server and keys (installer/installer.c).
 
 With --cd it makes "FOLDER/MacBash-VERSION-PowerPC-CD.iso" instead, for a release: the image of a CD for a real Mac, or for an
-emulator. It has the same, and the source code (the commit that is checked out), as the licenses of git, make and others ask for.
-It has a partition map and one volume of Mac OS Extended, and no driver: Mac OS has its own for CDs.
+emulator. It has the same. It has a partition map and one volume of Mac OS Extended, and no driver: Mac OS has its own for CDs.
+
+Both have the source code of everything on them (tools/sources.py; of the commit that is checked out), as the licenses of git, make and
+others ask for.
 
 With --ssh the disk is for one Mac that this computer is to reach, such as a machine of Ptolemy. Nobody can connect to such a Mac, so
 its server calls this computer, at ADDRESS (one of this computer's own, but not 127.0.0.1, which Ptolemy keeps from the Mac). By
@@ -14,7 +16,8 @@ default these are the address of Tailscale, which stays the same, and the one of
 sftp -F FOLDER/ssh/config mac and tools/copy_mac.py FOLDER answer the call. That disk and FOLDER/ssh/ hold private keys, made
 for this folder alone: don't give them away.
 """
-import argparse, ipaddress, pathlib, re, shlex, shutil, subprocess, tempfile
+import argparse, ipaddress, pathlib, re, shlex, subprocess, tempfile
+import sources
 from disklib import PARTS, about, make_keys, put_base, put_part, put_ssh, root, volume
 
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -39,14 +42,21 @@ It needs a PowerPC Mac with Mac OS 8.6 or newer.
 
 Open Install MacBash again for a new version, or to add what you left out. Your files and settings stay."""
 
-ABOUT_SOURCE = """This is the source code of MacBash and of the programs that come with it, with our changes and the scripts that build them. It is a Unix archive (tar and gzip). You need it only to change MacBash.
+ABOUT_SOURCE = """This is the source code of everything on this disk. You need it only to change MacBash. The files are Unix archives (tar and gzip).
+
+%s has MacBash and the programs that come with it, with our changes and the scripts that build them.
+
+%s has the libraries that are in the programs: the Rust crates as they were published, the C library, LLVM's runtime and Rust's standard library.
 
 The licenses are in it, and on a Mac with MacBash in the folder Unix:usr:share:licenses.
 
 https://github.com/mac-toolbox-rs/macbash"""
 
 image = out / (f'MacBash-{a.cd}-PowerPC-CD.iso' if a.cd else 'Install MacBash.img'); files = 'MacBash Files/'; packages = files + 'Packages/'
-with volume(out, image, 180 if a.cd else 120, 'MacBash', bool(a.cd)) as put, tempfile.TemporaryDirectory() as box:
+# A disk with keys is for one's own Mac
+archives = [] if a.ssh else sources.make(out, a.cd or subprocess.run(['git', '-C', root, 'describe', '--always'], check=True, capture_output=True, text=True).stdout.strip())
+room = 120 + sum(f.stat().st_size for f in archives) // 1_000_000
+with volume(out, image, room, 'MacBash', bool(a.cd)) as put, tempfile.TemporaryDirectory() as box:
     put(root / 'out/installer.bin', 'Install MacBash')
     read_me = pathlib.Path(box) / 'Read Me'; read_me.write_text(READ_ME.replace('\n', '\r')); put(read_me, 'Read Me')
     subprocess.run(['xattr', '-wx', 'com.apple.FinderInfo', (b'ttrottxt' + bytes(24)).hex(), put.mount / 'Read Me'], check=True)
@@ -59,11 +69,9 @@ with volume(out, image, 180 if a.cd else 120, 'MacBash', bool(a.cd)) as put, tem
     texts = [(root / 'out/licenses/base/Read Me').read_text(), (root / 'LICENSE').read_text().split('   APPENDIX:')[0]]
     paragraphs = [' '.join(p.split()) for t in texts for p in re.split(r'\n\s*\n', t) if p.strip()]
     license = pathlib.Path(box) / 'License'; license.write_text('\n\n'.join(paragraphs) + '\n'); put(license, files + 'License')
-    if a.cd:
-        name = f'macbash-{a.cd}'; source = pathlib.Path(box) / f'{name}.tar.gz'
-        subprocess.run(['git', '-C', root, 'archive', '--format=tar.gz', f'--prefix={name}/', '-o', source, 'HEAD'], check=True)
-        put(source, f'Source/{source.name}'); shutil.copyfile(source, out / source.name)
-        about_source = pathlib.Path(box) / 'About'; about_source.write_text(ABOUT_SOURCE.replace('\n', '\r')); put(about_source, 'Source/About the Source')
+    if archives:
+        for f in archives: put(f, f'Source/{f.name}')
+        about_source = pathlib.Path(box) / 'About'; about_source.write_text((ABOUT_SOURCE % tuple(f.name for f in archives)).replace('\n', '\r')); put(about_source, 'Source/About the Source')
         subprocess.run(['xattr', '-wx', 'com.apple.FinderInfo', (b'ttrottxt' + bytes(24)).hex(), put.mount / 'Source/About the Source'], check=True)
     if a.ssh:
         # ssh reads % as its own

@@ -41,7 +41,8 @@ jobs:
           (on macOS: \`hdiutil burn FILE\`; on Windows and Linux with a program that burns ISO images), or give it to an emulator as a CD.
           On the Mac, open the CD and then Install MacBash.
 
-          The source code is on the CD, and here as \`macbash-$VERSION.tar.gz\`. The licenses are in it, and on a Mac with MacBash in /usr/share/licenses.
+          The source code of everything is on the CD in the folder Source, and here: \`macbash-$VERSION.tar.gz\` has MacBash and its programs, and
+          \`macbash-$VERSION-libraries.tar.gz\` the libraries in them. The licenses are in both, and on a Mac with MacBash in /usr/share/licenses.
           END
           gh release create "v$VERSION" -R "$GITHUB_REPOSITORY" --draft --title "MacBash $VERSION" --notes-file ../notes.md *
         env:

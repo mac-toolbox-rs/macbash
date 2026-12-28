@@ -28,6 +28,11 @@ Mac itself are not part of this: they come from `host/mac`, which is not publish
 requests only, when "Checks" has passed. A tag such as `v1.0` makes a draft of the release MacBash 1.0 with the CD image and the source code; someone tries the CD on a
 Mac and then publishes it.
 
+**Licenses and source code**: every disk has the complete source code of what is on it, in its folder `Source` (`tools/sources.py`): MacBash and
+the programs with our changes, and the libraries in them (the crates, the C library, LLVM's runtime, Rust's standard library). git, make, nano,
+gzip and patch are under the GPL, which asks for that. The license texts and notices of all of it are installed to `/usr/share/licenses` (`tools/licenses.py`).
+Who gives a disk away gives both with it.
+
 **The CD** has the installer, the files and the source code, on one Mac OS Extended volume, for Mac OS 8.6 to 9.2.2. Burn the `.iso` as an image: `hdiutil burn FILE` on macOS, or
 any program that burns ISO images. It is a disk for Macs all the same: other systems show no files on it. It does not start a Mac.
 
