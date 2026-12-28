@@ -444,3 +444,7 @@ Shut Down, also with a session open.
 Ptolemy 1.0, on a copy of a Mac OS 9.2.1 machine, without a window: `Install` from the inserted disk, a login 34 s after power-on,
 `tests/ssh.py`, and a new version sent over SSH. A login takes 1.3 s; SFTP writes 120 KB/s and reads 280 KB/s. Not tried: the
 restart itself, which Ptolemy does only with its window.
+
+## License
+
+MacBash's own code is under the Apache License 2.0 (`LICENSE`). The copies of other projects, git and the GNU tools among them, stay under theirs: `LICENSES.md` lists them.
