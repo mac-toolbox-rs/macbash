@@ -111,6 +111,7 @@ static struct copy {
 } copies[8];
 static int copy_count, searched;
 static char version[32], installed[32];         /* of the disk, and of the MacBash that is updated ("" from before there were versions) */
+#define SERVER_WAS_ON "/usr/lib/macbash/server-was-on"
 static int unfinished;                          /* that one was stopped on its way */
 static struct disk disks[24];
 static int disk_count;
@@ -639,6 +640,8 @@ static void look_around(void) {
   for (i = 0; prepared && i < part_count; i++)
     parts[i].on |= !strcmp(parts[i].name, "sshd") || !strcmp(parts[i].name, "ssh");
   server_was = in_folder('extn', "\pSSH Server") ? 1 : in_folder('extD', "\pSSH Server") ? 0 : -1;
+  if (access(SERVER_WAS_ON, F_OK) == 0)         /* an update turned it off, and never came to its end */
+    server_was = 1;
   choice.server = server_was == 1 || (prepared && server_was < 0);
   choice.keys = have_pair ? KEYS_KEEP : KEYS_MAKE;
   read_users();
@@ -1587,13 +1590,16 @@ static void install(void) {
   go(COPY);
   /* A server that runs would keep its old program until the Mac starts again. */
   if (server_was == 1) {
+    int fd = open(SERVER_WAS_ON, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     step("Turning the SSH server off meanwhile");
+    if (fd >= 0)
+      fsync(fd), close(fd);                     /* on the disk before anything else, for a power failure */
     run(NEW_SSHD, off, NULL, why, sizeof why);
   }
   step(choice.update ? "Preparing the update" : "Preparing the installation");
   if (!copy_files(why, sizeof why)) {
-    if (server_was == 1)
-      run(NEW_SSHD, on, NULL, path, sizeof path);
+    if (server_was == 1 && run(NEW_SSHD, on, NULL, path, sizeof path))
+      unlink(SERVER_WAS_ON);
     copying = 0;
     failed(stopped ? "\pThe installation was stopped." : "\pMacBash is not installed.", why);
     go(READY);
@@ -1661,6 +1667,7 @@ static void install(void) {
       add_result(why);
     server_was = choice.server;
   }
+  unlink(SERVER_WAS_ON);
   tell_about_terminal();
   copying = 0;
   go(DONE);
