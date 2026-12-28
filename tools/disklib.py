@@ -35,7 +35,10 @@ def volume(out, image, size, name):
     """Makes the image with an empty volume, and gives put(SOURCE, PATH) for it. A SOURCE that ends in .bin is a
     MacBinary file and becomes the Mac file in it; a folder is copied whole."""
     home = out / 'home'; home.mkdir(exist_ok=True); os.environ['HOME'] = str(home); image.unlink(missing_ok=True)
-    macdisk.blank_volume(image, size, name, root / 'tools/header.raw')
+    # host/header.raw, if it is there: the start of a disk that Apple's software set up, with Apple's driver, so that an emulated Mac
+    # takes the image as a hard disk. The driver is Apple's: it is not in git, and no image that is given away may have it.
+    drivers = root / 'host/header.raw'
+    macdisk.blank_volume(image, size, name, drivers if drivers.exists() else None)
     def attach(*more):
         entities = plistlib.loads(run('hdiutil', 'attach', '-plist', '-nobrowse', '-imagekey', 'diskimage-class=CRawDiskImage', *more, image))['system-entities']
         whole = min((e['dev-entry'] for e in entities), key=len)
