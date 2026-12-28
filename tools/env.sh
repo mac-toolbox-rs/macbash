@@ -13,7 +13,7 @@ if [ -n "$FETCHED" ] && [ -d "$FETCHED" ]; then
   PEF_LD=${PEF_LD:-$LLVM_BIN/pef-ld}; SDK_REF=HEAD; PICOLIBC_REF=HEAD; RUST_REF=HEAD
 else
   LLVM=$PROJECTS/clang-retro-llvm; SDK=$PROJECTS/clang-retro-mac-sdk; PICOLIBC=$PROJECTS/clang-retro-picolibc; RUST=$PROJECTS/rust-lang-rust
-  LLVM_BIN=$LLVM/build/bin; MAC_RUSTC=$RUST/build/host/stage1/bin/rustc; MAC_CARGO=cargo
+  LLVM_BIN=${LLVM_BIN:-$LLVM/build/bin}; MAC_RUSTC=$RUST/build/host/stage1/bin/rustc; MAC_CARGO=cargo
   UNWIND=$PROJECTS/toolchain-macos9/test-programs/rust-std/clib/gc/ppc
   PEF_LD=${PEF_LD:-$ROOT/host/pef-ld}
   SDK_REF=${SDK_REF:-fork/main}              # what the C library is built from
