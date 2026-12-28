@@ -16,7 +16,6 @@ that works; `rustup` as a package. Programs never need MacBash to run.
 | Build tools | `make`, `patch`, `m4`, `ar`, `nm`, `strip` | default |
 | Editors | `nano`, `vi`, `less` | default |
 | Network tools | `ssh`, `scp`, `sftp`, `ssh-keygen`, `curl` | default |
-| SSH server | `sshd`, `sftp-server` | extra, off |
 | git | `git` | default |
 | SSH server | starts with the Mac; off unless chosen, because Mac OS 9 has no protection between users. Terminal's menu SSH installs it and turns it on and off | choice |
 | Clang | `clang`, `pef-ld`, the C library, the Toolbox headers | add-on |
