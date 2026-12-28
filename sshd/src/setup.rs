@@ -111,8 +111,8 @@ pub fn run(args: &[OsString]) -> Result<(), String> {
         fs::rename(&was, &home).map_err(|e| error(&was, e))?;
     }
     fs::create_dir_all(to.join(record::INSTALLED)).map_err(|e| error(&to, e))?;
-    // Until the end: when this is stopped, the next installation knows
-    write(&to.join(record::VERSION), &format!("{version}\nincomplete\n"))?;
+    // Until the end: when this is stopped, or the power fails, the next installation knows
+    say_version(&to, &format!("{version}\nincomplete\n"))?;
     work.package(&base, "MacBash")?;
     for folder in ["etc", "tmp", "var/log", "usr/local/bin", "usr/local/lib"] {
         let folder = to.join(folder);
@@ -152,7 +152,7 @@ pub fn run(args: &[OsString]) -> Result<(), String> {
     for user in fs::read_dir("/home").into_iter().flatten().flatten().filter(|u| u.file_name() != *o.user) {
         texts(&user.path());
     }
-    write(&to.join(record::VERSION), &format!("{version}\n"))?;
+    say_version(&to, &format!("{version}\n"))?;
     if !work.saved.is_empty() {
         println!("* {} that you had changed or added {} in {}.", files(work.saved.len()), if work.saved.len() == 1 { "is" } else { "are" }, work.backup.display());
     }
@@ -160,6 +160,15 @@ pub fn run(args: &[OsString]) -> Result<(), String> {
         println!("* Your settings stay. New versions of them: {}.", work.beside.join(", "));
     }
     println!("@ {0} {0}\n= {1}", work.total / 1024, if asides(&to).is_empty() { "done" } else { "restart" });
+    Ok(())
+}
+
+/// Writes the file with the version, and brings everything that was written before to the disk: Mac OS keeps it in memory for a while.
+#[cfg(target_os = "macosclassic")]
+fn say_version(to: &Path, text: &str) -> Result<(), String> {
+    let file = to.join(record::VERSION);
+    crate::install::write(&file, text)?;
+    let _ = std::fs::OpenOptions::new().write(true).open(&file).and_then(|f| f.sync_all());
     Ok(())
 }
 
