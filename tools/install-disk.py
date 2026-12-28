@@ -16,14 +16,15 @@ default these are the address of Tailscale, which stays the same, and the one of
 sftp -F FOLDER/ssh/config mac and tools/copy_mac.py FOLDER answer the call. That disk and FOLDER/ssh/ hold private keys, made
 for this folder alone: don't give them away.
 """
-import argparse, ipaddress, pathlib, re, shlex, subprocess, tempfile
+import argparse, ipaddress, os, pathlib, re, shlex, subprocess, tempfile
 import sources
-from disklib import PARTS, about, make_keys, put_base, put_part, put_ssh, root, volume
+from disklib import PARTS, about, make_keys, put_base, put_part, put_ssh, root, version, volume, with_version
 
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 p.add_argument('folder', type=pathlib.Path); p.add_argument('--cd', metavar='VERSION'); p.add_argument('--ssh', action='store_true'); p.add_argument('--address', action='append', default=[]); p.add_argument('--port', type=int, default=2299)
 a = p.parse_args()
 if a.cd and (a.ssh or not re.fullmatch(r'[\w.-]+', a.cd)): p.error('--cd VERSION is a version, and its disk has no keys')
+if a.cd: os.environ['MACBASH_VERSION'] = a.cd
 out = a.folder.resolve(); out.mkdir(parents=True, exist_ok=True)
 
 def own_addresses():
@@ -57,14 +58,15 @@ image = out / (f'MacBash-{a.cd}-PowerPC-CD.iso' if a.cd else 'Install MacBash.im
 archives = [] if a.ssh else sources.make(out, a.cd or subprocess.run(['git', '-C', root, 'describe', '--always'], check=True, capture_output=True, text=True).stdout.strip())
 room = 120 + sum(f.stat().st_size for f in archives) // 1_000_000
 with volume(out, image, room, 'MacBash', bool(a.cd)) as put, tempfile.TemporaryDirectory() as box:
-    put(root / 'out/installer.bin', 'Install MacBash')
+    put(with_version(root / 'out/installer.bin', box, 'installer'), 'Install MacBash')
     read_me = pathlib.Path(box) / 'Read Me'; read_me.write_text(READ_ME.replace('\n', '\r')); put(read_me, 'Read Me')
     subprocess.run(['xattr', '-wx', 'com.apple.FinderInfo', (b'ttrottxt' + bytes(24)).hex(), put.mount / 'Read Me'], check=True)
-    put(root / 'out/terminal.bin', files + 'Terminal'); put(root / 'out/sshd.bin', files + 'sshd')     # which copies
+    put(with_version(root / 'out/terminal.bin', box, 'terminal'), files + 'Terminal'); put(root / 'out/sshd.bin', files + 'sshd')     # which copies
+    now = pathlib.Path(box) / 'version'; now.write_text(version() + '\n'); put(now, files + 'version')
     put_base(put, files + 'Unix/'); sizes = [about(put, files + 'Unix', files + 'about', 'MacBash')]
     for order, (name, (text, _)) in enumerate(PARTS.items()):
         put_part(put, f'{packages}{name}/', name)
-        sizes.append(about(put, packages + name, f'{packages}{name}/about', name, text, f'order {order}', f'program usr/bin/{name}'))
+        sizes.append(about(put, packages + name, f'{packages}{name}/about', name, text, f'order {order}', *(['program usr/lib/macbash/sshd', 'needs ssh', 'extra'] if name == 'sshd' else [f'program usr/bin/{name}'])))
     # The installer's page: what is free about it, and MacBash's own license, a line for each paragraph
     texts = [(root / 'out/licenses/base/Read Me').read_text(), (root / 'LICENSE').read_text().split('   APPENDIX:')[0]]
     paragraphs = [' '.join(p.split()) for t in texts for p in re.split(r'\n\s*\n', t) if p.strip()]

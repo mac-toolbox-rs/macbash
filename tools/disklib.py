@@ -72,11 +72,26 @@ def mark(script):
     """Marks a text file as one to run on the Mac, as chmod +x does there: a Finder flag, the SDK's MAC_EXEC."""
     run('xattr', '-wx', 'com.apple.FinderInfo', (b'TEXTbTrm\0\x40' + bytes(22)).hex(), script)
 
+def version():
+    """MacBash's version: the file VERSION and -dev, or what MACBASH_VERSION says, for a release."""
+    return os.environ.get('MACBASH_VERSION') or (root / 'VERSION').read_text().strip() + '-dev'
+
+def with_version(program, box, name):
+    """A copy of a program in the folder box that has its version for Get Info in the Finder (the resources vers)."""
+    sys.path.insert(0, str(root / 'target/sdk/tools/link')); import macres
+    title, kind, creator, data, rsrc = macres.read_macbinary(program.read_bytes()); v = version(); n = [int(x) for x in re.findall(r'\d+', v.split('-')[0])] + [0, 0]
+    stage = 0x80 if '-' not in v else 0x60 if 'beta' in v else 0x20
+    about = bytes([n[0] // 10 << 4 | n[0] % 10, n[1] << 4 | n[2], stage, 0, 0, 0]) + bytes([len(v)]) + v.encode()
+    new = [(b'vers', i, about + bytes([len(t)]) + t.encode()) for i, t in ((1, f'{v}, by the MacBash contributors'), (2, f'MacBash {v}'))]
+    b = bytearray(macres.macbinary(title, kind, creator, data, macres.resource_fork(macres.read_resource_fork(rsrc) + new))); b[73] = program.read_bytes()[73]
+    struct.pack_into('>H', b, 124, macres.crc16_xmodem(b[:124])); out = pathlib.Path(box) / f'{name}.bin'; out.write_bytes(b); return out
+
 # What the installer offers, in its order: the name, what it says of it, and other names of the program with their commands.
-# The program is out/NAME.bin, except for git and ssh.
+# The program is out/NAME.bin, except for git, ssh and sshd. sshd is an extra: the installer has it unchecked.
 PARTS = {
     'git': ('version control', {}),
-    'ssh': ('remote login, server, keys', {}),
+    'ssh': ('logs in to other computers', {}),
+    'sshd': ('SSH server, to log in to this Mac', {}),
     'curl': ('downloads files', {}),
     'nano': ('easy text editor', {}),
     'vi': ('classic text editor', {'ex': 'vi -e'}),
@@ -118,6 +133,9 @@ def put_base(put, top):
 
 def put_part(put, top, name):
     """One of PARTS."""
+    if name == 'sshd':      # for Terminal's menu SSH; its licenses are those of ssh, without which the installer does not install it
+        for x in ('sshd', 'sftp-server'): put(root / f'out/{x}.bin', f'{top}usr/lib/macbash/{x}')
+        return
     put(root / f'out/{name}.bin', f'{top}usr/bin/{name}')
     for other, words in PARTS[name][1].items(): put(f'#!/usr/bin/sh\nexec {words} "$@"\n', f'{top}usr/bin/{other}')
     put(root / 'out/licenses' / name, top + 'usr/share/licenses')
@@ -128,7 +146,6 @@ def put_part(put, top, name):
     if name == 'ssh':
         put(root / 'out/ssh.bin', top + 'usr/bin/ssh-keygen')       # it goes by its name
         for other in ('scp', 'sftp'): put(f'#!/usr/bin/ssh --as-{other}\n', f'{top}usr/bin/{other}')    # and ssh is these too
-        for other in ('sshd', 'sftp-server'): put(root / f'out/{other}.bin', f'{top}usr/lib/macbash/{other}')     # for Terminal's menu SSH
 
 def put_clang(put, top):
     """clang, cc (tools/cc.sh), the headers and libraries of C and C++ programs, and CMake."""

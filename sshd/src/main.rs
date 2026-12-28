@@ -15,6 +15,8 @@ mod config;
 mod connection;
 mod install;
 mod main_thread;
+#[cfg_attr(not(target_os = "macosclassic"), allow(dead_code))]
+mod record;
 mod session;
 mod setup;
 mod system;

@@ -154,20 +154,36 @@ tools/install-disk.py target/disk        # makes "target/disk/Install MacBash.im
 On the Mac, open the disk `MacBash` and `Install MacBash` in it. It is a window in the style of Apple's installers (`installer/installer.c`),
 with one step on each page:
 
-1. **Destination**: the disk, or any folder, that gets the folder `Unix`. When MacBash is there already, it is updated where it is.
+1. **License**, and **Destination**: the disk, or any folder, that gets the folder `Unix`. When MacBash is there already, it is updated where it is.
+   The installer looks for other copies on all disks: it warns of a second one, and offers to go on with one that Mac OS has lost sight of. It also
+   warns when the disk has an older version than the Mac, and when a folder `Unix` is there that is something else.
 2. **Utilities**: a list to check. The shell, Terminal and about 100 utilities in one program are always installed; `git`, `ssh`, `curl`,
    `nano`, `vi`, `less`, `awk`, `make`, `patch`, `file`, `gzip`, `bzip2`, `xz` and `fetch` are choices (`PARTS` in `tools/disklib.py`).
+   `sshd`, the SSH server, is an extra: it is not checked at first.
    An update has those checked that are installed. Leaving one out does not remove it. The compilers are not on this disk.
 3. **User name**: by default the first name of the Mac's owner, for whom it is. The other users of Multiple Users have the names of their accounts. It is the first line of `/etc/passwd`, from where `getpwuid` has it. An
    update with another name renames the home folder.
-4. **SSH**, if chosen: the server on or off, a public key that may log in, and a key pair of your own: a new one, one from another computer
-   (pasted or from a file), or none.
-5. **Other Users**, if Multiple Users has some who have logged in at the Mac before: who of them gets a key pair to log in with, and whether they may use their
+4. **SSH Server**, if `sshd` is chosen: on or off, which is off at first, and a public key that may log in.
+5. **SSH Keys**, if `ssh` is chosen: a key pair of your own: a new one, one from another computer (pasted or from a file), or none.
+6. **Other Users**, if `sshd` is chosen and Multiple Users has some who have logged in at the Mac before: who of them gets a key pair to log in with, and whether they may use their
    Mac password. The private key is in `.ssh` in the user's home, for the user to take to the other computer.
 
 Nothing changes before the button Install. `sshd setup` (`sshd/src/setup.rs`) then copies, and tells the window how far it is. Terminal goes to
 the Applications folder; one in the folder `Unix`, where it was until 2026-12-27, moves there. A program that runs is put aside as `old NAME`
 until the next start of the server. The last page has Copy Public Key, Quit and Restart, which is needed only then.
+
+**Updates lose nothing.** `/usr/lib/macbash/version` has the version, and `/usr/lib/macbash/installed/` a checksum of each file that was installed
+(`sshd/src/record.rs`), so that an update can tell MacBash's files from yours:
+
+- Your home folder is not touched.
+- Settings in `/etc`: one that you changed stays, and the new default goes beside it as `NAME.new`. One that you didn't change is updated, and one that
+  you removed stays away.
+- Other files: when you changed one of MacBash's, or have one of your own in its place, yours goes to `/var/backup/VERSION` first.
+- When an update is stopped, or the power fails, the next one finishes it.
+
+An installation of before version 1.0 has no such record: its programs are replaced, and its settings and homes stay.
+
+The version comes from the file `VERSION`, with `-dev` behind it except in a release. Terminal's About box and Get Info in the Finder show it.
 
 ## The SSH server
 
