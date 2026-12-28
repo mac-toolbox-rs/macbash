@@ -353,8 +353,10 @@ the environment makes each program print its use when it ends.
 ## Checked on 2026-12-27, virtual memory, `ls` and `shutdown` (Mac OS 9.2.1 in QEMU, 640 by 480)
 
 A copy of a hard disk with virtual memory on (998 MB with 512 MB of memory): a new installation with the installer, `Install Rust` and the same again over it,
-`cargo new`, `cargo build` and `cargo run`. The freeze that the C library's change is for (mac-sdk pull request 24) was seen by the CodeWyrm project; here
-the cargo from before it did not freeze in five starts, so this shows that the new programs work with virtual memory on, not that the freeze is gone.
+`cargo new`, `cargo build` and `cargo run`. The freeze that the C library's change is for (mac-sdk pull request 24) was seen by the CodeWyrm project:
+on one disk every start with a cargo from before it froze (10 of 10, one of them with bash and git from here), and none of two with cargo linked against it.
+There the Unix folder was on a second disk and cargo was typed in Terminal; other disks froze sometimes or never. Here, over SSH and with the folder on the
+startup disk, the old cargo did not freeze in five starts, so these checks show that the new programs work with virtual memory on, no more.
 `ls` with accented and Japanese names in an SSH session and in Terminal (`LANG=C.UTF-8` is set from the shell's start; `tests/ssh.py typing` has it).
 With Multiple Users on: `shutdown` and `shutdown -r` at the login window, where they hung before, `shutdown` with a limited user logged in and
 `shutdown -r` with the owner, and an update with the installer. `tests/ssh.py` (all 16 suites), `tests/client.py`, `tests/keygen.sh`,
