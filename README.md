@@ -10,11 +10,26 @@ Mac's files (SFTP), to other computers.
 
 ## Building from a clone
 
-The scripts look for these repositories beside this one, in folders with these names (`CLASSIC_MAC_PROJECTS` names another parent folder, `tools/env.sh` has
-the list): `clang-retro-llvm` (github.com/mac-toolbox-rs/llvm, built), `clang-retro-mac-sdk` (mac-sdk), `clang-retro-picolibc` (picolibc) and
-`rust-lang-rust` (rust, its stage 1 built). The scripts read the branch `main` of a remote called `fork`. Not published yet, so that a clone does not build by itself: `toolchain-macos9` (the
-target's description, the unwinder and a disk tool), and `host/` (the linker for this computer, which `tools/build-host-ld.sh` makes, and the compilers and
-cargo's sources for the Mac). Test disks need your own copy of the Mac OS 9.2.1 CD.
+On a Mac with Apple silicon, with Apple's command line tools, and `meson` and `ninja` from [Homebrew](https://brew.sh):
+
+```bash
+tools/fetch-tools.sh                                 # rustc, clang and the libraries' sources, to host/tools (about 1.3 GB)
+tools/build-all.sh                                   # out/*.bin
+tools/install-disk.py disk                           # disk/Install MacBash.img, for an emulator
+tools/install-disk.py disk --cd 1.0                  # disk/MacBash-1.0-PowerPC-CD.iso, for a CD
+```
+
+The compilers are those of the latest release of [mac-toolbox-rs/toolchain](https://github.com/mac-toolbox-rs/toolchain), and the sources are the commits that it was
+built from. Without `host/tools`, the scripts take what is in the folders beside this one, which is for work on the compilers and the C library
+themselves (`tools/env.sh` has the list). The disks for tests in an emulator, below, need your own copy of the Mac OS 9.2.1 CD. The compilers that run on the
+Mac itself are not part of this: they come from `host/mac`, which is not published.
+
+**CI** (`.github/workflows/`): each pull request, and `main` after it, is built like that, and its disk is there to download for two weeks. `main` takes pull
+requests only, when "Checks" has passed. A tag such as `v1.0` makes a draft of the release MacBash 1.0 with the CD image and the source code; someone tries the CD on a
+Mac and then publishes it.
+
+**The CD** has the installer, the files and the source code, on one Mac OS Extended volume, for Mac OS 8.6 to 9.2.2. Burn the `.iso` as an image: `hdiutil burn FILE` on macOS, or
+any program that burns ISO images. It is a disk for Macs all the same: other systems show no files on it. It does not start a Mac.
 
 ## Use
 

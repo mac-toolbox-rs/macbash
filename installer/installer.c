@@ -6,6 +6,7 @@
      Unix, Terminal     that
      sshd               the program that copies
      Packages/NAME/     a utility that may be chosen, with its file about
+     License            optional: the text of the page Software License, a line for each paragraph
      ssh/               optional: the server's key, and keys that may log in, made for one Mac
 
    An about has the lines "title T", "size KILOBYTES", "about TEXT", "order N" and "program PATH" (it is installed when the
@@ -57,15 +58,16 @@ const char *__mac_home_nth(int i);      /* the short names of the other users wh
 #define KEYGEN "/usr/bin/ssh-keygen"
 
 enum { WIDTH = 520, HEIGHT = 372, HEAD = 46, FOOT = 46, LEFT = 24, RIGHT = WIDTH - 24, TOP = HEAD + 14 };
-enum { WELCOME, PLACE, PARTS, USER, SERVER, KEYS, USERS, READY, COPY, DONE, PAGES };
+enum { WELCOME, LICENSE, PLACE, PARTS, USER, SERVER, KEYS, USERS, READY, COPY, DONE, PAGES };
 enum { ROOT_FOLDER = 2 };        /* the ID of a disk's top folder */
 enum { M_APPLE = 128, M_FILE, M_EDIT };
 enum { E_CUT = 3, E_COPY, E_PASTE, E_ALL = 7 };
 
-static const char *const titles[PAGES] = {"Welcome", "Select Destination", "Choose Utilities", "Your User Name", "SSH Server",
+static const char *const titles[PAGES] = {"Welcome", "Software License", "Select Destination", "Choose Utilities", "Your User Name", "SSH Server",
                                           "Your SSH Keys", "Other Users", "Ready to Install", "Installing", "MacBash Is Installed"};
 static const char *const help[PAGES] = {
     "MacBash is a Unix shell with its tools for Mac OS 9. Nothing on this Mac changes until you click Install on the last page. Go Back takes you to an earlier page.",
+    "MacBash is free software, and so are the programs that come with it. You may use, copy and change them, and give them away under the terms of their licenses. The texts of all of them are in the folder Unix:usr:share:licenses after the installation.",
     "The folder Unix has bin, etc, home and the other folders that Unix programs expect. You can move or rename it later: programs find it again.",
     "The shell, Terminal and about 100 basic utilities, such as ls, grep, sed, tar and zip, are always installed. A utility that is installed already stays when it is not checked, but is not updated. git needs ssh for servers that you log in to.",
     "Programs use the name for your home folder, and ssh for logging in to other computers. It can have small letters, digits, - and _, and begins with a letter.",
@@ -696,6 +698,93 @@ static void draw_place(void) {
                     : "This disk has the older format Mac OS Standard, with names of up to 31 characters. Compilers need Mac OS Extended.");
 }
 
+/* The license: a text that scrolls. */
+static TEHandle license;        /* on its page only */
+static ControlHandle license_bar;
+static const Rect license_box = {TOP + 26, LEFT, HEIGHT - FOOT - 12, RIGHT - 16};
+
+/* The text on the disk, for TextEdit, or NULL. */
+static char *license_text(void) {
+  static char text[32000], roman[32000];
+  long i, n;
+  if (roman[0])
+    return roman;
+  n = read_file(FILES "/License", text, sizeof text);
+  if (n <= 0)
+    return NULL;
+  n = (long)mac_text(text, (size_t)n, (unsigned char *)roman, sizeof roman - 1);
+  roman[n] = 0;
+  for (i = 0; i < n; i++)
+    if (roman[i] == '\n')
+      roman[i] = '\r';
+  return roman;
+}
+
+static int license_rows(void) { return (license_box.bottom - license_box.top - 6) / (*license)->lineHeight; }
+
+/* Scrolls the license so that line top is the first that shows. */
+static void scroll_license(int top) {
+  int most = (*license)->nLines - license_rows(), now = ((*license)->viewRect.top - (*license)->destRect.top) / (*license)->lineHeight;
+  top = top > most ? most : top;
+  top = top < 0 ? 0 : top;
+  if (top == now)
+    return;
+  NormalizeThemeDrawingState();
+  TEScroll(0, (short)((now - top) * (*license)->lineHeight), license);
+  on_gray();
+}
+
+static pascal void license_action(ControlHandle c, short part) {
+  int page_of = license_rows() - 1, at = GetControlValue(c);
+  int by = part == kControlUpButtonPart ? -1 : part == kControlDownButtonPart ? 1 : part == kControlPageUpPart ? -page_of : part == kControlPageDownPart ? page_of : 0;
+  if (by)
+    SetControlValue(c, (short)(at + by));       /* it stays within its ends */
+  scroll_license(GetControlValue(c));
+}
+
+static int license_key(char c) {
+  int part = c == 30 ? kControlUpButtonPart : c == 31 ? kControlDownButtonPart : c == 11 ? kControlPageUpPart : c == 12 || c == ' ' ? kControlPageDownPart : 0;
+  if (c == 1 || c == 4)
+    SetControlValue(license_bar, c == 1 ? 0 : GetControlMaximum(license_bar));
+  else if (!part)
+    return 0;
+  license_action(license_bar, (short)part);
+  return 1;
+}
+
+static void draw_license(void) {
+  Rect r = license_box;
+  plain_font();
+  say(LEFT, TOP + 12, RIGHT - LEFT, "MacBash is free software. Read its license, then click Continue.");
+  r.right = RIGHT;
+  DrawThemeListBoxFrame(&r, front ? kThemeStateActive : kThemeStateInactive);
+  if (!license)
+    return;
+  NormalizeThemeDrawingState();
+  EraseRect(&license_box);
+  TEUpdate(&license_box, license);
+  on_gray();
+}
+
+static void open_license(void) {
+  Rect r = license_box;
+  const char *text = license_text();
+  int lines;
+  InsetRect(&r, 5, 3);
+  NormalizeThemeDrawingState();
+  small_font();
+  license = TENew(&r, &r);
+  if (license && text)
+    TESetText((Ptr)text, (long)strlen(text), license);
+  on_gray();
+  lines = license ? (*license)->nLines - license_rows() : 0;
+  if (license)
+    (*license)->viewRect.bottom = (short)((*license)->viewRect.top + license_rows() * (*license)->lineHeight);       /* no half line */
+  license_bar = NewControl(window, &(Rect){license_box.top, RIGHT - 16, license_box.bottom, RIGHT}, "\p", false, 0, 0, (short)(lines > 0 ? lines : 0), kControlScrollBarLiveProc, 0);
+  if (license)
+    SetControlViewSize(license_bar, license_rows());
+}
+
 /* The utilities are a list that scrolls. Its first row is what is always installed. The other users are such a list too. */
 enum { ROW = 19, LIST = TOP + 26 };
 #define ROWS (page == USERS ? 5 : 9)
@@ -955,7 +1044,7 @@ static void draw_done(void) {
 }
 
 static void draw_page(void) {
-  static void (*const bodies[PAGES])(void) = {draw_welcome, draw_place, draw_parts, draw_user, draw_server, draw_keys, draw_users, draw_ready, draw_copy, draw_done};
+  static void (*const bodies[PAGES])(void) = {draw_welcome, draw_license, draw_place, draw_parts, draw_user, draw_server, draw_keys, draw_users, draw_ready, draw_copy, draw_done};
   Rect r;
   on_gray();
   SetRect(&r, 0, HEAD, WIDTH, HEIGHT);
@@ -1074,6 +1163,9 @@ static void go(int to) {
   int i;
   GetPort(&port);
   close_field();
+  if (license)
+    TEDispose(license);
+  license = NULL;
   while (control_count)
     DisposeControl(controls[--control_count].handle);
   bar = NULL;
@@ -1082,6 +1174,11 @@ static void go(int to) {
   on_gray();
   plain_font();
   switch (page) {
+  case LICENSE:
+    open_license();
+    controls[control_count].handle = license_bar;
+    controls[control_count++].id = 0;
+    break;
   case PLACE:
     c = NewControl(window, &(Rect){TOP + 38, LEFT + 134, TOP + 58, RIGHT - 14}, "\p", false, 0, -12345, 0, kControlPopupButtonProc, 0);
     controls[control_count].handle = c;
@@ -1420,7 +1517,7 @@ static void install(void) {
 /* The page after or before this one: without ssh there is no server and no key. */
 static int next_page(int by) {
   int to = page + by;
-  while ((!has("ssh") && (to == SERVER || to == KEYS || to == USERS)) || (!user_count && to == USERS))
+  while ((!has("ssh") && (to == SERVER || to == KEYS || to == USERS)) || (!user_count && to == USERS) || (to == LICENSE && !license_text()))
     to += by;
   return to;
 }
@@ -1605,7 +1702,7 @@ static void menu(long choice_made) {
 }
 
 static void type(char c) {
-  if ((page == PARTS || page == USERS) && list_key(c))
+  if (((page == PARTS || page == USERS) && list_key(c)) || (page == LICENSE && license_key(c)))
     return;
   if (c == '\r' || c == 3) {
     int id = default_button();
@@ -1681,6 +1778,14 @@ static void click(EventRecord *ev) {
     static ControlActionUPP action;
     if (!action)
       action = NewControlActionUPP(scroll_action);
+    TrackControl(c, at, action);
+    on_gray();
+    return;
+  }
+  if (page == LICENSE && c == license_bar) {
+    static ControlActionUPP action;
+    if (!action)
+      action = NewControlActionUPP(license_action);
     TrackControl(c, at, action);
     on_gray();
     return;

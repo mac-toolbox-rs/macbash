@@ -124,7 +124,7 @@ not offer C, C++ and Rust; Terminal goes to the Applications folder; the last pa
 Users on it makes SSH keys for the other users too, who can also use their Mac passwords. An update keeps `/home`, `/usr/local` and the files in
 `/etc`. `Install Rust` is still a disk of its own.
 
-Not there yet: a licence page, removing, and utilities from packages of `macpak` instead of folders on the disk.
+It shows the licence, and installs the texts of all licences to `/usr/share/licenses` (`tools/licenses.py` collects them). Not there yet: removing, and utilities from packages of `macpak` instead of folders on the disk.
 
 ## Milestones
 

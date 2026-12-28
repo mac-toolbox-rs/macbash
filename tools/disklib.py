@@ -30,14 +30,14 @@ def make_keys(out, reach='HostName 127.0.0.1\n  Port 2222'):
     return keys
 
 @contextlib.contextmanager
-def volume(out, image, size, name):
+def volume(out, image, size, name, cd=False):
     """Makes the image with an empty volume, and gives put(SOURCE, PATH) for it. A SOURCE that ends in .bin is a
-    MacBinary file and becomes the Mac file in it; a folder is copied whole."""
+    MacBinary file and becomes the Mac file in it; a folder is copied whole. With cd it is for a CD, and to give away: no driver is on it."""
     home = out / 'home'; home.mkdir(exist_ok=True); os.environ['HOME'] = str(home); image.unlink(missing_ok=True)
     # host/header.raw, if it is there: the start of a disk that Apple's software set up, with Apple's driver, so that an emulated Mac
     # takes the image as a hard disk. The driver is Apple's: it is not in git, and no image that is given away may have it.
     drivers = root / 'host/header.raw'
-    macdisk.blank_volume(image, size, name, drivers if drivers.exists() else None)
+    macdisk.blank_volume(image, size, name, drivers if drivers.exists() and not cd else None)
     def attach(*more):
         entities = plistlib.loads(run('hdiutil', 'attach', '-plist', '-nobrowse', '-imagekey', 'diskimage-class=CRawDiskImage', *more, image))['system-entities']
         whole = min((e['dev-entry'] for e in entities), key=len)
@@ -114,11 +114,13 @@ def put_base(put, top):
     # The Mac has no symbolic links: one-line scripts give a program its other names.
     put(root / 'out/utils.bin', top + 'usr/lib/macbash/utils'); put('#!/usr/bin/bash --as-sh\n', top + 'usr/bin/sh')
     for name in utilities(): put(f'#!/usr/lib/macbash/utils {name}\n', f'{top}usr/bin/{name}')
+    put(root / 'out/licenses/base', top + 'usr/share/licenses')       # tools/licenses.py
 
 def put_part(put, top, name):
     """One of PARTS."""
     put(root / f'out/{name}.bin', f'{top}usr/bin/{name}')
     for other, words in PARTS[name][1].items(): put(f'#!/usr/bin/sh\nexec {words} "$@"\n', f'{top}usr/bin/{other}')
+    put(root / 'out/licenses' / name, top + 'usr/share/licenses')
     if name == 'file': put(root / 'out/share/magic.mgc', top + 'usr/share/misc/magic.mgc')      # the file types that it knows
     if name == 'git':
         put(root / 'out/git-remote-http.bin', top + 'usr/lib/git-core/git-remote-http')

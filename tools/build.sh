@@ -20,4 +20,5 @@ python3 "$ROOT/target/sdk/tools/macapp.py" --cpu ppc --lib "$ROOT/target/lib" --
 python3 "$ROOT/target/sdk/tools/macapp.py" --cpu ppc --lib "$ROOT/target/lib" --console window --name Install \
   -o "$ROOT/out/cargo-installer.bin" "$ROOT/tools/cargo-installer.c" > /dev/null
 "$ROOT/tools/build-fetch.py"
+"$ROOT/tools/licenses.py"
 ls -l "$ROOT/out"

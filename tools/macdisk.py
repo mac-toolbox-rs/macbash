@@ -1,5 +1,5 @@
 """Disk images with an Apple partition map and one volume."""
-import shutil, struct, subprocess
+import struct
 
 BLOCK = 512
 
@@ -95,7 +95,7 @@ def write_partitioned(out, volume_blocks, drivers, write_volume, label="Macintos
 
 
 def blank_volume(out, megabytes, name, driver_donor=None):
-    """Makes a partitioned disk with one empty HFS volume (hformat from hfsutils formats it).
+    """Makes a partitioned disk with one volume, which is empty: disklib.py formats it.
 
     With a driver donor the disk carries its drivers, which a Mac OS 9 ATA disk and a SCSI disk
     of a 68k Mac need to be mounted; without one it has the map only.
@@ -106,9 +106,4 @@ def blank_volume(out, megabytes, name, driver_donor=None):
     # 0x4000037F is the status Mac OS 9 gives its own HFS partitions; with 0xB7 (what the A/UX
     # disk has, enough for a 68k ROM) Mac OS 9's ATA driver did not mount the volume.
     write_partitioned(out, blocks, drivers, lambda handle: handle.truncate((start + blocks) * BLOCK), name, 0x4000037F)
-    if shutil.which("hformat") is None:
-        raise DiskError("hformat (hfsutils) is not installed")
-    result = subprocess.run(["hformat", "-f", "-l", name, str(out), "1"], capture_output=True, text=True)
-    if result.returncode != 0:
-        raise DiskError(f"hformat failed: {(result.stderr or result.stdout).strip()}")
     return start

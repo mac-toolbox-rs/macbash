@@ -1,0 +1,103 @@
+# Builds MacBash as a pull request or main has it, with the latest release of github.com/mac-toolbox-rs/toolchain, and makes its disk.
+# release.yml uses it too. The job "Checks" is what the protection of main asks for.
+name: Build
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: the version for a CD image; without it there is only the disk image
+        type: string
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  powerpc:
+    name: PowerPC
+    # macOS has the tools for Mac disks (hdiutil, newfs_hfs)
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: The release of the toolchain
+        id: toolchain
+        run: |
+          release=$(gh release view -R mac-toolbox-rs/toolchain --json tagName -q .tagName)
+          echo "release=$release" | tee -a "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/cache@v4
+        with:
+          path: host/tools
+          key: tools-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.release }}-${{ hashFiles('tools/fetch-tools.sh') }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cargo/registry
+          key: crates-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: crates-
+      - run: brew install --quiet meson ninja
+      - run: tools/fetch-tools.sh
+        env:
+          TOOLCHAIN_RELEASE: ${{ steps.toolchain.outputs.release }}
+      - run: tools/build-all.sh
+      - name: Make the disk
+        run: tools/install-disk.py disk
+      - name: Make the CD image
+        if: inputs.version != ''
+        run: |
+          tools/install-disk.py cd --cd "$VERSION"
+          cd cd && rm -rf mnt home && mv *.iso *.tar.gz ../disk/
+        env:
+          VERSION: ${{ inputs.version }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macbash-powerpc
+          path: |
+            disk/*.img
+            disk/*.iso
+            disk/*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+      - name: The logs, when something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-powerpc
+          path: target/log
+
+  tests:
+    name: Tests on the host
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cargo/registry
+          key: crates-host-${{ hashFiles('sshd/Cargo.lock') }}
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: The SSH server and its tools
+        run: |
+          (cd sshd && CARGO_TARGET_DIR=../target/host-sshd cargo build --release --locked)
+          (cd sshd && CARGO_TARGET_DIR=../target/host-sshd cargo test --release --locked)
+          tests/keygen.sh
+          tests/ssh.py host
+      - name: How Terminal keeps its text
+        run: tests/terminal-text.py
+      - name: No private keys, disk drivers or paths of one computer
+        run: tools/check-tree.sh
+
+  checks:
+    name: Checks
+    if: always()
+    needs: [powerpc, tests]
+    runs-on: ubuntu-latest
+    steps:
+      - run: '[ "${{ needs.powerpc.result }} ${{ needs.tests.result }}" = "success success" ]'
