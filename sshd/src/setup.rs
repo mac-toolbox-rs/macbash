@@ -41,8 +41,11 @@ fn options(args: &[OsString]) -> Result<Options, String> {
     if !is_name(&user) {
         return Err(format!("\"{user}\" can't be a user name: small letters, digits, - and _, and a letter first"));
     }
+    // Without it, the MacBash that this Mac has.
+    let to = to.map(PathBuf::from).or_else(crate::system::unix_root).ok_or("--to is missing, and there is no MacBash on this Mac yet")?;
+    let to = std::path::absolute(to).map_err(|e| e.to_string())?;
     let whole = |p: OsString| std::path::absolute(p).map_err(|e| e.to_string());
-    Ok(Options { files: whole(files.ok_or("FILES is missing")?)?, to: whole(to.ok_or("--to is missing")?)?, user, packages })
+    Ok(Options { files: whole(files.ok_or("FILES is missing")?)?, to, user, packages })
 }
 
 /// As on Unix, and short enough for the name of a Mac's folder. installer.c has the same rule.
