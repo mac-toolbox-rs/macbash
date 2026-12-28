@@ -297,6 +297,7 @@ fn write_alias(item: &Path, file: &Path, kind: u64) -> Result<(), String> {
     #[repr(C)]
     struct FInfo { kind: [u16; 2], creator: [u16; 2], flags: u16, place: [i16; 2], folder: i16 }
     unsafe extern "C" {
+        fn mac_pascal_path(path: *const libc::c_char, name: *mut u8) -> libc::c_int;
         fn FSMakeFSSpec(volume: i16, folder: i32, name: *const u8, spec: *mut FSSpec) -> i16;
         fn NewAliasMinimal(target: *const FSSpec, alias: *mut Handle) -> i16;
         fn FSpCreateResFile(spec: *const FSSpec, creator: u32, kind: u32, script: i16);
@@ -308,15 +309,17 @@ fn write_alias(item: &Path, file: &Path, kind: u64) -> Result<(), String> {
         fn FSpSetFInfo(spec: *const FSSpec, info: *const FInfo) -> i16;
     }
     const NOT_FOUND: i16 = -43;
+    const BAD_NAME: i16 = -37;
     const IS_ALIAS: u16 = 0x8000;
-    // "/Macintosh HD/Unix" is the Mac's "Macintosh HD:Unix".
+    // "/Macintosh HD/Unix" is the Mac's "Macintosh HD:Unix", in MacRoman.
     let spec = |path: &Path| {
-        let bytes = path.as_os_str().as_bytes();
-        let mut name = vec![(bytes.len() - 1) as u8];
-        name.extend(bytes[1..].iter().map(|c| match c { b'/' => b':', b':' => b'/', c => *c }));
+        let path = std::ffi::CString::new(path.as_os_str().as_bytes()).unwrap_or_default();
+        let mut name = [0; 256];
         let mut spec = FSSpec { volume: 0, folder: [0; 2], name: [0; 64] };
-        // SAFETY: a Pascal string and a record of the call's layout.
-        let err = unsafe { FSMakeFSSpec(0, 0, name.as_ptr(), &raw mut spec) };
+        // SAFETY: a path, room for a Pascal string, and a record of the call's layout.
+        let err = unsafe {
+            if mac_pascal_path(path.as_ptr(), name.as_mut_ptr()) == 0 { FSMakeFSSpec(0, 0, name.as_ptr(), &raw mut spec) } else { BAD_NAME }
+        };
         (spec, err)
     };
     let failed = |what: &str, err: i16| Err(format!("{}: {what} ({err})", file.display()));

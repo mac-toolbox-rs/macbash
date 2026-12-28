@@ -330,8 +330,11 @@ the environment makes each program print its use when it ends.
   ends with `std::bad_alloc` (QEMU, 2026-12-24). With 1472 MB it does. A proc macro crate with `syn` (`~/window`) needs that too.
 - If a build is cut off (an SSH connection that ends), its rustc may still run. Wait for it before the next `cargo build`: two that
   write the same file leave a damaged one, and rustc then panics. `cargo clean` helps.
-- Names with Mac characters (`QuickDraw™ 3D`) reach programs in MacRoman, not UTF-8: `ls` shows them as
-  `'QuickDraw'$'\252'' 3D'`, and `*` in the shell does not find such files to open. `cp -r` of their folder works.
+- File names are UTF-8 for programs, whatever the Finder shows: `QuickDraw™ 3D`, `déjà vu`, `日本語.txt`. Mac OS 9 can't keep a name of more than
+  22 to 27 characters (by the disk) that has one which MacRoman lacks, unless it ends in a short extension: such a name is refused ("File name too
+  long"). Terminal shows `?` for what its font lacks.
+- `nano` shows accents in UTF-8 text as other characters, but saves them as they were; `vi` shows them right. The C library knows no
+  locale but "C", so programs that ask it do not know that the text is UTF-8.
 - There is no `/dev/urandom`.
 - `xz` needs about 94 MB of memory to compress and 9 MB to decompress; `xz -1` compresses with 9 MB. `xz -9` does not fit.
 - `ps` numbers programs as the Process Manager does. The shell's own utilities are not programs, so `ps` does not show them.
@@ -343,6 +346,13 @@ the environment makes each program print its use when it ends.
 - In Ptolemy, a very large program (`clang`, 104 MB) that is started straight from an inserted disk image freezes the Mac. Copy it to
   the hard disk first, as the installers do.
 - QEMU cannot restart a Mac: its firmware hangs. `run.py --window` and `--no-window` start QEMU anew instead.
+
+## Checked on 2026-12-27, names in UTF-8 (Mac OS 9.2.1 in QEMU, 640 by 480)
+
+`tests/ssh.py` (16 suites; the new one is `names`: the shell, `*`, find, grep, tar, git and SFTP with names such as `QuickDraw™ 3D`, `Zażółć` and
+`日本語.txt`, and a name that is refused), `tests/client.py`, `tests/keygen.sh`, `tests/terminal-text.py`. A start-up disk with the name
+`Disque Été™`, with Multiple Users on: an update with the installer, its Restart, the server after it, `tests/users/session.c` as Ann with that name
+(206 checks), and a text file `日本語 Été.txt` opened from the Finder in `nano`. clang, cargo and CMake with a small project each.
 
 ## Checked on 2026-12-27, Multiple Users (Mac OS 9.2.1 in QEMU, 640 by 480)
 

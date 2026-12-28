@@ -44,6 +44,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include "../terminal/finder.h"
+#include "../terminal/names.h"
 
 extern char **environ;
 char *__mac_folder_path(short vol, long dir, char *buf, size_t size);
@@ -134,9 +135,12 @@ static void small_font(void) { font(kFontIDGeneva, 10, normal); }
 static void plain_font(void) { font(0, 12, normal); }
 
 /* Draws text from the base line y, without erasing under it, and gives the base line after the last. */
-static short say(short x, short y, short width, const char *text) {
+static short say(short x, short y, short width, const char *words) {
+  static char roman[2048];
+  const char *text = roman;
   FontInfo f;
   short high;
+  roman[mac_text(words, strlen(words), (unsigned char *)roman, sizeof roman - 1)] = 0;
   GetFontInfo(&f);
   high = (short)(f.ascent + f.descent + f.leading);
   while (*text) {
@@ -193,11 +197,10 @@ static int alert(AlertType kind, ConstStr255Param title, const char *text, Const
   size_t n = strlen(text), i;
   while (n && text[n - 1] == '\n')
     n--;
-  if (n > 255)
-    n = 255;
-  more[0] = (unsigned char)n;
-  for (i = 0; i < n; i++)
-    more[i + 1] = text[i] == '\n' ? '\r' : (unsigned char)text[i];
+  more[0] = (unsigned char)mac_text(text, n, more + 1, 255);
+  for (i = 1; i <= more[0]; i++)
+    if (more[i] == '\n')
+      more[i] = '\r';
   memset(&how, 0, sizeof how);
   how.defaultText = action ? (StringPtr)action : (StringPtr)kAlertDefaultOKText;
   how.cancelText = action ? (StringPtr)kAlertDefaultCancelText : NULL;
@@ -390,8 +393,10 @@ static void read_disks(void) {
 static void set_path(void) {
   if (choice.update)
     return;
-  if (!__mac_folder_path(disks[choice.disk].vref, choice.dir, choice.path, sizeof choice.path - 6))
-    snprintf(choice.path, sizeof choice.path - 6, "/%.*s", disks[choice.disk].name[0], disks[choice.disk].name + 1);
+  if (!__mac_folder_path(disks[choice.disk].vref, choice.dir, choice.path, sizeof choice.path - 6)) {
+    choice.path[0] = '/';
+    __mac_posix_name(disks[choice.disk].name, choice.path + 1, sizeof choice.path - 7);
+  }
   if (choice.path[strlen(choice.path) - 1] != '/')
     strcat(choice.path, "/");
   strcat(choice.path, "Unix");

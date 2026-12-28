@@ -18,6 +18,7 @@ typedef struct { short top, left, bottom, right; } Rect; typedef struct { int x;
 typedef int ControlRecord, *ControlHandle, *MenuHandle; typedef unsigned char Str255[256]; typedef char *Ptr;
 typedef struct { unsigned short red, green, blue; } RGBColor;
 enum { srcCopy, srcOr };
+static size_t mac_text(const char *s, size_t n, unsigned char *out, size_t size) { n = n < size ? n : size; memcpy(out, s, n); return n; }  /* names.h */
 static void RGBForeColor(void *c) { (void)c; }
 static void RGBBackColor(void *c) { (void)c; }
 #define TextMode(m) ((void)0)

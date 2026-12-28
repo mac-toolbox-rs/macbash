@@ -38,6 +38,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include "finder.h"
+#include "names.h"
 
 enum { COLS = 80, ROWS = 24, MARGIN = 4, SESSIONS = 12, NOTES = 16 };    /* COLS, ROWS: of a new window */
 enum { LEAST_COLS = 20, LEAST_ROWS = 4, MOST_COLS = 320, MOST_ROWS = 200, BAR = 15 };
@@ -820,8 +821,7 @@ static void set_title(struct session *s) {
   char *t = s->title;
   if (s->titled < 2 || (t[0] != '0' && t[0] != '2') || t[1] != ';')
     return;                     /* another string: not a title */
-  name[0] = (unsigned char)(s->titled - 2);
-  memcpy(name + 1, t + 2, name[0]);
+  name[0] = (unsigned char)mac_text(t + 2, (size_t)s->titled - 2, name + 1, 255);
   SetWTitle((WindowPtr)&s->record, name);
 }
 
@@ -1056,7 +1056,7 @@ static void open_session(const char *path) {
   top = on_screen(44 + step, window_height(rows), screen.screenBits.bounds.bottom, LMGetMBarHeight() + 24);
   SetRect(&bounds, (short)left, (short)top, (short)(left + window_width(cols)), (short)(top + window_height(rows)));
   if (path)                     /* the programs' titles come in UTF-8 too: see set_title */
-    title[0] = (unsigned char)snprintf((char *)title + 1, 64, "%s", strrchr(path, '/') + 1);
+    title[0] = (unsigned char)mac_text(strrchr(path, '/') + 1, strlen(strrchr(path, '/') + 1), title + 1, 63);
   else
     title[0] = (unsigned char)sprintf((char *)title + 1, "bash %d", count);
   if (title[0] > 63)
@@ -1296,11 +1296,10 @@ static int alert(AlertType kind, StringPtr title, const char *text, StringPtr ac
   size_t n = strlen(text), i;
   while (n && text[n - 1] == '\n')
     n--;
-  if (n > 255)
-    n = 255;
-  more[0] = (unsigned char)n;
-  for (i = 0; i < n; i++)
-    more[i + 1] = text[i] == '\n' ? '\r' : (unsigned char)text[i];
+  more[0] = (unsigned char)mac_text(text, n, more + 1, 255);
+  for (i = 1; i <= more[0]; i++)
+    if (more[i] == '\n')
+      more[i] = '\r';
   memset(&how, 0, sizeof how);
   how.movable = false;
   how.defaultText = action ? action : (StringPtr)kAlertDefaultOKText;
@@ -2312,12 +2311,11 @@ static pascal OSErr on_documents(const AppleEvent *ev, AppleEvent *reply, long r
     Size got;
     char path[1200], *folder, text[400];
     size_t n;
-    int k;
     if (AEGetNthPtr(&list, i, typeFSS, &word, &type, &file, sizeof file, &got) != noErr ||
         !(folder = __mac_folder_path(file.vRefNum, file.parID, NULL, 0)))
       continue;
     n = strlen(folder);
-    if (n + file.name[0] + 2 > sizeof path) {
+    if (n + 3 * file.name[0] + 2 > sizeof path) {
       free(folder);
       continue;
     }
@@ -2325,9 +2323,8 @@ static pascal OSErr on_documents(const AppleEvent *ev, AppleEvent *reply, long r
     free(folder);
     if (path[n - 1] != '/')
       path[n++] = '/';
-    for (k = 1; k <= file.name[0]; k++)
-      path[n++] = file.name[k] == '/' ? ':' : (char)file.name[k];
-    path[n] = 0;
+    if (sizeof path - n < 256 || !__mac_long_name(file.vRefNum, file.parID, file.name, path + n))
+      __mac_posix_name(file.name, path + n, sizeof path - n);
     if (is_text(path)) {
       open_session(path);
     } else {

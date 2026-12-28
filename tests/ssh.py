@@ -3,7 +3,7 @@
 (cd sshd && CARGO_TARGET_DIR=../target/host-sshd cargo build --release)
 ssh.py FOLDER: checks the one in Mac OS 9 that tools/run.py started from FOLDER's disks.
 The keys are made for the test, and the client reads no other keys, settings or known hosts."""
-import concurrent.futures, hashlib, os, pathlib, pty, random, re, select, shutil, struct, subprocess, sys, tempfile, termios, fcntl, time
+import concurrent.futures, hashlib, io, os, pathlib, pty, random, re, select, shutil, struct, subprocess, sys, tarfile, tempfile, termios, fcntl, time, unicodedata
 root = pathlib.Path(__file__).resolve().parent.parent
 host = sys.argv[1] == 'host'; only = sys.argv[2:]; server = None
 if host:
@@ -236,6 +236,32 @@ def sftp():
     came = box / 'here/An App'; check('a Mac file, whole', (came.read_bytes(), (came / '..namedfork/rsrc').read_bytes() == fork,
       bytes.fromhex(subprocess.run(['xattr', '-px', 'com.apple.FinderInfo', came], capture_output=True, text=True).stdout)[:9], os.listdir(box / 'here')), (b'data', True, info[:9], ['An App']))
     run("rm -r tree tree3 'An App'"); shutil.rmtree(box)
+def names():
+    """File names in UTF-8: characters that MacRoman has, others, long ones, and what Mac OS 9 can't name."""
+    all_ = ['QuickDraw™ 3D', 'déjà vu', '日本語.txt', 'Zażółć', '한국어 노트.md', '😀', '本' * 40 + '.txt', 'Ünïcödé name of more than thirty-one characters']
+    def sh(text, data=b''): r = run(text, data); return r.stdout.decode('utf8', 'replace') + r.stderr.decode('utf8', 'replace')
+    same = lambda t: sorted(unicodedata.normalize('NFC', x) for x in t.split('\n') if x)
+    sh('rm -rf names; mkdir names'); check('names: made', sh('cd names; ' + '; '.join(f"echo '{n}' > '{n}'" for n in all_)), '')
+    check('listed', same(sh('cd names; ls')), sorted(all_)); check('with *', same(sh('cd names; for f in *; do echo "$f"; done')), sorted(all_))
+    check('read with *', same(sh('cd names; cat *')), sorted(all_)); check('one with a pattern', same(sh('cd names; cat *語*; cat Quick*; cat Za*')), sorted(['日本語.txt', all_[0], 'Zażółć']))
+    check('find, grep', (same(sh("cd names; find . -name '*.txt' | sed 's/^..//'")), same(sh('cd names; grep -l -r . . | sed "s/^..//"'))), (sorted([all_[2], all_[6]]), sorted(all_)))
+    got = same(sh("cd names; mkdir 'Größe 大'; cd 'Größe 大'; pwd; cp ../日本語.txt ../déjà* .; mv 日本語.txt ../moved™; ls; cat ../moved™; cd ..; rm -r Gr* moved*; ls | wc -l"))
+    check('a folder', got, sorted(['/home/mac/names/Größe 大', 'déjà vu', '日本語.txt', '8']))
+    check('tar', same(sh('tar cf n.tar names; mkdir n2; cd n2; tar xf ../n.tar; cd names; cat *; cd ../..; rm -r n2 n.tar')), sorted(all_))
+    check('git', same(sh('cd names; git init -q . 2>/dev/null; git add . 2>&1; git -c core.quotepath=off ls-files; git status --short | grep -v "^A " ; rm -rf .git')), sorted(all_))
+    old = io.BytesIO()                  # an archive from a Mac of the time
+    with tarfile.open(fileobj=old, mode='w', format=tarfile.USTAR_FORMAT, encoding='latin-1') as t:
+        one = tarfile.TarInfo('QuickDraw\xAA 3D'); one.size = 4; t.addfile(one, io.BytesIO(b'old\n'))
+    check('a name in MacRoman', sh('cd names; tar xf -; cat Quick*; ls | wc -l; echo "QuickDraw™ 3D" > Quick*', old.getvalue()).split(), ['old', '8'])
+    many = '本' * 60; r = run(f"cd names; echo x > '{many}'; mkdir '{many}'; mv 😀 '{many}'; ls | wc -l; cat 😀")
+    check('one that Mac OS has no name for', (r.stdout.decode().split(), r.stderr.decode().count('too long')), (['8', '😀'], 3))
+    options = client()[1:-3]; box = pathlib.Path(tempfile.mkdtemp())
+    for form in ('NFC', 'NFD'):         # this computer's own names may come with the accents apart
+        (box / form).mkdir()
+        for n in all_: (box / form / unicodedata.normalize(form, n)).write_text(n + '\n')
+        r = subprocess.run(['sftp', *options, '-P', str(port), '-b', '-', 'mac@127.0.0.1'], input=f'put -r {box}/{form} names\nget -r names/{form} {box}/back{form}\n'.encode(), capture_output=True, timeout=90)
+        check(f'SFTP, {form}', (r.returncode, sorted((unicodedata.normalize('NFC', x.name), x.read_text()) for x in (box / ('back' + form)).glob('*'))), (0, sorted((n, n + '\n') for n in all_)))
+    check('deleted with *', sh('rm -r names/*; ls -a names | wc -l; rmdir names').split(), ['2']); shutil.rmtree(box)
 def both():
     data = bytes(range(256)) * (8000 if host else 1200)
     check('both ways at once', run('cat', data).stdout == data, True)
@@ -268,7 +294,7 @@ def leaving():
     check('the server goes on', run('echo yes').stdout, b'yes\n')
     if host: check('the programs of a lost connection are gone', subprocess.run(['pgrep', '-f', 'sleep 1234'], capture_output=True).stdout, b'')
 
-tests = [commands, scripts, tools] + ([] if host else [archives, system, reading, screens]) + [keys, files, sftp, both, several, many, typing, leaving]
+tests = [commands, scripts, tools] + ([] if host else [archives, system, reading, screens, names]) + [keys, files, sftp, both, several, many, typing, leaving]
 try:
     for t in tests:
         if only and t.__name__ not in only: continue
