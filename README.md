@@ -45,7 +45,7 @@ At the prompt: `cargo new app`, `cargo run`, `open -a SimpleText file`, `open fo
 Mac has no symbolic links, so `/usr/bin/cp` is a script of one line for `/usr/lib/macbash/utils`, the utilities without the shell.
 
 **C programs** (disks made with `--clang`): `cc -o hello hello.c` compiles with clang and links with `pef-ld`, and `make` works. `~/hello-c` is an
-example. The headers are in `/usr/include`, those of the Toolbox too. `make -j3` runs three commands at a time, but one processor does all of them.
+example. The headers are in `/usr/include`, those of the Toolbox too. `make -j$(nproc)` runs as many commands at a time as the Mac has processors: with two, two large C files took 15 s instead of 23 (Ptolemy, a dual G4 at 1.25 GHz, 2026-12-28).
 
 **C++ and CMake** (the same disks): `c++` compiles C++ with the standard library, exceptions and threads, and `ar` makes static libraries.
 CMake 4.5.2 makes the makefiles, and builds with them:

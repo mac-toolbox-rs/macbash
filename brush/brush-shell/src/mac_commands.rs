@@ -320,9 +320,27 @@ mod mac {
         0
     }
 
-    /// One: a second processor runs only tasks of Multiprocessing Services, not programs.
-    fn nproc(_: Vec<OsString>) -> i32 {
-        println!("1");
+    /// `nproc [--all] [--ignore=N]`: the processors that Mac OS gives to tasks of Multiprocessing Services, which
+    /// programs are too. Never less than one.
+    fn nproc(args: Vec<OsString>) -> i32 {
+        let mut ignore = 0;
+        let mut words = args[1..].iter().map(|a| a.to_string_lossy());
+        while let Some(word) = words.next() {
+            let number = match word.as_ref() {
+                "--all" => continue,
+                "--ignore" => words.next(),
+                w => w.strip_prefix("--ignore=").map(|n| n.to_owned().into()),
+            };
+            match number.as_ref().map(|n| n.parse::<usize>()) {
+                Some(Ok(n)) => ignore = n,
+                _ => {
+                    eprintln!("usage: nproc [--all] [--ignore=N]");
+                    return 1;
+                }
+            }
+        }
+        let n = std::thread::available_parallelism().map_or(1, |n| n.get());
+        println!("{}", n.saturating_sub(ignore).max(1));
         0
     }
 
