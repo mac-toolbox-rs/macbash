@@ -332,7 +332,10 @@ the environment makes each program print its use when it ends.
   write the same file leave a damaged one, and rustc then panics. `cargo clean` helps.
 - File names are UTF-8 for programs, whatever the Finder shows: `QuickDraw™ 3D`, `déjà vu`, `日本語.txt`. Mac OS 9 can't keep a name of more than
   22 to 27 characters (by the disk) that has one which MacRoman lacks, unless it ends in a short extension: such a name is refused ("File name too
-  long"). Terminal shows `?` for what its font lacks.
+  long"). Terminal shows `?` for what its font lacks, and Japanese or Korean can't be typed in it; over SSH both work.
+- `shutdown` asks the login window of Multiple Users to turn the Mac off when that is what is on the screen: the Shutdown Manager
+  waits for every program to quit, and the login window never does. With a user logged in it calls the Shutdown Manager, which
+  asks each program to quit, but not whether to save.
 - `nano` shows accents in UTF-8 text as other characters, but saves them as they were; `vi` shows them right. The C library knows no
   locale but "C", so programs that ask it do not know that the text is UTF-8.
 - There is no `/dev/urandom`.
@@ -346,6 +349,16 @@ the environment makes each program print its use when it ends.
 - In Ptolemy, a very large program (`clang`, 104 MB) that is started straight from an inserted disk image freezes the Mac. Copy it to
   the hard disk first, as the installers do.
 - QEMU cannot restart a Mac: its firmware hangs. `run.py --window` and `--no-window` start QEMU anew instead.
+
+## Checked on 2026-12-27, virtual memory, `ls` and `shutdown` (Mac OS 9.2.1 in QEMU, 640 by 480)
+
+A copy of a hard disk with virtual memory on (998 MB with 512 MB of memory): a new installation with the installer, `Install Rust` and the same again over it,
+`cargo new`, `cargo build` and `cargo run`. The freeze that the C library's change is for (mac-sdk pull request 24) was seen by the CodeWyrm project; here
+the cargo from before it did not freeze in five starts, so this shows that the new programs work with virtual memory on, not that the freeze is gone.
+`ls` with accented and Japanese names in an SSH session and in Terminal (`LANG=C.UTF-8` is set from the shell's start; `tests/ssh.py typing` has it).
+With Multiple Users on: `shutdown` and `shutdown -r` at the login window, where they hung before, `shutdown` with a limited user logged in and
+`shutdown -r` with the owner, and an update with the installer. `tests/ssh.py` (all 16 suites), `tests/client.py`, `tests/keygen.sh`,
+`tests/terminal-text.py`; clang with a makefile and with CMake. Not tried: Ptolemy.
 
 ## Checked on 2026-12-27, names in UTF-8 (Mac OS 9.2.1 in QEMU, 640 by 480)
 

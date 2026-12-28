@@ -271,6 +271,8 @@ fn for_user(c: &mut Command, who: &Login) {
         // /etc/profile sets the rest. MAC_CREATOR: Terminal opens the text files that are made (docs/layout.md).
         c.env("TMPDIR", "/tmp").env("PATH", "/usr/bin").env("USER", &who.name).env("LOGNAME", &who.name);
         c.env("TERM_PROGRAM", "ssh").env("MAC_CREATOR", "bTrm");
+        // From the shell's start: its built-in ls asks once whether it may show names in UTF-8.
+        c.env("LANG", "C.UTF-8");
     }
 }
 

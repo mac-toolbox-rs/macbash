@@ -944,7 +944,7 @@ static int start_shell(struct session *s, const char *path) {
   char var[4][1200];
   char *args[] = {"bash", "--login", "--no-config", path ? "-c" : "-i", path ? edit : NULL, "edit", (char *)path, NULL};
   char *env[] = {var[0], var[1], var[2], "PATH=/usr/bin", "TMPDIR=/tmp", "TERM=xterm", "TERM_PROGRAM=Terminal",
-                 "MAC_CREATOR=bTrm", getenv("UNIX_ROOT") ? var[3] : NULL, NULL};
+                 "LANG=C.UTF-8", "MAC_CREATOR=bTrm", getenv("UNIX_ROOT") ? var[3] : NULL, NULL};
   struct passwd *user = getpwuid(getuid());
   const char *home = user ? user->pw_dir : "/";
   posix_spawn_file_actions_t a;

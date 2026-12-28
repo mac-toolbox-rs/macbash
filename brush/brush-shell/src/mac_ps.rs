@@ -61,6 +61,47 @@ pub(crate) fn on_main_thread<R>(work: impl FnOnce() -> R) -> R {
     call.1.expect("the main thread did it")
 }
 
+/// Asks the login window of Multiple Users to turn the Mac off or to restart it, as its own button does; false when it is not
+/// there. The Shutdown Manager waits until every program has quit, and the login window never does: nobody could log in then.
+/// It answers the Finder's events, and is of the Finder's type.
+pub(crate) fn ask_login_window(restart: bool) -> bool {
+    /// `AEDesc`: a descriptor, an address or an event.
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct Desc(u32, *mut std::ffi::c_void);
+    unsafe extern "C" {
+        fn AECreateDesc(kind: u32, data: *const [u32; 2], size: i32, desc: *mut Desc) -> i16;
+        fn AECreateAppleEvent(class: u32, id: u32, to: *const Desc, answer: i16, transaction: i32, event: *mut Desc) -> i16;
+        fn AESend(event: *const Desc, reply: *mut Desc, mode: i32, priority: i16, timeout: i32, idle: usize, filter: usize) -> i16;
+        fn AEDisposeDesc(desc: *mut Desc) -> i16;
+    }
+    let code = u32::from_be_bytes;
+    let none = Desc(code(*b"null"), std::ptr::null_mut());
+    let mut number = [0; 2];
+    // SAFETY: buffers that outlive the calls, on the main thread; what is made is disposed of.
+    unsafe {
+        while GetNextProcess(&raw mut number) == 0 {
+            let mut info: Info = std::mem::zeroed();
+            info.length = size_of::<Info>() as u32;
+            if GetProcessInformation(&raw const number, &raw mut info) != 0
+                || info.kind != code(*b"FNDR")
+                || info.signature != *b"fred"
+            {
+                continue;
+            }
+            let (mut to, mut event, mut reply) = (none, none, none);
+            let id = code(if restart { *b"rest" } else { *b"shut" });
+            let asked = AECreateDesc(code(*b"psn "), &raw const number, 8, &raw mut to) == 0
+                && AECreateAppleEvent(code(*b"FNDR"), id, &raw const to, -1, 0, &raw mut event) == 0
+                && AESend(&raw const event, &raw mut reply, 1, 0, -1, 0, 0) == 0; // 1: no reply
+            AEDisposeDesc(&raw mut event);
+            AEDisposeDesc(&raw mut to);
+            return asked;
+        }
+    }
+    false
+}
+
 struct Process {
     pid: u32,
     parent: u32,

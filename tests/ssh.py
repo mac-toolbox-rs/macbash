@@ -286,6 +286,9 @@ def typing():
     s.type('sleep 50\r'); time.sleep(1); t = time.time(); s.type('\x03'); check('Control-C', s.until(prompt, 10), lambda g: 'NOT SEEN' not in g)
     check('at once', time.time() - t < 5, True)
     s.type('echo $((6*8))y\r'); check('the shell is still there', s.until('48y'), lambda g: 'NOT SEEN' not in g); s.until(prompt)
+    if not host:                        # ls quotes what it takes for unprintable when it writes to a terminal, and only then
+        s.type('mkdir -p tn; touch tn/日本語.txt "tn/déjà vu" tn/한국어; ls -1 tn; rm -r tn; echo $((6*9))z\r'); seen = unicodedata.normalize('NFC', s.until('54z'))
+        check('ls shows names in UTF-8', [n in seen.split('54z')[0].split('9))z')[-1] for n in ('日本語.txt', "'déjà vu'", '한국어', "\\3")], [True, True, True, False]); s.until(prompt)
     s.type('exit 3\r'); check('exit', s.end(), 3)
 def leaving():
     s = Typed(); s.until(r'\$ '); s.type('sleep 1234\r'); time.sleep(.7); os.kill(s.pid, 9)
