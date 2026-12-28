@@ -8,6 +8,14 @@ command-line programs with standard input and output, pipes, signals and exit st
 `rustc` and `pef-ld` run from its prompt. An SSH server that starts with the Mac gives the same shell, and the
 Mac's files (SFTP), to other computers.
 
+## Building from a clone
+
+The scripts look for these repositories beside this one, in folders with these names (`CLASSIC_MAC_PROJECTS` names another parent folder, `tools/env.sh` has
+the list): `clang-retro-llvm` (github.com/mac-toolbox-rs/llvm, built), `clang-retro-mac-sdk` (mac-sdk), `clang-retro-picolibc` (picolibc) and
+`rust-lang-rust` (rust, its stage 1 built). The scripts read the branch `main` of a remote called `fork`. Not published yet, so that a clone does not build by itself: `toolchain-macos9` (the
+target's description, the unwinder and a disk tool), and `host/` (the linker for this computer, which `tools/build-host-ld.sh` makes, and the compilers and
+cargo's sources for the Mac). Test disks need your own copy of the Mac OS 9.2.1 CD.
+
 ## Use
 
 ```bash
