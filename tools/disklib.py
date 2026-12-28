@@ -2,7 +2,6 @@
 import contextlib, os, pathlib, plistlib, re, shutil, struct, subprocess, sys
 root = pathlib.Path(__file__).resolve().parent.parent
 projects = pathlib.Path(os.environ.get('CLASSIC_MAC_PROJECTS', root.parent)); library = projects.parent
-sys.path.insert(0, str(projects / 'toolchain-macos9/test-programs/rust-std'))
 import macdisk
 
 def run(*c, **k): return subprocess.run([str(x) for x in c], check=True, capture_output=True, **k).stdout

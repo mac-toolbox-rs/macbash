@@ -3,7 +3,7 @@
 # Each is built in target/ports/NAME; the programs go to out/. Delete that folder to configure a tool anew.
 set -e
 . "$(dirname "$0")/env.sh"
-export CC=$ROOT/tools/mac-cc AR=$LLVM/build/bin/llvm-ar RANLIB=$LLVM/build/bin/llvm-ranlib NM=$LLVM/build/bin/llvm-nm STRIP=true
+export CC=$ROOT/tools/mac-cc AR=$LLVM_BIN/llvm-ar RANLIB=$LLVM_BIN/llvm-ranlib NM=$LLVM_BIN/llvm-nm STRIP=true
 export CFLAGS="-Os -w -fno-strict-aliasing"
 export SHELL=/bin/bash CONFIG_SHELL=/bin/bash
 compat=$ROOT/target/ports/compat; mkdir -p "$compat"      # what the C library lacks (ports/compat)
@@ -73,10 +73,9 @@ xz() {
 }
 # The command over the library that tools/build-cargo.sh built for cargo, which git uses too, with the same settings.
 curl() {
-  local c=$ROOT/target/cargo-cargo/powerpc-apple-macos9/release; cd "$ROOT/ports/curl"
-  one() { ls -td $1 | head -1; }
+  [ -f "$ROOT/target/https/libhttps.txt" ] || "$ROOT/tools/build-https.sh"; cd "$ROOT/ports/curl"
   export MAC_LINK='--size 6144 --min-size 4096 --stack 262144'
-  libs="$(one "$c/build/curl-sys-*/out/build/libcurl.a") $(one "$c/build/libnghttp2-sys-*/out/i/lib/libnghttp2.a") $(one "$c/deps/librustls_ffi-*.a") $(one "$c/build/libz-sys-*/out/lib/libz.a")" \
+  libs="$(cat "$ROOT/target/https/libhttps.txt")" \
   program curl "-Umacintosh -UMacintosh -DHAVE_CONFIG_H -I$ROOT/ports/compat/curl -Iinclude -Ilib -Isrc" $(ls src/*.c src/toolx/*.c | grep -vE "tool_vms|tool_doswin|curlinfo")
 }
 

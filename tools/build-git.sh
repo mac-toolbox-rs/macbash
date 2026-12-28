@@ -1,17 +1,16 @@
 #!/bin/bash
 # build-git.sh: builds git (git/) for Mac OS 9: out/git.bin, out/git-command.bin for the names git-upload-pack,
-# git-receive-pack and git-upload-archive, and out/git-remote-http.bin for https addresses. curl and the
-# TLS library are those that tools/build-cargo.sh has built for cargo, with its certificates.
+# git-receive-pack and git-upload-archive, and out/git-remote-http.bin for https addresses, with the libraries of
+# tools/build-https.sh.
 set -e
 . "$(dirname "$0")/env.sh"
-O=$ROOT/target/git; C=$ROOT/target/cargo-cargo/powerpc-apple-macos9/release
+O=$ROOT/target/git; H=$ROOT/target/https
+[ -f "$H/libhttps.txt" ] || "$ROOT/tools/build-https.sh"
 mkdir -p "$O/include"; rsync -a --exclude .git "$ROOT/git/" "$O/src/"
-one() { ls -td $1 | head -1; }
-cp -r "$(one "$C/build/curl-sys-*/out/include/curl")" "$O/include/"; cp "$(dirname "$(one "$C/build/libz-sys-*/out/include/zlib.h")")"/z*.h "$O/include/"
-curl="$(one "$C/build/curl-sys-*/out/build/libcurl.a") $(one "$C/build/libnghttp2-sys-*/out/i/lib/libnghttp2.a") $(one "$C/deps/librustls_ffi-*.a") $(one "$C/build/libz-sys-*/out/lib/libz.a")"
+cp -R "$H/include/" "$O/include/"
 cat > "$O/src/config.mak" <<END
 CC = $ROOT/tools/mac-cc
-AR = $LLVM/build/bin/llvm-ar
+AR = $LLVM_BIN/llvm-ar
 CFLAGS = -Os -w -fno-strict-aliasing -Xclang -mcmodel=large
 prefix = /usr
 sysconfdir = /etc
@@ -19,9 +18,9 @@ gitexecdir = lib/git-core
 CURLDIR = $O
 CURL_CONFIG = false
 CURL_CFLAGS =
-CURL_LDFLAGS = $curl
+CURL_LDFLAGS = $(cat "$H/libhttps.txt")
 ZLIB_PATH = $O
-EXTLIBS = $(one "$C/build/libz-sys-*/out/lib/libz.a")
+EXTLIBS = $H/libz.a
 END
 # git keeps big files in memory: it takes what it needs from the system beyond this
 # --thread-stack: 256 KB for each of its threads; a push or a clone has a buffer of 64 KB on the stack of one, and the 32 KB of

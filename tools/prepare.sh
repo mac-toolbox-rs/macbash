@@ -6,10 +6,11 @@ set -e
 cd "$ROOT"; mkdir -p target
 rm -rf target/sdk target/picolibc target/lib target/std; mkdir target/sdk target/picolibc
 git -C "$SDK" archive "$SDK_REF" | tar x -C target/sdk
-git -C "$PROJECTS/clang-retro-picolibc" archive "$PICOLIBC_REF" | tar x -C target/picolibc
+git -C "$PICOLIBC" archive "$PICOLIBC_REF" | tar x -C target/picolibc
 export LLVM_SRC=$LLVM PICOLIBC_SRC=${PICOLIBC_SRC:-$ROOT/target/picolibc}
 (cd target/sdk && sh runtime/build.sh "$ROOT/target/lib" && sh runtime/build-libc.sh "$ROOT/target/lib") > target/lib.log 2>&1 ||
   { tail -20 target/lib.log; exit 1; }
+cp "$UNWIND/libunwind.a" target/lib/ppc/
 mkdir -p target/std; git -C "$RUST" archive "$RUST_REF" library Cargo.toml Cargo.lock | tar x -C target/std
 rsync -a --exclude .git --exclude target "$RUST/library/backtrace" target/std/library/      # a submodule
 perl -pi -e 's#^libc = \{ path = .*#libc = { path = "'"$ROOT"'/vendor/libc-std" }#' target/std/library/Cargo.toml

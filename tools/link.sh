@@ -21,4 +21,4 @@ case $(basename "$out") in
 esac
 exec "$PEF_LD" -o "$out" --pef "$out.pef" --map "$out.map" --entry __crt_main \
   --imports "$ROOT/target/sdk/tools/link/imports.json" "${kind[@]}" \
-  "${args[@]}" $EXTRA_OBJECT -L"$ROOT/target/lib/ppc" -L"$UNWIND" -lunwind -lmacconsole -lmacos -lc -lmacrt
+  "${args[@]}" $EXTRA_OBJECT -L"$ROOT/target/lib/ppc" -lunwind -lmacconsole -lmacos -lc -lmacrt

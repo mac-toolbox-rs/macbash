@@ -1,0 +1,45 @@
+{
+  "arch": "powerpc",
+  "binary-format": "xcoff",
+  "cpu": "601",
+  "crt-objects-fallback": "false",
+  "data-layout": "E-m:a-p:32:32-Fi32-i64:64-n32-f64:32:64",
+  "dynamic-linking": false,
+  "eh-frame-header": false,
+  "executables": true,
+  "function-sections": true,
+  "has-rpath": false,
+  "has-thread-local": false,
+  "is-like-aix": true,
+  "linker": "pef-ld",
+  "linker-flavor": "pef-lld",
+  "linker-is-gnu": false,
+  "llvm-target": "powerpc-apple-macos9",
+  "main-needs-argc-argv": true,
+  "max-atomic-width": 32,
+  "metadata": {
+    "description": "PowerPC classic Mac OS (System 7.1.2 to Mac OS 9)",
+    "host_tools": false,
+    "standard_library_support": {
+      "default": [
+        "core",
+        "alloc",
+        "std"
+      ],
+      "supported": [
+        "core",
+        "alloc",
+        "std"
+      ]
+    },
+    "std": true,
+    "tier": 3
+  },
+  "os": "macosclassic",
+  "panic-strategy": "abort",
+  "target-endian": "big",
+  "target-family": [
+    "unix"
+  ],
+  "target-pointer-width": 32
+}
