@@ -30,4 +30,5 @@ rm -f "$O/src/git" "$O/src/git-remote-http"      # make does not see that MAC_LI
 make -C "$O/src" -j8 uname_S=MacOS uname_M=powerpc uname_R=9 "$@" git git-remote-http
 for p in git git-remote-http; do cp "$O/src/$p" "$ROOT/out/$p.bin"; done
 o=$O/git-command.o; "$ROOT/tools/mac-cc" -Os -Wall -Werror -c -o "$o" "$ROOT/git/compat/macosclassic/git-command.c"
-MAC_LINK='--size 1024 --min-size 800 --pool 64' "$ROOT/tools/mac-cc" -o "$ROOT/out/git-command.bin" "$o"
+# without --min-size: pef-ld works out the least memory from the size of the program, which grows with the C library
+MAC_LINK='--size 1024 --pool 64' "$ROOT/tools/mac-cc" -o "$ROOT/out/git-command.bin" "$o"
