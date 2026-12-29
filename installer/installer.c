@@ -6,6 +6,7 @@
      Unix, Terminal     that
      sshd               the program that copies
      Packages/NAME/     a utility that may be chosen, with its file about
+     License            optional: the text of the page Software License, a line for each paragraph
      ssh/               optional: the server's key, and keys that may log in, made for one Mac
 
    An about has the lines "title T", "size KILOBYTES", "about TEXT", "order N" and "program PATH" (it is installed when the
@@ -50,6 +51,8 @@ extern char **environ;
 char *__mac_folder_path(short vol, long dir, char *buf, size_t size);
 const char *__mac_home_nth(int i);      /* the short names of the other users who have logged in at this Mac, or NULL */
 
+int strcasecmp(const char *, const char *);     /* of <strings.h>, which some disks don't tell from the Toolbox's Strings.h */
+
 #define FILES "MacBash Files"
 #define NEW_SSHD FILES "/sshd"          /* the programs on the disk, before there are any on the Mac */
 #define NEW_KEYGEN FILES "/Packages/ssh/usr/bin/ssh-keygen"
@@ -57,17 +60,18 @@ const char *__mac_home_nth(int i);      /* the short names of the other users wh
 #define KEYGEN "/usr/bin/ssh-keygen"
 
 enum { WIDTH = 520, HEIGHT = 372, HEAD = 46, FOOT = 46, LEFT = 24, RIGHT = WIDTH - 24, TOP = HEAD + 14 };
-enum { WELCOME, PLACE, PARTS, USER, SERVER, KEYS, USERS, READY, COPY, DONE, PAGES };
+enum { WELCOME, LICENSE, PLACE, PARTS, USER, SERVER, KEYS, USERS, READY, COPY, DONE, PAGES };
 enum { ROOT_FOLDER = 2 };        /* the ID of a disk's top folder */
 enum { M_APPLE = 128, M_FILE, M_EDIT };
 enum { E_CUT = 3, E_COPY, E_PASTE, E_ALL = 7 };
 
-static const char *const titles[PAGES] = {"Welcome", "Select Destination", "Choose Utilities", "Your User Name", "SSH Server",
+static const char *const titles[PAGES] = {"Welcome", "Software License", "Select Destination", "Choose Utilities", "Your User Name", "SSH Server",
                                           "Your SSH Keys", "Other Users", "Ready to Install", "Installing", "MacBash Is Installed"};
 static const char *const help[PAGES] = {
     "MacBash is a Unix shell with its tools for Mac OS 9. Nothing on this Mac changes until you click Install on the last page. Go Back takes you to an earlier page.",
+    "MacBash is free software, and so are the programs that come with it. You may use, copy and change them, and give them away under the terms of their licenses. The texts of all of them are in the folder Unix:usr:share:licenses after the installation.",
     "The folder Unix has bin, etc, home and the other folders that Unix programs expect. You can move or rename it later: programs find it again.",
-    "The shell, Terminal and about 100 basic utilities, such as ls, grep, sed, tar and zip, are always installed. A utility that is installed already stays when it is not checked, but is not updated. git needs ssh for servers that you log in to.",
+    "The shell, Terminal and about 100 basic utilities, such as ls, grep, sed, tar and zip, are always installed. A utility that is installed already stays when it is not checked, but is not updated. git needs ssh for servers that you log in to. sshd is the SSH server: it is an extra, and off until you turn it on.",
     "Programs use the name for your home folder, and ssh for logging in to other computers. It can have small letters, digits, - and _, and begins with a letter.",
     "With the server on, another computer can open a shell on this Mac (ssh) and copy files (sftp, scp). You get in with one of the allowed keys only, and not with a password.",
     "A key pair proves who you are to other computers and to GitHub. The private key stays on this Mac. The public key goes to the others.",
@@ -80,8 +84,9 @@ static const char *const help[PAGES] = {
 
 #define PARTS_MOST 16
 struct part {
-  char name[32], title[64], about[200], program[64];
+  char name[32], title[64], about[200], program[64], needs[32];
   long size, order;             /* the size in KB */
+  int extra;                    /* it is not checked at first */
   int on;
 };
 static struct part base, parts[PARTS_MOST];
@@ -99,6 +104,15 @@ static struct user {
   int has, on;                  /* a key that logs in here; and whether a pair is made for that */
 } users[64];
 static int user_count;
+/* The folders Unix with a MacBash on the disks of this Mac, but for the one that programs use (choice.path). */
+static struct copy {
+  char path[1200];
+  char version[32];
+} copies[8];
+static int copy_count, searched;
+static char version[32], installed[32];         /* of the disk, and of the MacBash that is updated ("" from before there were versions) */
+#define SERVER_WAS_ON "/usr/lib/macbash/server-was-on"
+static int unfinished;                          /* that one was stopped on its way */
 static struct disk disks[24];
 static int disk_count;
 
@@ -189,8 +203,9 @@ static const char *megabytes(double kb) {
   return s;
 }
 
-/* As in terminal/terminal.c: action is the default button, and with it there is Cancel. Tells if it was action. */
-static int alert(AlertType kind, ConstStr255Param title, const char *text, ConstStr255Param action) {
+/* As in terminal/terminal.c. The buttons are action and other. Return is the one of the two that by_return names (0: none), and Escape the one
+   that by_escape does. Tells if it was action. */
+static int ask(AlertType kind, ConstStr255Param title, const char *text, ConstStr255Param action, ConstStr255Param other, short by_return, short by_escape) {
   AlertStdAlertParamRec how;
   Str255 more;
   short hit = 0;
@@ -203,13 +218,17 @@ static int alert(AlertType kind, ConstStr255Param title, const char *text, Const
       more[i] = '\r';
   memset(&how, 0, sizeof how);
   how.defaultText = action ? (StringPtr)action : (StringPtr)kAlertDefaultOKText;
-  how.cancelText = action ? (StringPtr)kAlertDefaultCancelText : NULL;
-  how.defaultButton = kAlertStdAlertOKButton;
-  how.cancelButton = action ? kAlertStdAlertCancelButton : 0;
+  how.cancelText = action ? (StringPtr)other : NULL;
+  how.defaultButton = by_return;
+  how.cancelButton = action ? by_escape : 0;
   how.position = kWindowDefaultPosition;
   InitCursor();
   StandardAlert(kind, (StringPtr)title, more, &how, &hit);
   return hit == kAlertStdAlertOKButton;
+}
+
+static int alert(AlertType kind, ConstStr255Param title, const char *text, ConstStr255Param action) {
+  return ask(kind, title, text, action, (ConstStr255Param)kAlertDefaultCancelText, kAlertStdAlertOKButton, kAlertStdAlertCancelButton);
 }
 
 /* ---- programs ---- */
@@ -329,6 +348,10 @@ static int read_about(const char *path, struct part *p) {
       p->order = atol(line + 6);
     else if (!strncmp(line, "program ", 8))
       snprintf(p->program, sizeof p->program, "%s", line + 8);
+    else if (!strncmp(line, "needs ", 6))
+      snprintf(p->needs, sizeof p->needs, "%s", line + 6);
+    else if (!strcmp(line, "extra"))
+      p->extra = 1;
   }
   return 1;
 }
@@ -351,7 +374,7 @@ static void read_parts(void) {
     if (!read_about(path, p))
       continue;
     strcpy(p->name, e->d_name);
-    p->on = 1;
+    p->on = !p->extra;
     part_count++;
   }
   if (d)
@@ -475,19 +498,121 @@ static void read_users(void) {
   user_count = i;
 }
 
+/* The version of the MacBash in a folder Unix: the first line of a file (sshd's record.rs). Tells if there is a MacBash. */
+static int read_version(const char *root, char *to, size_t size, int *stopped_there) {
+  char path[1300], text[200];
+  to[0] = 0;
+  snprintf(path, sizeof path, "%s/usr/lib/macbash/version", root);
+  if (read_file(path, text, sizeof text) > 0) {
+    if (stopped_there)
+      *stopped_there = strstr(text, "incomplete") != NULL;
+    snprintf(to, size, "%.*s", (int)strcspn(text, "\r\n"), text);
+    return 1;
+  }
+  snprintf(path, sizeof path, "%s/usr/bin/bash", root);
+  return access(path, F_OK) == 0;
+}
+
+/* Below 0 when version a is older than b: number by number, and 1.0-beta is older than 1.0. */
+static int compare(const char *a, const char *b) {
+  while (isdigit((unsigned char)*a) || isdigit((unsigned char)*b)) {
+    long x = strtol(a, (char **)&a, 10), y = strtol(b, (char **)&b, 10);
+    if (x != y)
+      return x < y ? -1 : 1;
+    a += *a == '.', b += *b == '.';
+  }
+  return !*a || !*b ? (*b != 0) - (*a != 0) : strcmp(a, b);
+}
+
+/* Looks for other copies in all folders of the disks: for a folder "macbash" whose path is .../usr/lib/macbash. */
+static void find_copies(void) {
+  /* CSParam, which the headers here do not have */
+  static struct search {
+    char head[24];
+    FSSpec *match;
+    long most, count, bits;
+    CInfoPBPtr first, second;
+    long time;
+    struct { long start; short own[6]; } at;
+    Ptr buffer;
+    long size;
+  } pb;
+  static FSSpec found[20];
+  static CInfoPBRec one, two;
+  static const char tail[] = "/usr/lib/macbash";
+  static char path[1200];
+  unsigned long limit;
+  int i, k;
+  OSErr err;
+  if (searched)
+    return;
+  searched = 1;
+  SetCursor(*GetCursor(watchCursor));
+  for (i = 0; i < disk_count; i++) {
+    memset(&pb, 0, sizeof pb), memset(&one, 0, sizeof one), memset(&two, 0, sizeof two);
+    ((HParmBlkPtr)&pb)->ioParam.ioVRefNum = disks[i].vref;
+    pb.match = found, pb.most = 20, pb.bits = 2 + 4;    /* the whole name, and the attributes: a folder */
+    pb.first = &one, pb.second = &two, pb.time = 500;
+    one.dirInfo.ioNamePtr = (StringPtr)"\pmacbash";
+    one.dirInfo.ioFlAttrib = two.dirInfo.ioFlAttrib = 0x10;
+    pb.size = 32768;
+    pb.buffer = NewPtr(pb.size);
+    if (!pb.buffer)
+      pb.size = 0;
+    limit = TickCount() + 60 * 20;      /* a disk that takes longer is left */
+    do {
+      err = PBCatSearchSync((ParmBlkPtr)&pb);
+      for (k = 0; (err == noErr || err == eofErr) && k < pb.count && copy_count < 8; k++) {
+        size_t n;
+        char above[1300];
+        CInfoPBRec folder;
+        memset(&folder, 0, sizeof folder);
+        folder.dirInfo.ioNamePtr = found[k].name;
+        folder.dirInfo.ioVRefNum = disks[i].vref;
+        folder.dirInfo.ioDrDirID = found[k].parID;
+        if (PBGetCatInfoSync(&folder) != noErr || !__mac_folder_path(disks[i].vref, folder.dirInfo.ioDrDirID, path, sizeof path))
+          continue;
+        n = strlen(path);
+        if (n && path[n - 1] == '/')
+          path[--n] = 0;
+        if (n < sizeof tail || strcasecmp(path + n - (sizeof tail - 1), tail) || strstr(path, "/Trash/"))
+          continue;
+        path[n - (sizeof tail - 1)] = 0;
+        snprintf(above, sizeof above, "%s/../Packages", path);  /* the files of an installer */
+        if ((choice.update && !strcasecmp(path, choice.path)) || access(above, F_OK) == 0)
+          continue;
+        if (read_version(path, copies[copy_count].version, sizeof copies->version, NULL))
+          strcpy(copies[copy_count++].path, path);
+      }
+      SystemTask();
+    } while (err == noErr && TickCount() < limit);
+    if (pb.buffer)
+      DisposePtr(pb.buffer);
+  }
+  /* The newest first: that is the one to go on with. */
+  for (i = 1; i < copy_count; i++)
+    for (k = i; k && compare(copies[k - 1].version, copies[k].version) < 0; k--) {
+      static struct copy c;
+      c = copies[k], copies[k] = copies[k - 1], copies[k - 1] = c;
+    }
+  InitCursor();
+}
+
 static void look_around(void) {
   const char *root = mac_unix_root();
   struct passwd *user;
   char path[1300];
   int i;
-  read_about(FILES "/about", &base);
-  read_parts();
-  read_disks();
-  choice.dir = ROOT_FOLDER;
-  if (root) {
-    snprintf(path, sizeof path, "%s/usr/bin/bash", root);
-    choice.update = access(path, F_OK) == 0;
+  if (read_file(FILES "/version", version, sizeof version) > 0)
+    version[strcspn(version, "\r\n")] = 0;
+  if (!base.size) {
+    read_about(FILES "/about", &base);
+    read_parts();
+    read_disks();
   }
+  choice.dir = ROOT_FOLDER;
+  if (root)
+    choice.update = read_version(root, installed, sizeof installed, &unfinished);
   if (choice.update) {
     /* What is installed is updated. */
     for (i = 0; i < part_count; i++) {
@@ -512,7 +637,11 @@ static void look_around(void) {
   strcpy(choice.was, choice.user);
   set_path();
   prepared = access(FILES "/ssh/authorized_keys", F_OK) == 0;
+  for (i = 0; prepared && i < part_count; i++)
+    parts[i].on |= !strcmp(parts[i].name, "sshd") || !strcmp(parts[i].name, "ssh");
   server_was = in_folder('extn', "\pSSH Server") ? 1 : in_folder('extD', "\pSSH Server") ? 0 : -1;
+  if (access(SERVER_WAS_ON, F_OK) == 0)         /* an update turned it off, and never came to its end */
+    server_was = 1;
   choice.server = server_was == 1 || (prepared && server_was < 0);
   choice.keys = have_pair ? KEYS_KEEP : KEYS_MAKE;
   read_users();
@@ -546,6 +675,17 @@ static int has(const char *name) {
     if (!strcmp(parts[i].name, name))
       return parts[i].on;
   return 0;
+}
+
+/* After part i got its other state: what it needs comes with it, and what needs it goes with it. */
+static void with_needs(int i) {
+  int k;
+  for (k = 0; k < part_count; k++) {
+    if (parts[i].on && !strcmp(parts[i].needs, parts[k].name))
+      parts[k].on = 1;
+    if (!parts[i].on && !strcmp(parts[k].needs, parts[i].name))
+      parts[k].on = 0;
+  }
 }
 
 /* ---- the window ---- */
@@ -630,7 +770,8 @@ static void draw_head(void) {
 
 static void draw_welcome(void) {
   static const char *const steps[] = {"Select a place for the Unix folder", "Choose the utilities that you want", "Choose your user name",
-                                      "Set up SSH and your keys"};
+                                      "Set up your keys"};
+  char line[300];
   short times, y;
   int i;
   color(depth > 8 ? 0xE6EEFF : 0xFFFFFF);
@@ -643,9 +784,12 @@ static void draw_welcome(void) {
   }
   color(0x000000);
   plain_font();
-  y = say(LEFT, TOP + 14, RIGHT - LEFT,
-          choice.update ? "This program brings the MacBash on this Mac up to date: the shell, Terminal and the Unix tools. Your files and settings stay."
-                        : "This program installs MacBash: the shell bash, Terminal, and the Unix tools that programmers use, for Mac OS 9.");
+  if (choice.update)
+    snprintf(line, sizeof line, "%s%s is on this Mac. This program %s it %s %s. Your files and settings stay.", unfinished ? "An unfinished MacBash " : installed[0] ? "MacBash " : "An early MacBash",
+             installed, !strcmp(installed, version) ? "installs" : compare(version, installed) < 0 ? "changes" : "updates", !strcmp(installed, version) ? "again:" : "to", version);
+  else
+    snprintf(line, sizeof line, "This program installs MacBash %s: the shell bash, Terminal, and the Unix tools that programmers use, for Mac OS 9.", version);
+  y = say(LEFT, TOP + 14, RIGHT - LEFT, line);
   y = (short)(y + 8);
   y = say(LEFT, y, RIGHT - LEFT, "There are four steps:");
   GetFNum("\pTimes", &times);
@@ -681,7 +825,7 @@ static void line_of(short y, const char *name, const char *value) {
 static void draw_place(void) {
   const struct disk *d = &disks[choice.disk];
   plain_font();
-  say(LEFT, TOP + 12, RIGHT - LEFT, choice.update ? "MacBash is on this Mac already. It is updated where it is." : "Choose a disk for the folder Unix, then click Continue.");
+  say(LEFT, TOP + 12, RIGHT - LEFT, choice.update ? "MacBash is on this Mac already. The new version goes where it is." : "Choose a disk for the folder Unix, then click Continue.");
   group(TOP + 28, TOP + 162);
   MoveTo(LEFT + 14, TOP + 54);
   DrawText("Destination Disk:", 0, 17);
@@ -691,9 +835,96 @@ static void draw_place(void) {
   line_of(TOP + 148, "Disk space required:", megabytes(needed()));
   small_font();
   say(LEFT, TOP + 184, RIGHT - LEFT,
-      choice.update ? "Your home folder, the settings in etc, and programs that you added stay as they are. A new version replaces only MacBash's own programs."
+      choice.update ? "Your home folder, the settings in etc, and programs that you added stay as they are. A program of MacBash's that you changed goes to the folder var:backup."
       : d->extended ? "Unix programs see this folder as /. Terminal goes to the Applications folder of the startup disk."
                     : "This disk has the older format Mac OS Standard, with names of up to 31 characters. Compilers need Mac OS Extended.");
+}
+
+/* The license: a text that scrolls. */
+static TEHandle license;        /* on its page only */
+static ControlHandle license_bar;
+static const Rect license_box = {TOP + 26, LEFT, HEIGHT - FOOT - 12, RIGHT - 16};
+
+/* The text on the disk, for TextEdit, or NULL. */
+static char *license_text(void) {
+  static char text[32000], roman[32000];
+  long i, n;
+  if (roman[0])
+    return roman;
+  n = read_file(FILES "/License", text, sizeof text);
+  if (n <= 0)
+    return NULL;
+  n = (long)mac_text(text, (size_t)n, (unsigned char *)roman, sizeof roman - 1);
+  roman[n] = 0;
+  for (i = 0; i < n; i++)
+    if (roman[i] == '\n')
+      roman[i] = '\r';
+  return roman;
+}
+
+static int license_rows(void) { return (license_box.bottom - license_box.top - 6) / (*license)->lineHeight; }
+
+/* Scrolls the license so that line top is the first that shows. */
+static void scroll_license(int top) {
+  int most = (*license)->nLines - license_rows(), now = ((*license)->viewRect.top - (*license)->destRect.top) / (*license)->lineHeight;
+  top = top > most ? most : top;
+  top = top < 0 ? 0 : top;
+  if (top == now)
+    return;
+  NormalizeThemeDrawingState();
+  TEScroll(0, (short)((now - top) * (*license)->lineHeight), license);
+  on_gray();
+}
+
+static pascal void license_action(ControlHandle c, short part) {
+  int page_of = license_rows() - 1, at = GetControlValue(c);
+  int by = part == kControlUpButtonPart ? -1 : part == kControlDownButtonPart ? 1 : part == kControlPageUpPart ? -page_of : part == kControlPageDownPart ? page_of : 0;
+  if (by)
+    SetControlValue(c, (short)(at + by));       /* it stays within its ends */
+  scroll_license(GetControlValue(c));
+}
+
+static int license_key(char c) {
+  int part = c == 30 ? kControlUpButtonPart : c == 31 ? kControlDownButtonPart : c == 11 ? kControlPageUpPart : c == 12 || c == ' ' ? kControlPageDownPart : 0;
+  if (c == 1 || c == 4)
+    SetControlValue(license_bar, c == 1 ? 0 : GetControlMaximum(license_bar));
+  else if (!part)
+    return 0;
+  license_action(license_bar, (short)part);
+  return 1;
+}
+
+static void draw_license(void) {
+  Rect r = license_box;
+  plain_font();
+  say(LEFT, TOP + 12, RIGHT - LEFT, "MacBash is free software. Read its license, then click Continue.");
+  r.right = RIGHT;
+  DrawThemeListBoxFrame(&r, front ? kThemeStateActive : kThemeStateInactive);
+  if (!license)
+    return;
+  NormalizeThemeDrawingState();
+  EraseRect(&license_box);
+  TEUpdate(&license_box, license);
+  on_gray();
+}
+
+static void open_license(void) {
+  Rect r = license_box;
+  const char *text = license_text();
+  int lines;
+  InsetRect(&r, 5, 3);
+  NormalizeThemeDrawingState();
+  small_font();
+  license = TENew(&r, &r);
+  if (license && text)
+    TESetText((Ptr)text, (long)strlen(text), license);
+  on_gray();
+  lines = license ? (*license)->nLines - license_rows() : 0;
+  if (license)
+    (*license)->viewRect.bottom = (short)((*license)->viewRect.top + license_rows() * (*license)->lineHeight);       /* no half line */
+  license_bar = NewControl(window, &(Rect){license_box.top, RIGHT - 16, license_box.bottom, RIGHT}, "\p", false, 0, 0, (short)(lines > 0 ? lines : 0), kControlScrollBarLiveProc, 0);
+  if (license)
+    SetControlViewSize(license_bar, license_rows());
 }
 
 /* The utilities are a list that scrolls. Its first row is what is always installed. The other users are such a list too. */
@@ -813,8 +1044,11 @@ static void select_row(int i, int toggle) {
     return;
   list_at = i;
   draw_row(was);
-  if (toggle && checked(i))
+  if (toggle && checked(i)) {
     *checked(i) ^= 1;
+    if (page == PARTS && i)
+      with_needs(i - 1), draw_list();
+  }
   draw_row(i);
   if (i < list_top || i >= list_top + ROWS) {
     scroll_list(i < list_top ? i : i - ROWS + 1);
@@ -889,24 +1123,31 @@ static void draw_ready(void) {
   int i, n = 0, all = 1, down = 0;
   static const char *const keys[] = {"Your key pair stays.", "A new key pair is made.", "The pair from the other computer is installed.", "No key pair."};
   plain_font();
-  say(LEFT, TOP + 12, RIGHT - LEFT, choice.update ? "Click Install to update MacBash." : "Click Install to install MacBash.");
+  if (choice.update && installed[0] && strcmp(installed, version))
+    snprintf(line, sizeof line, "Click Install to replace MacBash %s with %s.", installed, version);
+  else
+    snprintf(line, sizeof line, "Click Install to %s MacBash%s %s%s.", choice.update && !installed[0] ? "update" : "install", choice.update && !installed[0] ? " to" : "", version,
+             choice.update && installed[0] ? " again" : "");
+  say(LEFT, TOP + 12, RIGHT - LEFT, line);
   group(TOP + 28, TOP + 206);
   line_of(TOP + 50, "The Unix folder:", mac_path(choice.path));
   line_of(TOP + 80, "Terminal:", "in the Applications folder");
   line_of(TOP + 98, "User name:", choice.user);
-  line_of(TOP + 116, "SSH server:", !has("ssh") ? "not installed" : choice.server ? "on" : "off");
+  line_of(TOP + 116, "SSH server:", !has("sshd") ? "not installed" : choice.server ? "on" : "off");
   if (has("ssh")) {
     int pairs = 0;
     for (i = 0; i < user_count; i++)
       pairs += users[i].on;
     line_of(TOP + 134, "SSH keys:", keys[choice.keys]);
-    if (user_count) {
+    if (user_count && has("sshd")) {
       snprintf(line, sizeof line, !pairs ? choice.passwords ? "They log in with a key or their Mac password." : "They log in with a key." : pairs == 1 ? "%d gets a key pair to log in with." : "%d get a key pair each to log in with.", pairs);
       line_of(TOP + 152, "Other users:", line);
       down = 18;
     }
   }
   for (i = 0; i < part_count; i++) {
+    if (parts[i].extra)
+      continue;
     if (parts[i].on)
       n += snprintf(line + n, sizeof line - (size_t)n, "%s%s", n ? ", " : "", parts[i].title);
     all &= parts[i].on;
@@ -955,7 +1196,7 @@ static void draw_done(void) {
 }
 
 static void draw_page(void) {
-  static void (*const bodies[PAGES])(void) = {draw_welcome, draw_place, draw_parts, draw_user, draw_server, draw_keys, draw_users, draw_ready, draw_copy, draw_done};
+  static void (*const bodies[PAGES])(void) = {draw_welcome, draw_license, draw_place, draw_parts, draw_user, draw_server, draw_keys, draw_users, draw_ready, draw_copy, draw_done};
   Rect r;
   on_gray();
   SetRect(&r, 0, HEAD, WIDTH, HEIGHT);
@@ -1074,6 +1315,9 @@ static void go(int to) {
   int i;
   GetPort(&port);
   close_field();
+  if (license)
+    TEDispose(license);
+  license = NULL;
   while (control_count)
     DisposeControl(controls[--control_count].handle);
   bar = NULL;
@@ -1082,7 +1326,13 @@ static void go(int to) {
   on_gray();
   plain_font();
   switch (page) {
+  case LICENSE:
+    open_license();
+    controls[control_count].handle = license_bar;
+    controls[control_count++].id = 0;
+    break;
   case PLACE:
+    find_copies();
     c = NewControl(window, &(Rect){TOP + 38, LEFT + 134, TOP + 58, RIGHT - 14}, "\p", false, 0, -12345, 0, kControlPopupButtonProc, 0);
     controls[control_count].handle = c;
     controls[control_count++].id = C_DISK;
@@ -1253,6 +1503,11 @@ static int stopped;
 
 static void failed(ConstStr255Param title, const char *why) { alert(kAlertStopAlert, title, why, NULL); }
 
+static void add_result(const char *text) {
+  size_t n = strlen(result);
+  snprintf(result + n, sizeof result - n, "%s%s", n ? "\n" : "", text);
+}
+
 /* The copying: a program does it, and tells how far it is. */
 static int copy_files(char *why, size_t size) {
   static char line[1024];
@@ -1287,6 +1542,8 @@ static int copy_files(char *why, size_t size) {
         if (sscanf(line, "@ %ld %ld", &done, &total) == 2) {
           on_gray();
           SetControlValue(bar, (short)(total ? (double)done / (double)total * 1000 : 0));
+        } else if (line[0] == '*') {
+          add_result(line + 2);
         } else if (line[0] == '=') {
           restart |= !strcmp(line, "= restart");
         } else {
@@ -1319,11 +1576,6 @@ static void step(const char *what) {
   draw_now();
 }
 
-static void add_result(const char *text) {
-  size_t n = strlen(result);
-  snprintf(result + n, sizeof result - n, "%s%s", n ? "\n" : "", text);
-}
-
 static void install(void) {
   char why[600], name[80], path[1200];
   char *off[] = {"sshd", "off", NULL}, *on[] = {"sshd", "on", NULL};
@@ -1338,13 +1590,16 @@ static void install(void) {
   go(COPY);
   /* A server that runs would keep its old program until the Mac starts again. */
   if (server_was == 1) {
+    int fd = open(SERVER_WAS_ON, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     step("Turning the SSH server off meanwhile");
+    if (fd >= 0)
+      fsync(fd), close(fd);                     /* on the disk before anything else, for a power failure */
     run(NEW_SSHD, off, NULL, why, sizeof why);
   }
   step(choice.update ? "Preparing the update" : "Preparing the installation");
   if (!copy_files(why, sizeof why)) {
-    if (server_was == 1)
-      run(NEW_SSHD, on, NULL, path, sizeof path);
+    if (server_was == 1 && run(NEW_SSHD, on, NULL, path, sizeof path))
+      unlink(SERVER_WAS_ON);
     copying = 0;
     failed(stopped ? "\pThe installation was stopped." : "\pMacBash is not installed.", why);
     go(READY);
@@ -1380,9 +1635,9 @@ static void install(void) {
   snprintf(path, sizeof path, "%s/.ssh/id_ed25519.pub", user->pw_dir);
   if (have_pair && read_file(path, public_line, sizeof public_line) > 0)
     public_line[strcspn(public_line, "\r\n")] = 0;
-  if (has("ssh") && choice.allow[0] && !run(KEYGEN, allow, choice.allow, why, sizeof why))
+  if (has("sshd") && choice.allow[0] && !run(KEYGEN, allow, choice.allow, why, sizeof why))
     failed("\pThe public key is not accepted.", why);
-  if (has("ssh") && user_count) {
+  if (has("sshd") && user_count) {
     char names[300] = "";
     int i;
     for (i = 0; i < user_count; i++) {
@@ -1401,7 +1656,9 @@ static void install(void) {
       add_result(names);
   }
   /* A server that is off is brought up to date too, and stays off. */
-  if (has("ssh") && (choice.server || server_was >= 0)) {
+  if (!has("sshd") && server_was == 1) {        /* it was turned off for the update, and stays the one that it was */
+    run(NEW_SSHD, on, NULL, why, sizeof why);
+  } else if (has("sshd") && (choice.server || server_was >= 0)) {
     step("Setting up the SSH server");
     good = run(SSHD, server, NULL, why, sizeof why) && (!user_count || run(SSHD, passwords, NULL, why, sizeof why)) && run(SSHD, choice.server ? on : off, NULL, why, sizeof why);
     if (!good)
@@ -1410,6 +1667,7 @@ static void install(void) {
       add_result(why);
     server_was = choice.server;
   }
+  unlink(SERVER_WAS_ON);
   tell_about_terminal();
   copying = 0;
   go(DONE);
@@ -1417,10 +1675,10 @@ static void install(void) {
 
 /* ---- the buttons ---- */
 
-/* The page after or before this one: without ssh there is no server and no key. */
+/* The page after or before this one: without ssh there is no key, and without its server nobody who logs in. */
 static int next_page(int by) {
   int to = page + by;
-  while ((!has("ssh") && (to == SERVER || to == KEYS || to == USERS)) || (!user_count && to == USERS))
+  while ((!has("ssh") && to == KEYS) || (!has("sshd") && (to == SERVER || to == USERS)) || (!user_count && to == USERS) || (to == LICENSE && !license_text()))
     to += by;
   return to;
 }
@@ -1438,10 +1696,64 @@ static void restart_mac(void) {
   AEDisposeDesc(&finder);
 }
 
+/* The Unix folder that programs use from now on is the one at path, also for the C library here and in the programs that this one starts. */
+static void take_copy(const struct copy *c) {
+  char path[1200];
+  int i;
+  strcpy(path, c->path);
+  for (i = 0; i < copy_count; i++)
+    if (!strcmp(copies[i].path, path))
+      memmove(&copies[i], &copies[i + 1], (size_t)(--copy_count - i) * sizeof *copies);
+  setenv("UNIX_ROOT", path, 1);
+  mac_unix_root_again();
+  look_around();
+}
+
+/* The place of the installation: a second MacBash, an older version, and a folder Unix that is something else each get a question. */
+static int place_is_good(void) {
+  static int told, older;
+  char why[600], path[1300], at[600];
+  if (!choice.update && copy_count && !told) {
+    told = 1;
+    snprintf(at, sizeof at, "%.150s", mac_path(copies[0].path));
+    snprintf(why, sizeof why, "%s%s is in %s. Update it, and keep your home folder and settings. Or install another one, which programs use from then on.",
+             copies[0].version[0] ? "Version " : "It", copies[0].version, at);
+    if (ask(kAlertCautionAlert, "\pMacBash is on this Mac already.", why, "\pUpdate It", "\pInstall Another", kAlertStdAlertOKButton, 0)) {
+      take_copy(&copies[0]);
+      go(PLACE);
+      return 0;
+    }
+  } else if (choice.update && copy_count && !told) {
+    told = 1;
+    snprintf(at, sizeof at, "%.150s", mac_path(copies[0].path));
+    snprintf(why, sizeof why, "%s The other is in %s. Programs don't use it, and it is not changed. If you don't need its home folder, you can throw it away.",
+             "The one that you use is updated.", at);
+    if (!alert(kAlertCautionAlert, "\pThere is a second MacBash on this Mac.", why, "\pContinue"))
+      return told = 0;
+  }
+  if (choice.update && installed[0] && compare(version, installed) < 0 && !older) {
+    snprintf(why, sizeof why, "MacBash %s is on this Mac, and this disk has %s. Your files stay, but the older programs may not understand newer settings.", installed, version);
+    if (!ask(kAlertCautionAlert, "\pThis disk has an older version.", why, "\pInstall Older", (ConstStr255Param)kAlertDefaultCancelText, kAlertStdAlertCancelButton, kAlertStdAlertCancelButton))
+      return 0;
+    older = 1;
+  }
+  if (!choice.update) {
+    int stopped_there;
+    if (access(choice.path, F_OK) == 0 && !read_version(choice.path, path, sizeof path, &stopped_there)) {
+      if (!alert(kAlertCautionAlert, "\pThere is a folder Unix already, which is not MacBash's.",
+                 "MacBash can be installed into it. Files that are in the way go to its folder var:backup, and nothing is thrown away. Or click Cancel and choose another place.", "\pInstall into It"))
+        return 0;
+    }
+  }
+  return 1;
+}
+
 /* Is what this page has all right? An alert says what is not. */
 static int page_is_good(void) {
   char why[600];
   keep_field();
+  if (page == PLACE && !place_is_good())
+    return 0;
   if ((page == PARTS || page == READY) && needed() > (double)disks[choice.disk].space) {
     if (choice.update)
       return alert(kAlertCautionAlert, "\pThere may not be enough space on the disk.", "The new files take the place of the old ones, so the update may fit all the same.", "\pContinue");
@@ -1516,7 +1828,7 @@ static void press(int id) {
     copy_text(public_line);
   } else if (id == C_ALL || id == C_NO) {
     for (i = 0; i < part_count; i++)
-      parts[i].on = id == C_ALL;
+      parts[i].on = id == C_ALL && (!parts[i].extra || parts[i].on);
     draw_list();
     draw_space();
   } else if (id == C_SERVER) {
@@ -1605,7 +1917,7 @@ static void menu(long choice_made) {
 }
 
 static void type(char c) {
-  if ((page == PARTS || page == USERS) && list_key(c))
+  if (((page == PARTS || page == USERS) && list_key(c)) || (page == LICENSE && license_key(c)))
     return;
   if (c == '\r' || c == 3) {
     int id = default_button();
@@ -1681,6 +1993,14 @@ static void click(EventRecord *ev) {
     static ControlActionUPP action;
     if (!action)
       action = NewControlActionUPP(scroll_action);
+    TrackControl(c, at, action);
+    on_gray();
+    return;
+  }
+  if (page == LICENSE && c == license_bar) {
+    static ControlActionUPP action;
+    if (!action)
+      action = NewControlActionUPP(license_action);
     TrackControl(c, at, action);
     on_gray();
     return;

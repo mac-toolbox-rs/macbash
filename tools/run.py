@@ -6,7 +6,7 @@ run.py FOLDER --window: starts them in a window, for you to type in. With --no-w
 SSH alone: tools/ssh.sh FOLDER shutdown ends it, and saves the disk.
 The SSH server in Mac OS 9 is at port 2222 of this computer, for programs on it only (--port N for another one;
 tools/ssh.sh logs in). --hd IMAGE (raw or qcow2): the Mac starts from this hard disk instead of the CD, and writes to it;
-Work is there too."""
+Work is there too, if FOLDER has it. --cd IMAGE: this CD is in the drive then (tools/install-disk.py --cd)."""
 import json, os, pathlib, plistlib, socket, subprocess, sys, time
 args = sys.argv[1:]; ram = '512'
 if '--ram' in args: i = args.index('--ram'); ram = args[i + 1]; del args[i:i + 2]
@@ -14,13 +14,16 @@ port = '2222'
 if '--port' in args: i = args.index('--port'); port = args[i + 1]; del args[i:i + 2]
 hd = None
 if '--hd' in args: i = args.index('--hd'); hd = pathlib.Path(args[i + 1]).resolve(); del args[i:i + 2]
+cd = None
+if '--cd' in args: i = args.index('--cd'); cd = pathlib.Path(args[i + 1]).resolve(); del args[i:i + 2]
 window = [a for a in args if a in ('--window', '--no-window')]
 args = [a for a in args if a not in window]
 os.chdir(args[0]); work = 'work.img'; sock = 'qemu.sock'; pathlib.Path(sock).unlink(missing_ok=True)
 secs = 0 if window else float(args[1])
 command = ['qemu-system-ppc', '-name', 'Mac OS 9 - brush', '-M', 'mac99,via=pmu', '-m', ram, '-g', '1024x768x32',
   *(['-drive', f'file={hd},format={"raw" if open(hd, "rb").read(4) != b"QFI\xfb" else "qcow2"},media=disk', '-boot', 'c'] if hd else
-    ['-drive', 'file=cd.img,format=raw,media=cdrom,snapshot=on', '-boot', 'd']), '-drive', f'file={work},format=raw,media=disk',
+    ['-drive', 'file=cd.img,format=raw,media=cdrom,snapshot=on', '-boot', 'd']), *(['-drive', f'file={work},format=raw,media=disk'] if pathlib.Path(work).exists() else []),
+  *(['-drive', f'file={cd},format=raw,media=cdrom,readonly=on'] if cd else []),
   '-nic', f'user,model=sungem,hostfwd=tcp:127.0.0.1:{port}-:22', '-prom-env', 'auto-boot?=true', '-monitor', f'unix:{sock},server,nowait']
 def restarts():
     """Runs QEMU, and tells if the Mac ended it with a restart. Its firmware can't start a Mac again after a

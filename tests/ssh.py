@@ -297,7 +297,7 @@ def leaving():
     check('the server goes on', run('echo yes').stdout, b'yes\n')
     if host: check('the programs of a lost connection are gone', subprocess.run(['pgrep', '-f', 'sleep 1234'], capture_output=True).stdout, b'')
 
-tests = [commands, scripts, tools] + ([] if host else [archives, system, reading, screens, names]) + [keys, files, sftp, both, several, many, typing, leaving]
+tests = [commands, scripts] + ([] if host else [tools, archives, system, reading, screens, names]) + [keys, files, sftp, both, several, many, typing, leaving]
 try:
     for t in tests:
         if only and t.__name__ not in only: continue

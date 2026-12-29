@@ -1,11 +1,14 @@
 //! `sshd setup`: copies MacBash from its disk to the Mac. The window of `Install MacBash` (installer/installer.c) starts it, and
 //! sets up keys and the server afterwards with `ssh-keygen` and `sshd install`.
 //!
-//! FILES has `Unix` (the folder that is "/", docs/layout.md), `Terminal`, and `Packages/NAME`, each a folder with the layout
+//! FILES has `Unix` (the folder that is "/", docs/layout.md), `Terminal`, `version`, and `Packages/NAME`, each a folder with the layout
 //! of `Unix`, and a file `about` for the window. A home in them is `home/mac`, and becomes the user's.
 //!
-//! It writes a line for each thing that it does, and `@ DONE TOTAL` in kilobytes as it goes on. The last line is `= restart` when a
-//! program ran and had to be put aside.
+//! What somebody changed or added is not lost (record.rs decides): homes stay, so do settings in `etc`, and what is in the place of
+//! one of MacBash's files goes to `/var/backup`.
+//!
+//! It writes a line for each thing that it does, `@ DONE TOTAL` in kilobytes as it goes on, and `* TEXT` for what the user should know
+//! at the end. The last line is `= restart` when a program ran and had to be put aside.
 
 #[cfg(target_os = "macosclassic")]
 use std::path::Path;
@@ -38,8 +41,11 @@ fn options(args: &[OsString]) -> Result<Options, String> {
     if !is_name(&user) {
         return Err(format!("\"{user}\" can't be a user name: small letters, digits, - and _, and a letter first"));
     }
+    // Without it, the MacBash that this Mac has.
+    let to = to.map(PathBuf::from).or_else(crate::system::unix_root).ok_or("--to is missing, and there is no MacBash on this Mac yet")?;
+    let to = std::path::absolute(to).map_err(|e| e.to_string())?;
     let whole = |p: OsString| std::path::absolute(p).map_err(|e| e.to_string());
-    Ok(Options { files: whole(files.ok_or("FILES is missing")?)?, to: whole(to.ok_or("--to is missing")?)?, user, packages })
+    Ok(Options { files: whole(files.ok_or("FILES is missing")?)?, to, user, packages })
 }
 
 /// As on Unix, and short enough for the name of a Mac's folder. installer.c has the same rule.
@@ -68,11 +74,6 @@ fn place(at: &str, user: &str) -> String {
     }
 }
 
-/// What a user may have changed: it stays when it is there.
-fn is_users(at: &str) -> bool {
-    at.starts_with("etc/") || at.starts_with("home/")
-}
-
 #[cfg(not(target_os = "macosclassic"))]
 pub fn run(args: &[OsString]) -> Result<(), String> {
     options(args).and_then(|_| Err("setup is for Mac OS 9".into()))
@@ -85,13 +86,19 @@ pub fn run(args: &[OsString]) -> Result<(), String> {
     let o = options(args)?;
     owner_only()?;
     let error = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
-    // The folder may have another name or place by now, and stays there.
-    let to = crate::system::unix_root().unwrap_or(o.to);
+    let to = o.to;      // the window has looked for an installation that is there already
     remove_asides(&to);
+    let version = text_of(&o.files.join("version")).trim().to_string();
+    let mut record = Record::default();
+    for list in fs::read_dir(to.join(record::INSTALLED)).into_iter().flatten().flatten() {
+        record.add(&text_of(&list.path()));
+    }
+    let ours = to.join("usr/lib/macbash/utils").is_file();
+    let backup = free_folder(&to, &format!("var/backup/{}", record::version(&text_of(&to.join(record::VERSION))).map_or("before", |v| v.0)));
 
     let base = o.files.join("Unix");
     let packages: Vec<PathBuf> = o.packages.iter().map(|p| o.files.join("Packages").join(p)).collect();
-    let mut work = Work { to: to.clone(), user: o.user.clone(), done: 0, total: 0, said: 0 };
+    let mut work = Work { to: to.clone(), user: o.user.clone(), record, ours, backup, saved: vec![], beside: vec![], list: String::new(), done: 0, total: 0, said: 0 };
     let terminal = o.files.join("Terminal");
     for tree in std::iter::once(&base).chain(&packages).chain([&terminal]) {
         work.total += size(tree).map_err(|e| error(tree, e))?;
@@ -106,7 +113,10 @@ pub fn run(args: &[OsString]) -> Result<(), String> {
         println!("Your home folder becomes {}", home.display());
         fs::rename(&was, &home).map_err(|e| error(&was, e))?;
     }
-    work.tree(&base, "")?;
+    fs::create_dir_all(to.join(record::INSTALLED)).map_err(|e| error(&to, e))?;
+    // Until the end: when this is stopped, or the power fails, the next installation knows
+    say_version(&to, &format!("{version}\nincomplete\n"))?;
+    work.package(&base, "MacBash")?;
     for folder in ["etc", "tmp", "var/log", "usr/local/bin", "usr/local/lib"] {
         let folder = to.join(folder);
         fs::create_dir_all(&folder).map_err(|e| error(&folder, e))?;
@@ -114,7 +124,7 @@ pub fn run(args: &[OsString]) -> Result<(), String> {
     fs::create_dir_all(home.join("bin")).map_err(|e| error(&home, e))?;
     for (package, name) in packages.iter().zip(&o.packages) {
         println!("Copying {name}");
-        work.tree(package, "")?;
+        work.package(package, name)?;
     }
     write(&to.join("etc/passwd"), &passwd(&before, &o.user))?;
 
@@ -145,8 +155,39 @@ pub fn run(args: &[OsString]) -> Result<(), String> {
     for user in fs::read_dir("/home").into_iter().flatten().flatten().filter(|u| u.file_name() != *o.user) {
         texts(&user.path());
     }
+    say_version(&to, &format!("{version}\n"))?;
+    if !work.saved.is_empty() {
+        println!("* {} that you had changed or added {} in {}.", files(work.saved.len()), if work.saved.len() == 1 { "is" } else { "are" }, work.backup.display());
+    }
+    if !work.beside.is_empty() {
+        println!("* Your settings stay. New versions of them: {}.", work.beside.join(", "));
+    }
     println!("@ {0} {0}\n= {1}", work.total / 1024, if asides(&to).is_empty() { "done" } else { "restart" });
     Ok(())
+}
+
+/// Writes the file with the version, and brings everything that was written before to the disk: Mac OS keeps it in memory for a while.
+#[cfg(target_os = "macosclassic")]
+fn say_version(to: &Path, text: &str) -> Result<(), String> {
+    let file = to.join(record::VERSION);
+    crate::install::write(&file, text)?;
+    let _ = std::fs::OpenOptions::new().write(true).open(&file).and_then(|f| f.sync_all());
+    Ok(())
+}
+
+#[cfg(target_os = "macosclassic")]
+fn files(n: usize) -> String {
+    if n == 1 { "A file".into() } else { format!("{n} files") }
+}
+
+/// The folder `name` in `to`, or with a number behind it, so that no backup of before is written over.
+#[cfg(target_os = "macosclassic")]
+fn free_folder(to: &Path, name: &str) -> PathBuf {
+    let first = to.join(name);
+    if !first.exists() {
+        return first;
+    }
+    (2..).map(|n| to.join(format!("{name}-{n}"))).find(|p| !p.exists()).unwrap_or(first)
 }
 
 /// A file's type and creator.
@@ -209,9 +250,20 @@ fn size(item: &Path) -> std::io::Result<u64> {
 }
 
 #[cfg(target_os = "macosclassic")]
+use crate::record::{self, Fate, Record};
+
+#[cfg(target_os = "macosclassic")]
 struct Work {
     to: PathBuf,
     user: String,
+    record: Record,
+    ours: bool,
+    backup: PathBuf,
+    /// The files that went to `backup`, and those that are beside a user's as NAME.new
+    saved: Vec<String>,
+    beside: Vec<String>,
+    /// The record of the package that is being copied
+    list: String,
     done: u64,
     total: u64,
     said: u64,
@@ -227,6 +279,41 @@ impl Work {
         }
     }
 
+    /// Copies a package, and records its files.
+    fn package(&mut self, from: &Path, name: &str) -> Result<(), String> {
+        self.list.clear();
+        self.tree(from, "")?;
+        crate::install::write(&self.to.join(record::INSTALLED).join(name), &self.list)
+    }
+
+    /// Copies one file of a package, if what is there may be replaced. `at` is its place in the folder Unix.
+    fn item(&mut self, from: &Path, at: &str) -> Result<(), String> {
+        use std::fmt::Write;
+        let target = self.to.join(at);
+        let error = |e: std::io::Error| format!("{}: {e}", target.display());
+        let stamp = |p: &Path| record::stamp(p).map_err(|e| format!("{}: {e}", p.display()));
+        let new = stamp(from)?;
+        let now = if target.is_file() { Some(stamp(&target)?) } else { None };
+        let _ = writeln!(self.list, "{new} {at}");
+        match record::fate(at, &self.record, now.as_deref(), &new, self.ours) {
+            Fate::Copy => self.file(from, &target),
+            Fate::Keep => {
+                self.more(size(from).unwrap_or(0));
+                Ok(())
+            }
+            Fate::Save => {
+                let place = self.backup.join(at);
+                std::fs::create_dir_all(place.parent().unwrap_or(&place)).and_then(|()| std::fs::rename(&target, &place)).map_err(error)?;
+                self.saved.push(at.into());
+                self.file(from, &target)
+            }
+            Fate::Beside => {
+                self.beside.push(format!("/{at}.new"));
+                self.file(from, &self.to.join(format!("{at}.new")))
+            }
+        }
+    }
+
     /// Copies what is in the folder `from`, whose place in its package is `at` ("" or with a / at its end).
     fn tree(&mut self, from: &Path, at: &str) -> Result<(), String> {
         let error = |e: std::io::Error| format!("{}: {e}", from.display());
@@ -239,11 +326,10 @@ impl Work {
                 self.tree(&item, &format!("{name}/"))?;
                 continue;
             }
-            let target = self.to.join(place(&name, &self.user));
-            if name == "about" || is_users(&name) && target.exists() {
+            if name == "about" {
                 self.more(size(&item).unwrap_or(0));
             } else {
-                self.file(&item, &target)?;
+                self.item(&item, &place(&name, &self.user))?;
             }
         }
         Ok(())
@@ -331,7 +417,6 @@ mod tests {
         assert_eq!(place("home/mac", "ann"), "home/ann");
         assert_eq!(place("home/machine", "ann"), "home/machine");
         assert_eq!(place("usr/bin/bash", "ann"), "usr/bin/bash");
-        assert!(is_users("etc/profile") && is_users("home/mac/x") && !is_users("usr/etc/x"));
     }
 
     #[test]

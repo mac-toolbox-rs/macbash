@@ -3,8 +3,8 @@
 CMakeLists.txt does for other systems: the lists of files come from there."""
 import concurrent.futures, json, os, pathlib, re, subprocess, sys
 root = pathlib.Path(__file__).resolve().parent.parent; S = root / 'fetch'; O = root / 'target/fetch'; O.mkdir(parents=True, exist_ok=True)
-projects = pathlib.Path(os.environ.get('CLASSIC_MAC_PROJECTS', root.parent)); sdk = root / 'target/sdk'
-clang = os.environ.setdefault('CLANG', str(projects / 'clang-retro-llvm/build/bin/clang'))
+sdk = root / 'target/sdk'
+clang = os.environ.setdefault('CLANG', subprocess.run(['bash', '-c', '. "$0"; echo "$CLANG"', root / 'tools/env.sh'], check=True, capture_output=True, text=True).stdout.strip())
 cmake = (S / 'CMakeLists.txt').read_text()
 
 # The files: the shared ones, the modules, src/macosclassic/, and a stand-in for each part that Mac OS lacks

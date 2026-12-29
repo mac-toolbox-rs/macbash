@@ -1,0 +1,20 @@
+# The libraries with which git and curl speak https, all static: libcurl with nghttp2, rustls and zlib. tools/build-https.sh builds them.
+[package]
+name = "https"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+curl-sys = { version = "0.4.90", default-features = false, features = ["http2", "rustls", "static-curl"] }
+libz-sys = { version = "1.1.29", default-features = false, features = ["libc", "static"] }
+rustls-ffi = { version = "0.15.8", default-features = false, features = ["no_log_capture"] }
+
+[patch.crates-io]
+curl-sys = { path = "../../vendor/curl-sys-0.4.90" }
+getrandom = { path = "../../vendor/getrandom-0.2.17" }
+libc = { path = "../../vendor/libc" }
+rustls-ffi = { path = "../../vendor/rustls-ffi-0.15.8" }
+
+[workspace]

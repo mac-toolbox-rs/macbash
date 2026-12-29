@@ -2,7 +2,6 @@
 import contextlib, os, pathlib, plistlib, re, shutil, struct, subprocess, sys
 root = pathlib.Path(__file__).resolve().parent.parent
 projects = pathlib.Path(os.environ.get('CLASSIC_MAC_PROJECTS', root.parent)); library = projects.parent
-sys.path.insert(0, str(projects / 'toolchain-macos9/test-programs/rust-std'))
 import macdisk
 
 def run(*c, **k): return subprocess.run([str(x) for x in c], check=True, capture_output=True, **k).stdout
@@ -31,14 +30,14 @@ def make_keys(out, reach='HostName 127.0.0.1\n  Port 2222'):
     return keys
 
 @contextlib.contextmanager
-def volume(out, image, size, name):
+def volume(out, image, size, name, cd=False):
     """Makes the image with an empty volume, and gives put(SOURCE, PATH) for it. A SOURCE that ends in .bin is a
-    MacBinary file and becomes the Mac file in it; a folder is copied whole."""
+    MacBinary file and becomes the Mac file in it; a folder is copied whole. With cd it is for a CD, and to give away: no driver is on it."""
     home = out / 'home'; home.mkdir(exist_ok=True); os.environ['HOME'] = str(home); image.unlink(missing_ok=True)
     # host/header.raw, if it is there: the start of a disk that Apple's software set up, with Apple's driver, so that an emulated Mac
     # takes the image as a hard disk. The driver is Apple's: it is not in git, and no image that is given away may have it.
     drivers = root / 'host/header.raw'
-    macdisk.blank_volume(image, size, name, drivers if drivers.exists() else None)
+    macdisk.blank_volume(image, size, name, drivers if drivers.exists() and not cd else None)
     def attach(*more):
         entities = plistlib.loads(run('hdiutil', 'attach', '-plist', '-nobrowse', '-imagekey', 'diskimage-class=CRawDiskImage', *more, image))['system-entities']
         whole = min((e['dev-entry'] for e in entities), key=len)
@@ -73,11 +72,26 @@ def mark(script):
     """Marks a text file as one to run on the Mac, as chmod +x does there: a Finder flag, the SDK's MAC_EXEC."""
     run('xattr', '-wx', 'com.apple.FinderInfo', (b'TEXTbTrm\0\x40' + bytes(22)).hex(), script)
 
+def version():
+    """MacBash's version: the file VERSION and -dev, or what MACBASH_VERSION says, for a release."""
+    return os.environ.get('MACBASH_VERSION') or (root / 'VERSION').read_text().strip() + '-dev'
+
+def with_version(program, box, name):
+    """A copy of a program in the folder box that has its version for Get Info in the Finder (the resources vers)."""
+    sys.path.insert(0, str(root / 'target/sdk/tools/link')); import macres
+    title, kind, creator, data, rsrc = macres.read_macbinary(program.read_bytes()); v = version(); n = [int(x) for x in re.findall(r'\d+', v.split('-')[0])] + [0, 0]
+    stage = 0x80 if '-' not in v else 0x60 if 'beta' in v else 0x20
+    about = bytes([n[0] // 10 << 4 | n[0] % 10, n[1] << 4 | n[2], stage, 0, 0, 0]) + bytes([len(v)]) + v.encode()
+    new = [(b'vers', i, about + bytes([len(t)]) + t.encode()) for i, t in ((1, f'{v}, by the MacBash contributors'), (2, f'MacBash {v}'))]
+    b = bytearray(macres.macbinary(title, kind, creator, data, macres.resource_fork(macres.read_resource_fork(rsrc) + new))); b[73] = program.read_bytes()[73]
+    struct.pack_into('>H', b, 124, macres.crc16_xmodem(b[:124])); out = pathlib.Path(box) / f'{name}.bin'; out.write_bytes(b); return out
+
 # What the installer offers, in its order: the name, what it says of it, and other names of the program with their commands.
-# The program is out/NAME.bin, except for git and ssh.
+# The program is out/NAME.bin, except for git, ssh and sshd. sshd is an extra: the installer has it unchecked.
 PARTS = {
     'git': ('version control', {}),
-    'ssh': ('remote login, server, keys', {}),
+    'ssh': ('logs in to other computers', {}),
+    'sshd': ('SSH server, to log in to this Mac', {}),
     'curl': ('downloads files', {}),
     'nano': ('easy text editor', {}),
     'vi': ('classic text editor', {'ex': 'vi -e'}),
@@ -115,11 +129,16 @@ def put_base(put, top):
     # The Mac has no symbolic links: one-line scripts give a program its other names.
     put(root / 'out/utils.bin', top + 'usr/lib/macbash/utils'); put('#!/usr/bin/bash --as-sh\n', top + 'usr/bin/sh')
     for name in utilities(): put(f'#!/usr/lib/macbash/utils {name}\n', f'{top}usr/bin/{name}')
+    put(root / 'out/licenses/base', top + 'usr/share/licenses')       # tools/licenses.py
 
 def put_part(put, top, name):
     """One of PARTS."""
+    if name == 'sshd':      # for Terminal's menu SSH; its licenses are those of ssh, without which the installer does not install it
+        for x in ('sshd', 'sftp-server'): put(root / f'out/{x}.bin', f'{top}usr/lib/macbash/{x}')
+        return
     put(root / f'out/{name}.bin', f'{top}usr/bin/{name}')
     for other, words in PARTS[name][1].items(): put(f'#!/usr/bin/sh\nexec {words} "$@"\n', f'{top}usr/bin/{other}')
+    put(root / 'out/licenses' / name, top + 'usr/share/licenses')
     if name == 'file': put(root / 'out/share/magic.mgc', top + 'usr/share/misc/magic.mgc')      # the file types that it knows
     if name == 'git':
         put(root / 'out/git-remote-http.bin', top + 'usr/lib/git-core/git-remote-http')
@@ -127,7 +146,6 @@ def put_part(put, top, name):
     if name == 'ssh':
         put(root / 'out/ssh.bin', top + 'usr/bin/ssh-keygen')       # it goes by its name
         for other in ('scp', 'sftp'): put(f'#!/usr/bin/ssh --as-{other}\n', f'{top}usr/bin/{other}')    # and ssh is these too
-        for other in ('sshd', 'sftp-server'): put(root / f'out/{other}.bin', f'{top}usr/lib/macbash/{other}')     # for Terminal's menu SSH
 
 def put_clang(put, top):
     """clang, cc (tools/cc.sh), the headers and libraries of C and C++ programs, and CMake."""

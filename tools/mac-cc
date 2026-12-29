@@ -5,8 +5,10 @@ archives; a library that is nowhere (-lm) is taken to be in the C library. MAC_L
 As mac-c++ it is clang++, with the C++ library that tools/build-llvm.sh made."""
 import os, pathlib, shlex, subprocess, sys, tempfile
 root = pathlib.Path(__file__).resolve().parent.parent; sdk = root / 'target/sdk'
-projects = pathlib.Path(os.environ.get('CLASSIC_MAC_PROJECTS', root.parent))
-clang = os.environ.setdefault('CLANG', str(projects / 'clang-retro-llvm/build/bin/clang')); a = sys.argv[1:]
+a = sys.argv[1:]
+if not {'CLANG', 'PEF_LD'} <= os.environ.keys():       # not started by one of the scripts here
+    os.environ.update(x.split('=', 1) for x in subprocess.run(['bash', '-c', '. "$0"; env', root / 'tools/env.sh'], check=True, capture_output=True, text=True).stdout.splitlines() if x.startswith(('CLANG=', 'PEF_LD=')))
+clang = os.environ['CLANG']
 plus = pathlib.Path(sys.argv[0]).name == 'mac-c++'; cxx = root / 'target/pef-ld/lib'
 
 def compile(words):
@@ -34,6 +36,6 @@ with tempfile.TemporaryDirectory() as tmp:
         elif x.endswith(('.o', '.a')) and x != out: files.append(x)
         elif x.startswith('-l'):
             files += [f for f in (f'{d}/lib{x[2:]}.a' for d in folders) if os.path.exists(f)][:1]
-    lib = root / 'target/lib/ppc'; unwind = projects / 'toolchain-macos9/test-programs/rust-std/clib/gc/ppc'
-    sys.exit(subprocess.run([os.environ.get('PEF_LD', root / 'host/pef-ld'), '-o', out, '--pef', out + '.pef', '--map', out + '.map', '--entry', '__crt_main', '--imports', sdk / 'tools/link/imports.json',
-      '--name', pathlib.Path(out).name, '--background-only', *shlex.split(os.environ.get('MAC_LINK', '--size 8192')), *files, f'-L{lib}', *([f'-L{cxx}/ppc', '-lc++', '-lc++abi'] if plus else []), f'-L{unwind}', '-lunwind', '-lmacconsole', '-lmacos', '-lc', '-lmacrt']).returncode)
+    lib = root / 'target/lib/ppc'
+    sys.exit(subprocess.run([os.environ['PEF_LD'], '-o', out, '--pef', out + '.pef', '--map', out + '.map', '--entry', '__crt_main', '--imports', sdk / 'tools/link/imports.json',
+      '--name', pathlib.Path(out).name, '--background-only', *shlex.split(os.environ.get('MAC_LINK', '--size 8192')), *files, f'-L{lib}', *([f'-L{cxx}/ppc', '-lc++', '-lc++abi'] if plus else []), '-lunwind', '-lmacconsole', '-lmacos', '-lc', '-lmacrt']).returncode)

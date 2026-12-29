@@ -1845,9 +1845,18 @@ static void adjust_menus(void) {
 }
 
 static void about(void) {
-  short hit;
-  StandardAlert(kAlertNoteAlert, "\pTerminal",
-                "\pWindows with the shell bash in them. File > New opens another session.", NULL, &hit);
+  char version[64] = "";
+  FILE *f = fopen("/usr/lib/macbash/version", "r");     /* the installer writes it */
+  if (f) {
+    if (fgets(version, sizeof version, f))
+      version[strcspn(version, "\r\n")] = 0;
+    fclose(f);
+  }
+  {
+    char text[200];
+    snprintf(text, sizeof text, "MacBash %s\n\nWindows with the shell bash in them. File > New opens another session.", version);
+    alert(kAlertNoteAlert, "\pTerminal", text, NULL);
+  }
 }
 
 static void menu(long choice) {
