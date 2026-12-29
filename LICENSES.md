@@ -67,7 +67,8 @@ Rust's standard library, and the crates that the `Cargo.lock` files name. Those 
 - `tools/sources.py` collects the source code of all of it. It is in the folder `Source` of every disk, and beside the CD image of a release. The
   GPL asks for that for git, make, nano, gzip and patch, with the libraries in them.
 
-**An open question: `git-remote-http`**, git's program for `https://` addresses. git is under version 2 of the GPL only. This program also has
-`ring` in it, the cryptography of `rustls`, which is under the Apache License 2.0 and the ISC license, and the Free Software Foundation regards Apache 2.0 as
-incompatible with version 2 of the GPL. The other programs are not affected: `git` itself does not have it. It is to be settled before the first
-release: with another cryptography library, or with a program of our own in its place that is not made from git's code.
+**`git-remote-http`**, git's program for `https://` addresses, needs a look, since git is under version 2 of the GPL only, which the Free Software Foundation regards
+as incompatible with the Apache License 2.0. Everything linked into it can be used under other terms: the cryptography is `rustls-rustcrypto`, not `ring`, and all
+Rust crates in it are offered under MIT, ISC or BSD terms too, except `webpki-roots`, a list of certificates under CDLA-Permissive-2.0; the C library and LLVM's runtime
+have the LLVM exceptions, which allow version 2 of the GPL. `ports/https` is under Apache 2.0 and has no code, only the names of the libraries. A new
+library for it has to pass the same test.
